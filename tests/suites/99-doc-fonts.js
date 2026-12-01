@@ -15,7 +15,7 @@
       T.tex(`doc-font-${f}-xelatex`, xe, null, 'xelatex');
     }
     const times = TD.docToLatex(docOf('times', [{ type: 'text', text: 'x' }]));
-    has(times, '\\usepackage{newtxtext,newtxmath}');
+    has(times, '\\usepackage{newtxtext}'); has(times, '\\usepackage{newtxmath}');
     T.ok(times.indexOf('newtxmath') > times.indexOf('{amsmath, amssymb}'), 'newtxmath after amsmath and amssymb');
   });
 
@@ -62,7 +62,7 @@
     T.ok(latin.includes('\\makeatletter\\input{lthenc.def}\\makeatother') && latin.includes('\\DeclareRobustCommand*\\tdth[1]'), 'the LTH set-up:\n' + latin);
     T.ok(/\\tdth\{ภาษา\\tdbr ไทย\\tdbr /.test(latin), 'each Thai run in \\tdth, its words marked:\n' + latin);
     T.ok(latin.includes('font=\\fontencoding{LTH}\\fontfamily{garuda}\\selectfont\\def\\tdthaifam{garuda}'), 'an object in Garuda');
-    T.ok(latin.includes('\\usepackage{newtxtext,newtxmath}'), 'the Latin text stays in Times');
+    T.ok(latin.includes('\\usepackage{newtxtext}'), 'the Latin text stays in Times');
     T.tex('doc-font-thai-in-times-pdflatex', latin);
     const thai = TD.docToLatex(docOf('laksaman', [{ type: 'text', text }]), { engine: 'pdflatex' });
     T.ok(/^% Note: The document font Laksaman \(ลักษมัณ\): pdfLaTeX sets its Thai in it/.test(thai) && thai.includes('\\newcommand*\\tdthaifam{laksaman}'), thai);
@@ -81,7 +81,7 @@
     TD.state.doc.page = { ...(was || TD.PAGE_DEFAULT), family: 'times' };
     try {
       const pdf = TD.toTikz(TD.state.doc.shapes, { standalone: true }), xe = TD.toTikz(TD.state.doc.shapes, { standalone: true, engine: 'xelatex' });
-      has(pdf, '\\usepackage{newtxtext,newtxmath}', 'pdfLaTeX');
+      has(pdf, '\\usepackage{newtxtext}', 'pdfLaTeX'); has(pdf, '\\usepackage{newtxmath}', 'pdfLaTeX');
       T.ok(/\\setmainfont\{texgyretermes\}/.test(xe), 'XeLaTeX:\n' + xe);
       const snippet = TD.toTikz(TD.state.doc.shapes);
       T.ok(!snippet.includes('newtx') && !snippet.includes('fontspec'), 'a snippet goes into your own document: no document font:\n' + snippet);

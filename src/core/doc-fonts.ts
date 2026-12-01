@@ -4,7 +4,8 @@
 //
 // pdfLaTeX uses the Type 1 packages (newtx, newpx, tgheros); XeLaTeX uses fontspec with the same faces as OpenType,
 // named by file (the in-browser XeTeX finds fonts by file name only). Maths stays in the classic maths fonts with both
-// engines (newtxmath, newpxmath, or Computer Modern), so every block's maths reads the same. Thai (the TLWG fonts):
+// engines (newtxmath, newpxmath, newtxsf or Computer Modern: the file's maths font, below), so every block's maths reads
+// the same. Thai (the TLWG fonts):
 // XeLaTeX sets it from their OpenType faces; pdfLaTeX from their Type 1 faces in the LTH encoding (fonts-tlwg), each run
 // of Thai written as \tdth{…} (see THAI_PDF). A Thai document font with pdfLaTeX sets its Thai; its Latin letters stay in
 // Computer Modern, and the code says so.
@@ -48,11 +49,11 @@ export const DOC_FONTS: DocFont[] = [
   { key: 'lm', label: 'Latin Modern', css: '"Latin Modern Roman", KaTeX_Main, "CMU Serif", serif',
     pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{lmodern}'], xelatex: [] },
   { key: 'times', label: 'Times (TeX Gyre Termes)', css: '"TeX Gyre Termes", "Times New Roman", Times, serif',
-    pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{newtxtext,newtxmath}'],
-    xelatex: ['\\usepackage{newtxmath}', '\\usepackage[no-math]{fontspec}', `\\setmainfont${FONT_SPEC.termes}`] },
+    pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{newtxtext}'],
+    xelatex: ['\\usepackage{fontspec}', `\\setmainfont${FONT_SPEC.termes}`] },
   { key: 'palatino', label: 'Palatino (TeX Gyre Pagella)', css: '"TeX Gyre Pagella", Palatino, "Palatino Linotype", "Book Antiqua", serif',
-    pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{newpxtext,newpxmath}'],
-    xelatex: ['\\usepackage{newpxmath}', '\\usepackage[no-math]{fontspec}', `\\setmainfont${FONT_SPEC.pagella}`] },
+    pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{newpxtext}'],
+    xelatex: ['\\usepackage{fontspec}', `\\setmainfont${FONT_SPEC.pagella}`] },
   { key: 'helvetica', label: 'Helvetica (TeX Gyre Heros)', css: '"TeX Gyre Heros", Helvetica, Arial, sans-serif',
     pdflatex: ['\\usepackage[T1]{fontenc}', '\\usepackage{tgheros}', '\\renewcommand{\\familydefault}{\\sfdefault}'],
     xelatex: ['\\usepackage{fontspec}', `\\setmainfont${FONT_SPEC.heros}`, `\\setsansfont${FONT_SPEC.heros}`] },
@@ -62,8 +63,52 @@ export const DOC_FONTS: DocFont[] = [
 ];
 export const docFont = (key: unknown): DocFont => DOC_FONTS.find((f) => f.key === key) || DOC_FONTS[0];
 
-/** The preamble lines for a document font with an engine (a Thai font with pdfLaTeX: the font for its Thai text). */
-export const docFontPreamble = (key: unknown, engine: TexEngine): string[] => [...docFont(key)[engine]];
+/** A file's maths font (page.mathFont; absent: the one that goes with its text font). */
+export interface MathFont {
+  key: 'cm' | 'times' | 'palatino' | 'sans';
+  /** the name in the menu (Sans Serif is translated: src/ui/MathFontRow.svelte) */
+  label: string;
+  /** the LaTeX package, and the families its upright letters (digits, \sin, \mathrm, \mathbf) are taken from as it
+   *  loads: it reads LaTeX's defaults, which are the text's */
+  pkg?: string;
+  roman?: [macro: string, family: string];
+}
+export const MATH_FONTS: MathFont[] = [
+  { key: 'cm', label: 'Computer Modern' },
+  { key: 'times', label: 'Times', pkg: 'newtxmath', roman: ['rmdefault', 'ntxtlf'] },
+  { key: 'palatino', label: 'Palatino', pkg: 'newpxmath', roman: ['rmdefault', 'zpltlf'] },
+  // STIX Sans letters; its upright words in TeX Gyre Heros (the package has none of its own)
+  { key: 'sans', label: 'Sans Serif', pkg: 'newtxsf', roman: ['familydefault', 'qhv'] },
+];
+export type MathFontKey = MathFont['key'];
+/** The maths font a text font goes with. */
+export const matchingMathFont = (family: unknown): MathFontKey => { const k = docFont(family).key; return k === 'times' || k === 'palatino' ? k : 'cm'; };
+/** The maths font of a file whose page has this mathFont and family. */
+export const mathFontOf = (mathFont: unknown, family: unknown): MathFontKey => MATH_FONTS.find((f) => f.key === mathFont)?.key ?? matchingMathFont(family);
+
+/**
+ * The preamble lines for a document font's text with an engine (a Thai font with pdfLaTeX: the font for its Thai text),
+ * beside a maths font (mathFontPreamble).
+ */
+export function docFontPreamble(key: unknown, engine: TexEngine, math?: unknown): string[] {
+  const lines = docFont(key)[engine];
+  // Computer Modern with a text font it goes with: as LaTeX and fontspec have it
+  const plain = mathFontOf(math, key) === 'cm' && matchingMathFont(key) === 'cm';
+  if (engine === 'pdflatex' || plain) return [...lines];
+  // no-math: fontspec leaves the maths font's digits and words alone
+  return ['\\usepackage[no-math]{fontspec}', ...lines.filter((l) => l !== '\\usepackage{fontspec}')];
+}
+/**
+ * The preamble lines for a file's maths font, after amsmath and amssymb and before every other package (bm and
+ * fontspec read the maths fonts as they load); none for Computer Modern. bm is kept from taking four of TeX's
+ * sixteen maths families for itself: these packages leave few.
+ */
+export function mathFontPreamble(math: unknown, family: unknown): string[] {
+  const f = MATH_FONTS.find((x) => x.key === mathFontOf(math, family));
+  if (!f?.pkg || !f.roman) return [];
+  const [macro, fam] = f.roman;
+  return ['\\newcommand\\bmmax{0}\\newcommand\\hmmax{0}', `\\let\\tdtextfont\\${macro}\\def\\${macro}{${fam}}`, `\\usepackage{${f.pkg}}`, `\\let\\${macro}\\tdtextfont`];
+}
 
 /**
  * An object's own font (TD.FONTS: default, cmr, cmss, cmtt, times, arial, courier, garuda, kinnari, laksaman) in a

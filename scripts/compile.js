@@ -73,14 +73,28 @@ function workerOptions({ minify = false, write = true } = {}) {
     alias: { '#default-font/svg/default.js': path.resolve(__dirname, '../node_modules/@mathjax/mathjax-tex-font/mjs/svg/default.js') },
     legalComments: 'inline' };
 }
+// The maths fonts but Computer Modern (src/core/doc-fonts.ts MATH_FONTS), one script each, loaded when a file uses one:
+// a MathJax font with every addition to it (its less common characters, which MathJax would fetch by itself), put where
+// src/domain/mathml-svg.ts finds it. The sans-serif one draws Fira Math; LaTeX's is STIX Sans (newtxsf).
+const MATH_FONTS = { times: ['termes', 'MathJaxTermesFont'], palatino: ['pagella', 'MathJaxPagellaFont'], sans: ['fira', 'MathJaxFiraFont'] };
+function mathFontOptions(key, { minify = false, write = true } = {}) {
+  const [name, cls] = MATH_FONTS[key], dir = path.resolve(__dirname, `../node_modules/@mathjax/mathjax-${name}-font/mjs`);
+  const parts = fs.readdirSync(path.join(dir, 'svg/dynamic')).filter(f => f.endsWith('.js')).sort();
+  return { stdin: { resolveDir: dir, sourcefile: `math-font-${key}.js`, contents:
+      `/*! MathJax's ${name} font data: Apache License 2.0, outlines from ${name === 'fira' ? 'Fira Math (SIL OFL 1.1)' : 'TeX Gyre ' + name[0].toUpperCase() + name.slice(1) + ' Math (GUST Font License)'}. See vendor/mathjax/. */\n`
+      + `import { ${cls} } from './svg.js';\n${parts.map(f => `import './svg/dynamic/${f}';\n`).join('')}(globalThis.TDMathFonts ??= {}).${key} = ${cls};\n` },
+    outfile: path.resolve(__dirname, `../public/math-fonts/${key}.js`),
+    bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify, write, legalComments: 'inline' };
+}
 // the in-browser pdfLaTeX's worker (src/platform/tex-worker.ts), beside the engine it loads in public/tex/
 function texWorkerOptions({ minify = false, write = true } = {}) {
   return { entryPoints: [path.resolve(__dirname, '../src/platform/tex-worker.ts')], outfile: path.resolve(__dirname, '../public/tex/tex-worker.js'),
     bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify, write, legalComments: 'inline' };
 }
 async function compileApp(settings) {
-  const [application, worker, texWorker] = await Promise.all([esbuild.build(options(settings)), esbuild.build(workerOptions(settings)), esbuild.build(texWorkerOptions(settings))]);
-  if (application.outputFiles) application.outputFiles.push(...worker.outputFiles, ...texWorker.outputFiles);
+  const [application, ...others] = await Promise.all([options(settings), workerOptions(settings), texWorkerOptions(settings),
+    ...Object.keys(MATH_FONTS).map(key => mathFontOptions(key, settings))].map(o => esbuild.build(o)));
+  if (application.outputFiles) application.outputFiles.push(...others.flatMap(o => o.outputFiles));
   return application;
 }
 // The interface kit catalog (public/kit.html): the app's compile settings with its own entry, no prerender.
@@ -89,5 +103,5 @@ function catalogOptions() {
   return { ...base, entryPoints: [path.resolve(__dirname, '../src/ui/kit/catalog/main.ts')],
     outfile: path.resolve(__dirname, '../public/js/kit.bundle.js'), plugins: base.plugins.filter(p => p.name !== 'prerender') };
 }
-module.exports = { compileApp, options, workerOptions, texWorkerOptions, catalogOptions, renderIndex };
+module.exports = { compileApp, options, workerOptions, texWorkerOptions, mathFontOptions, MATH_FONTS, catalogOptions, renderIndex };
 if (require.main === module) compileApp().catch(() => { process.exitCode = 1; });

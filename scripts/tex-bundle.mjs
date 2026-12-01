@@ -12,7 +12,8 @@
 //   2. compiles every corpus document, and one that loads each package the app's documents may use (EXTRA), with the
 //      engine reading this TeX Live through kpsewhich, and keeps every file they open
 //      (and FONT_DOCS: every document font of src/core/doc-fonts.ts with every object font, size, series and shape
-//      the app writes, with bold maths and T1 text, and Thai: every letter, in each TLWG face); XeLaTeX's go through dvipdfmx too
+//      the app writes, with bold maths and T1 text, every maths font of its own (MATH_FONTS) beside it, and Thai: every
+//      letter, in each TLWG face); XeLaTeX's go through dvipdfmx too
 //   3. adds the whole of each package the app writes (TREES) and the fonts (FONTS)
 //   4. packs the files into gzipped chunks named after their contents, with manifest.json (name → chunk, offset, length);
 //      the T1 Type 1 fonts (cm-super, LAZY: 58 MB that hardly compress, for text in T1 such as a straight ") are each
@@ -42,7 +43,7 @@ const say = (...a) => console.log(...a);
 const ENGINES = args.includes('--engine') ? [args[args.indexOf('--engine') + 1]] : ['pdftex', 'xetex'];
 if (ENGINES.some((e) => e !== 'pdftex' && e !== 'xetex')) { console.error('--engine pdftex or --engine xetex'); process.exit(2); }
 const JOBS = args.includes('--jobs') ? Math.max(1, parseInt(args[args.indexOf('--jobs') + 1], 10) || 1) : Math.max(1, Math.min(4, os.cpus().length - 1));
-const { DOC_FONTS, docFontPreamble, objectFont, thaiFallback, THAI_BREAK_DEF, THAI_PDF, thaiBreaks, thaiRuns } = await import('../src/core/doc-fonts.ts');
+const { DOC_FONTS, MATH_FONTS, docFontPreamble, mathFontOf, mathFontPreamble, objectFont, thaiFallback, THAI_BREAK_DEF, THAI_PDF, thaiBreaks, thaiRuns } = await import('../src/core/doc-fonts.ts');
 const { PACKAGE_COMMANDS } = await import('../src/domain/package-commands.ts');
 
 // Packages the app writes or a document may load: these files' whole packages go in (step 3).
@@ -53,7 +54,7 @@ const TREES = ['tikz.sty', 'pgf.revision.tex', 'pgfplots.sty', 'pgfplots.revisio
   'array.sty', 'colortbl.sty', 'multirow.sty', 'standalone.cls', 'svg.sty', 'eso-pic.sty', 'mathrsfs.sty', 'dsfont.sty', 'physics.sty',
   'braket.sty', 'cancel.sty', 'xparse.sty', 'etoolbox.sty', 'pgfopts.sty', 'trimspaces.sty', 'environ.sty', 'tcolorbox.sty', 'enumitem.sty',
   'caption.sty', 'subcaption.sty', 'float.sty', 'hyperref.sty', 'url.sty', 'microtype.sty', 'lmodern.sty', 'fontenc.sty', 'textcomp.sty',
-  'times.sty', 'bm.sty', 'newtxtext.sty', 'newpxtext.sty', 'tgheros.sty',
+  'times.sty', 'bm.sty', 'newtxtext.sty', 'newpxtext.sty', 'newtxmath.sty', 'newpxmath.sty', 'newtxsf.sty', 'tgheros.sty',
   // what labels' maths may need (TD.lint.mathNeeds: the commands the maths engines draw)
   'mhchem.sty', 'nicefrac.sty', 'xfrac.sty', 'tensor.sty', 'slashed.sty', 'centernot.sty', 'upgreek.sty', 'euscript.sty',
   // every package an export loads by itself for a command it uses (src/domain/package-commands.ts: TD.lint.mathNeeds)
@@ -108,15 +109,17 @@ const PROBE_PDF_THAI = PROBE + ' ' + thaiRuns(THAI_ALL);
 const OBJ = ['cmr', 'cmss', 'cmtt', 'times', 'arial', 'courier', 'garuda', 'kinnari', 'laksaman'];
 function fontDocs(engine) {
   const tex = engine === 'xetex' ? 'xelatex' : 'pdflatex', probe = engine === 'xetex' ? PROBE_XE : PROBE_PDF_THAI;
-  return DOC_FONTS.flatMap((font) => [10, 11, 12].map((pt) => {
+  // each text font with its own maths, then with every other maths font
+  return DOC_FONTS.flatMap((font) => MATH_FONTS.map((m) => m.key).filter((m) => m !== mathFontOf(null, font.key)).concat('').flatMap((math) => [10, 11, 12].map((pt) => {
     const objs = OBJ.map((k) => objectFont(k, tex, font.key)), pre = [...new Set(objs.flatMap((o) => o.pre))];
     const thai = engine === 'xetex' ? [...(font.thai ? [] : thaiFallback()), THAI_BREAK_DEF] : [...THAI_PDF, THAI_BREAK_DEF];
-    return { name: `fonts-${engine}-${font.key}-${pt}pt`, files: {}, src: String.raw`\documentclass[${pt}pt]{article}
+    return { name: `fonts-${engine}-${font.key}${math && '-' + math}-${pt}pt`, files: {}, src: String.raw`\documentclass[${pt}pt]{article}
 \usepackage{amsmath,amssymb}
+${mathFontPreamble(math, font.key).join('\n')}
 \usepackage{tikz}
-${docFontPreamble(font.key, tex).join('\n')}
+${docFontPreamble(font.key, tex, math).join('\n')}
 \usepackage{bm,mathrsfs,dsfont}
-${[...new Set([...pre, ...thai])].filter((l) => !docFontPreamble(font.key, tex).includes(l)).join('\n')}
+${[...new Set([...pre, ...thai])].filter((l) => !docFontPreamble(font.key, tex, math).includes(l) && !(l === '\\usepackage{fontspec}' && docFontPreamble(font.key, tex, math).includes('\\usepackage[no-math]{fontspec}'))).join('\n')}
 \newcommand\probe{${probe} {\bfseries ${probe}} {\itshape ${probe}} {\bfseries\itshape ${probe}} {\boldmath ${probe}}}
 \newcommand\fams{\probe\ {\sffamily\probe} {\ttfamily\probe} ${objs.filter((o) => o.code).map((o) => String.raw`{${o.code}\probe}`).join(' ')}\par}
 \begin{document}
@@ -124,7 +127,7 @@ ${[...new Set([...pre, ...thai])].filter((l) => !docFontPreamble(font.key, tex).
 \tikz\node[font=\footnotesize]{${probe}};
 \end{document}
 ` };
-  }));
+  })));
 }
 
 const kpse = (...a) => { try { return execFileSync('kpsewhich', a, { encoding: 'utf8' }).trim(); } catch { return ''; } };

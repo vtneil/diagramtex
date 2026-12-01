@@ -1,8 +1,9 @@
 <script lang="ts">
   import { t, caption, message as msg, locale } from '../i18n';
+  import MathFontRow from './MathFontRow.svelte';
   import { Button, Checkbox, FormRow, Help, NumberField, PanelSection, Segmented, Select, TextField } from './kit';
   export interface Model {
-    page: { paper: string; orient: string; w: number; h: number; W: number; H: number; mt: number; mb: number; ml: number; mr: number; textW: number; font: number; family?: string; title: boolean; author?: string; spread: number; numbered: boolean };
+    page: { paper: string; orient: string; w: number; h: number; W: number; H: number; mt: number; mb: number; ml: number; mr: number; textW: number; font: number; family?: string; mathFont?: string; title: boolean; author?: string; spread: number; numbered: boolean };
     papers: { key: string; name: string }[]; wide: number;
     /** the document fonts (src/core/doc-fonts.ts); with a Thai one, pdfLaTeX sets only the Thai in it */
     fonts: { key: string; label: string; css: string; thai: boolean }[];
@@ -30,6 +31,7 @@
 <PanelSection title={t("ui.text", "Text", {}, $locale)}>
   <FormRow label={t("ui.font", "Font", {}, $locale)}><Select data-pg="family" aria-label={t("ui.font", "Font", {}, $locale)} value={page.family || 'cm'} options={model.fonts.map((f) => ({ value: f.key, label: f.label, font: f.css }))} /></FormRow>
   {#if model.fonts.find((f) => f.key === page.family)?.thai}<Help kind="hint">{t("page.font.thai", "With XeLaTeX all the text is in this font; pdfLaTeX sets only the Thai in it, and the rest in Computer Modern. Choose the engine when you Compile, Print or Export PDF with LaTeX.", {}, $locale)}</Help>{/if}
+  <MathFontRow value={page.mathFont} family={page.family} matches attrs={{ 'data-pg': 'mathFont' }} />
   <FormRow label={t("ui.font.size", "Font size", {}, $locale)}><Select data-pg="font" aria-label={t("ui.font.size", "Font size", {}, $locale)} value={String(+page.font)} options={[10, 11, 12].map((n) => ({ value: String(n), label: t("page.fontPt", "{n} pt", { n }, $locale) }))} /></FormRow>
   <FormRow label={t("ui.title", "Title", {}, $locale)}><Checkbox data-pg="title" checked={page.title}>{t("ui.show.document.name.as.title.variant1", " Show document name as title", {}, $locale)}</Checkbox></FormRow>
   <FormRow label={t("ui.author", "Author", {}, $locale)}><TextField data-pg="author" value={page.author || ''} disabled={!page.title} placeholder={t("page.authorNone", "None (under the title)", {}, $locale)} aria-label={t("ui.author", "Author", {}, $locale)} /></FormRow>

@@ -1,4 +1,4 @@
-import { mathmlSvg } from './mathml-svg';
+import { mathmlSvg, hasMathFont } from './mathml-svg';
 import type { MathJob, MathResult } from './math-render-protocol';
 import { defineFunctions } from './math-functions';
 import { escapeHtml } from '../core/html';
@@ -12,11 +12,19 @@ const scope = globalThis as unknown as {
 scope.importScripts('vendor/temml/temml.min.js', 'vendor/temml/contrib/mhchem.min.js', 'vendor/katex/katex-td2.min.js', 'vendor/katex/contrib/mhchem.min.js');
 // the tests and look-aheads the page's engines have too (\ifthenelse, \nonscript …)
 defineFunctions(scope.katex); defineFunctions(scope.temml);
+// (the page asks for a font once it has loaded it, so it is there to read; one that can't be is drawn in Computer Modern)
+const tried = new Set<string>();
+function loadFont(font: string) {
+  if (hasMathFont(font) || tried.has(font)) return;
+  tried.add(font);
+  try { scope.importScripts(`math-fonts/${font}.js`); } catch { /* Computer Modern */ }
+}
 function compile(job: MathJob): MathResult {
+  if (job.font) loadFont(job.font);
   const options = { displayMode: job.display, macros: { ...job.macros }, throwOnError: true, ...(job.engine === 'katex' ? { strict: 'ignore' } : {}) }; // as mathengine.ts
   try {
     const html = scope[job.engine].renderToString(job.tex, options);
-    return { id: job.id, html: job.engine === 'temml' ? mathmlSvg(html) : html };
+    return { id: job.id, html: job.engine === 'temml' ? mathmlSvg(html, job.font) : html };
   } catch (error) {
     // Keep Temml's ordinary error preview and the parse message for editors.
     const html = scope[job.engine].renderToString(job.tex, { ...options, throwOnError: false });

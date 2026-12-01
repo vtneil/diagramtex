@@ -1951,9 +1951,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
 
   // ---------------- rendering ----------------
+  /** Formulas in the open file's maths font (Quick and Table, which are no file's: Computer Modern). */
+  function useMathFont() { if (TD.math.useFont(inTool() ? 'cm' : TD.mathFontKey())) { thumbs.clear(); sidebarPending.clear(); } }
   function render(): void {
     // the open file's macros, before anything is drawn (a change clears the drawn formulas: src/domain/mathengine.ts)
     TD.math.useMacros(state.doc.page.macros);
+    useMathFont();
     if (!TD.math.previewing) return TD.math.preview(render);
     if (!viewGeometry) return withViewGeometry(render);
     if (formatPreview && !renderScene) {
@@ -3759,7 +3762,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         ['Enter', uiText('sc.enter', 'label a box')], ['Ctrl+C', uiText('sc.copy', 'copy, also as TikZ code')], ['Ctrl+V', uiText('sc.paste', 'paste; TikZ code imports')], ['Ctrl+Alt+K', uiText('sc.comp', 'make component')],
         ['Ctrl+E', uiText('sc.tikz', 'TikZ code')], ['Ctrl+O', uiText('sc.open', 'open file')], ['Right-click', uiText('sc.ctx', 'object menu')],
       ].map(([keys, description]) => ({ keys: keys.split(' ').map(kb), description }));
-      propertiesView = mountFrame(el, MainProperties, { defaults: true, title: uiText('props.defaultStyle', 'Default style'), fields: PROPS.filter(p => keys.includes(p.key)).map(p => fieldModel(p, d[p.key])), ...(state.mode === 'page' ? { page: pageModel() } : {}), variables: variablesModel(), before: compLibrary(), after: [], geometry: false, shortcuts });
+      propertiesView = mountFrame(el, MainProperties, { defaults: true, title: uiText('props.defaultStyle', 'Default style'), fields: PROPS.filter(p => keys.includes(p.key)).map(p => fieldModel(p, d[p.key])), ...(state.mode === 'board' ? { board: { mathFont: state.doc.page.mathFont } } : {}), ...(state.mode === 'page' ? { page: pageModel() } : {}), variables: variablesModel(), before: compLibrary(), after: [], geometry: false, shortcuts });
       return;
     }
     const types = [...new Set(sel.map((s: any) => s.type))];
@@ -3829,7 +3832,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   function pageModel(): PageModel {
     const G = pageGeom();
-    return { paper: G.paper, paperName: TD.PAPERS[G.paper]?.name || uiText('page.paper.custom', 'Custom'), widthCm: G.W, heightCm: G.H, rawWidthCm: G.w / PX, rawHeightCm: G.h / PX, width: G.w, height: G.h, orient: G.orient, mt: G.mt, ml: G.ml, current: currentPage(), papers: Object.entries<any>(TD.PAPERS).map(([key, v]) => ({ key, name: v.name })), pages: Array.from({ length: G.n }, (_, k) => ({ objects: onPage(k, G).length, thumbnail: pageThumb(k, G) })) };
+    return { paper: G.paper, paperName: TD.PAPERS[G.paper]?.name || uiText('page.paper.custom', 'Custom'), widthCm: G.W, heightCm: G.H, rawWidthCm: G.w / PX, rawHeightCm: G.h / PX, width: G.w, height: G.h, orient: G.orient, mt: G.mt, ml: G.ml, mathFont: state.doc.page.mathFont, current: currentPage(), papers: Object.entries<any>(TD.PAPERS).map(([key, v]) => ({ key, name: v.name })), pages: Array.from({ length: G.n }, (_, k) => ({ objects: onPage(k, G).length, thumbnail: pageThumb(k, G) })) };
   }
   // A new paper, orientation or margins: one undo step. Pages stack by the paper's height, so everything on a page
   // moves with it and keeps its place on the paper (an object belongs to the page under its centre).
@@ -3842,6 +3845,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (d) for (const [s, k] of on) if (k) TD.translate(s, 0, k * d);
     commit(); render(); renderProps(); scheduleSave();
   }
+  // a page's or a whiteboard's math font (a Document's is one of its page settings: src/application/docview.ts)
+  propsEl0().addEventListener('change', (e: any) => {
+    if (!('mathfont' in e.target.dataset) || (state.mode !== 'page' && state.mode !== 'board')) return;
+    finishEdit(); finishPoly(); commit();
+    begin();
+    const page = { ...state.doc.page };
+    if (e.target.value === 'cm') delete page.mathFont; else page.mathFont = e.target.value;
+    state.doc.page = page;
+    commit(); render(); renderProps(); scheduleSave();
+  });
   propsEl0().addEventListener('change', (e: any) => {
     const k = e.target.dataset.pp;
     if (!k || state.mode !== 'page') return;
@@ -6217,6 +6230,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (on) { setQuick(false); leaveFile(); }
     TD.math.cancelPending();
     document.body.classList.toggle('mode-table', on);
+    useMathFont();
     try { on ? localStorage.setItem(TABLE_KEY, '1') : localStorage.removeItem(TABLE_KEY); } catch (e: any) { /* storage blocked */ }
     if (on) {
       document.querySelectorAll('#kindSeg [data-mode], #kindSeg [data-kind]').forEach((b) => b.classList.remove('on'));
@@ -6235,6 +6249,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (on) { magnifier.hide(); setTable(false); finishEdit(); finishPoly(); commit(); if (state.docId) saveNow(); }
     TD.math.cancelPending();
     document.body.classList.toggle('mode-quick', on);
+    useMathFont();
     if (!EMBED) try { on ? localStorage.setItem(QUICK_KEY, '1') : localStorage.removeItem(QUICK_KEY); } catch (e: any) { /* storage blocked */ }
     if (on) {
       hideFly(); closeCtx(); closeExport();
@@ -7468,10 +7483,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const job = hintTask('math', uiText('engine.loading', 'Rendering {name}… You can keep editing.', { name })), turn = ++mathTurn;
     void TD.math.whenReady().then(() => { if (turn === mathTurn) job.done(rendered()); });
   });
+  TD.math.onFontLoad((failed: boolean) => {
+    if (failed) { showHint(uiText('hint.mathFont.failed', 'The math font couldn’t be loaded: formulas are drawn in Computer Modern. LaTeX still uses it.'), 4000, 'warn'); return; }
+    thumbs.clear(); sidebarPending.clear();
+    if (inTool()) return;
+    if (state.mode === 'document') TD.docview?.render(); else { render(); renderProps(); }
+  });
   TD.math.onReadiness(updateOutputAvailability);
   TD.state = state; // for debugging
   TD.app = {
-    undoDocument, noteEdit: () => { fileRedo.length = 0; undoButtons(); }, updateBlockNav,
+    undoDocument, useMathFont, noteEdit: () => { fileRedo.length = 0; undoButtons(); }, updateBlockNav,
     outputReady, outputAllowed, updateOutputAvailability,
     printShapes: (list: any[], name?: string) => printVector(shapeSources(list), name),
     // renames the open file, keeping its folder (the document's title is its name)

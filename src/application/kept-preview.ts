@@ -125,7 +125,7 @@ function jobOf(s: any, ctx: any[]): Job {
   // (else from the shape, without the picture's every node/.style); the key leaves out the approximate drawing
   const list = ctx.map((x) => (x === s && !others ? { ...x, x: 0, y: 0 } : { ...x }));
   const keyed = list.map((x) => { const c = { ...x }; delete c.prev; delete c.issues; return c; });
-  const pic = JSON.stringify([ENGINE, TD.docMacros?.() || '', TD.docFontKey?.() || '', keyed]);
+  const pic = JSON.stringify([ENGINE, TD.docMacros?.() || '', TD.docFontKey?.() || '', TD.mathFontKey?.() || '', keyed]);
   return { key: JSON.stringify([others ? s.id : '', pic]), pic, list, only: others ? [s.id] : undefined, shifted: others, id: s.id };
 }
 

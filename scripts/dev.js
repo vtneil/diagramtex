@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
-const { options, workerOptions, texWorkerOptions, catalogOptions } = require('./compile');
+const { options, workerOptions, texWorkerOptions, mathFontOptions, MATH_FONTS, catalogOptions } = require('./compile');
 (async () => {
   // version.json is written by the release build (dist/); the dev server serves public/, so write the
   // current release there too (gitignored), or the app's update check 404s on every load.
@@ -15,6 +15,7 @@ const { options, workerOptions, texWorkerOptions, catalogOptions } = require('./
   const texWorker = await esbuild.context(texWorkerOptions());
   await texWorker.rebuild();
   await texWorker.watch();
+  for (const key of Object.keys(MATH_FONTS)) await esbuild.build(mathFontOptions(key));
   // the interface kit catalog at /kit.html: development only
   const catalog = await esbuild.context(catalogOptions());
   await catalog.watch();

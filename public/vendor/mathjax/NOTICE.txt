@@ -3,3 +3,10 @@ Copyright (c) MathJax contributors.
 Distributed under the Apache License, Version 2.0 (LICENSE.txt).
 The application bundles the MathML input processor, SVG output processor and TeX font path data.
 Sources: https://github.com/mathjax/MathJax-src and https://github.com/mathjax/mathjax-tex-font
+
+MathJax Termes, Pagella and Fira font data 4.1.3 (math-fonts/times.js, palatino.js and sans.js)
+Copyright (c) MathJax contributors.
+Distributed under the Apache License, Version 2.0 (LICENSE.txt).
+The glyph outlines come from TeX Gyre Termes Math and TeX Gyre Pagella Math (GUST Font License) and Fira Math
+(SIL Open Font License 1.1): see FONTS-LICENSE.txt.
+Source: https://github.com/mathjax/MathJax-fonts

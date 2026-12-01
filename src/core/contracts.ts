@@ -52,6 +52,9 @@ export interface HistoryStep {
   /** the file's macros (page.macros), as JSON */
   mb?: string;
   ma?: string;
+  /** a Whiteboard file's math font (page.mathFont), as JSON */
+  fb?: string;
+  fa?: string;
   /** when it was done (or redone), and when it was last undone: `stamp()` order across every file */
   t?: number;
   r?: number;

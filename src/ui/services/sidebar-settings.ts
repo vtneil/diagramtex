@@ -20,6 +20,8 @@ import SidebarSetting from '../SidebarSetting.svelte';
     });
   }
   const note = (v: any) => t('engine.note', '{note}. Exported LaTeX is the same for both engines.', { note: v.note() });
+  // a file whose math font KaTeX hasn't (src/domain/mathengine.ts): drawn by Temml while it is open
+  const fontNote = () => t('engine.fontNote', 'This file’s math font is drawn by Temml. Other files keep your choice.');
   const loading = (v: any) => t('engine.loading', 'Rendering {name}… You can keep editing.', { name: v.name });
   function drawEngine() {
     const box = document.getElementById('engineBox');
@@ -28,9 +30,9 @@ import SidebarSetting from '../SidebarSetting.svelte';
     box.setAttribute('aria-busy', String(busy));
     renderView(box, SidebarSetting, {
       title: t('ui.latex.engine', 'LaTeX engine'),
-      options: Object.entries<any>(ENGINES).map(([k, v]) => ({ label: v.name, title: v.note(), on: k === engine, disabled: !TD.math.available(k), attrs: { 'data-engine': k } })),
-      note: (busy ? loading : note)(ENGINES[engine]),
-      notes: Object.values<any>(ENGINES).flatMap((v) => [note(v), loading(v)]),
+      options: Object.entries<any>(ENGINES).map(([k, v]) => ({ label: v.name, title: TD.math.locked(k) ? t('engine.locked', '{name} draws Computer Modern only: this file’s math font is drawn by Temml', { name: v.name }) : v.note(), on: k === engine, disabled: !TD.math.available(k) || TD.math.locked(k), attrs: { 'data-engine': k } })),
+      note: busy ? loading(ENGINES[engine]) : TD.math.locked('katex') ? fontNote() : note(ENGINES[engine]),
+      notes: Object.values<any>(ENGINES).flatMap((v) => [note(v), loading(v)]).concat(fontNote()),
       status: true,
     });
   }

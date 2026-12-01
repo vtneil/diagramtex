@@ -10,15 +10,39 @@ import { RegisterHTMLHandler } from '@mathjax/src/js/handlers/html.js';
 const REFERENCE_EM = 16;
 const adaptor = liteAdaptor({ fontSize: REFERENCE_EM });
 RegisterHTMLHandler(adaptor);
-const outputJax = new SVG({ fontData: MathJaxTexFont, fontCache: 'none', linebreaks: { inline: false } });
-const document = mathjax.document('', {
-  InputJax: new MathML(),
-  OutputJax: outputJax,
-});
+function layout(fontData: any) {
+  const outputJax = new SVG({ fontData, fontCache: 'none', linebreaks: { inline: false } });
+  // A font's less common characters come as additions MathJax would fetch when first met, and stop to wait for: all of
+  // them are in the font's script, and are put in now.
+  const font = outputJax.font as any;
+  for (const part of Object.values<any>(font.CLASS.dynamicFiles)) if (part.setup) { part.promise = Promise.resolve(); part.setup(font); }
+  // TeX Gyre's combining accents (the arrow of \vec) have their place as a skew, taken back as an offset: the same
+  // place, but MathJax makes room for the skew before the letter. As one offset there is none.
+  for (const variant of Object.values<any>(font.variant)) for (let c = 0x20D0; c <= 0x20DC; c++) {
+    const o = variant.chars[c]?.[3];
+    if (o?.sk && o.dx) { o.dx -= o.sk; o.sk = 0; }
+  }
+  return { outputJax, document: mathjax.document('', { InputJax: new MathML(), OutputJax: outputJax }) };
+}
+// The other maths fonts are scripts of their own (src/math-fonts/, built to public/math-fonts/), loaded when a file uses
+// one: each puts its MathJax font here. Computer Modern is in the app.
+const fonts = (): Record<string, unknown> => (globalThis as any).TDMathFonts || {};
+export const hasMathFont = (key: string): boolean => key === 'cm' || key in fonts();
+const layouts = new Map<string, ReturnType<typeof layout>>();
+function layoutFor(key: string) {
+  let made = layouts.get(key);
+  if (!made) layouts.set(key, made = layout(key === 'cm' ? MathJaxTexFont : fonts()[key]));
+  return made;
+}
 const cache = new Map<string, string>();
 
-export function mathmlSvg(source: string): string {
-  const known = cache.get(source); if (known) return known;
+// one to four primes, as single characters
+const PRIMES = ['\u2032', '\u2033', '\u2034', '\u2057'];
+const retext = (node: any, text: string) => { for (const child of [...adaptor.childNodes(node)]) adaptor.remove(child as any); adaptor.append(node, adaptor.text(text)); };
+export function mathmlSvg(source: string, fontKey = 'cm'): string {
+  const key = hasMathFont(fontKey) ? fontKey : 'cm', cacheKey = key + '\u0000' + source;
+  const known = cache.get(cacheKey); if (known) return known;
+  const { outputJax, document } = layoutFor(key);
   const parsed = adaptor.parse(source, 'text/html');
   const root = adaptor.tags(adaptor.body(parsed), 'math')[0];
   if (!root) throw new Error('The maths parser did not produce MathML');
@@ -55,10 +79,27 @@ export function mathmlSvg(source: string): string {
       if (adaptor.hasClass(node, 'tml-right')) adaptor.setAttribute(node, 'columnalign', 'right');
       if (adaptor.hasClass(node, 'tml-left')) adaptor.setAttribute(node, 'columnalign', 'left');
     }
+    if (key !== 'cm') {
+      // Two of Temml's characters sit well in Computer Modern's data only. The overline it draws \bar with is an accent's
+      // bar in the others; f'' is one character of two primes, which MathJax then sets as TeX's (in a script of its own,
+      // or before what else is in it: f''^2).
+      if (adaptor.kind(node) === 'mo' && adaptor.textContent(node) === '\u203E' && adaptor.getAttribute(node, 'stretchy') === 'false') retext(node, '\u0304');
+      const isPrime = (n: any) => adaptor.kind(n) === 'mo' && adaptor.hasClass(n, 'tml-prime');
+      const row = adaptor.kind(node) === 'mrow' ? adaptor.childNodes(node) : [];
+      let primes = 0;
+      while (primes < row.length && primes < PRIMES.length && isPrime(row[primes])) primes++;
+      if (primes) {
+        const first = row[0] as any;
+        retext(first, PRIMES[primes - 1]);
+        for (const extra of row.slice(1, primes)) adaptor.remove(extra as any);
+        if (primes === row.length) { adaptor.replace(first, node); visit(first); return; }
+        adaptor.setAttribute(first, 'data-mjx-alternate', 'true');
+      }
+    }
     adaptor.removeAttribute(node, 'class');
     const style = adaptor.getAttribute(node, 'style');
     if (style) adaptor.setAttribute(node, 'style', style.replace(/(?:^|;)\s*(?:transform|position)\s*:[^;]*/g, ''));
-    for (const child of adaptor.childNodes(node)) visit(child);
+    for (const child of [...adaptor.childNodes(node)]) visit(child);
   };
   visit(root);
   const output = document.convert(adaptor.outerHTML(root), { em: REFERENCE_EM, ex: REFERENCE_EM / 2, containerWidth: 80 * REFERENCE_EM });
@@ -78,7 +119,7 @@ export function mathmlSvg(source: string): string {
   const style = adaptor.node('style', {}, [adaptor.text(adaptor.cssText(outputJax.styleSheet(document) as ReturnType<typeof adaptor.node>))], 'http://www.w3.org/2000/svg');
   adaptor.append(svg, style);
   const result = adaptor.outerHTML(svg);
-  cache.set(source, result);
+  cache.set(cacheKey, result);
   if (cache.size > 512) cache.delete(cache.keys().next().value!);
   return result;
 }

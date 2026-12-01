@@ -1,5 +1,5 @@
 import { previewFadeFinished } from '../platform/preview-fade';
-import { finishThai, docFont as docFontOf, DOC_FONTS, type TexEngine } from '../core/doc-fonts';
+import { finishThai, docFont as docFontOf, DOC_FONTS, mathFontOf, type TexEngine } from '../core/doc-fonts';
 import { updateSvg } from '../platform/update-svg';
 import { SvgLabelResources } from '../platform/svg-label-resources';
 import { wheelZoomFactor } from '../ui/wheel-zoom';
@@ -305,7 +305,7 @@ import { createDocHistory } from './doc-history';
   }
   // engine: the LaTeX the code is for (pdflatex or xelatex), which writes the document's font (page.family) its way
   TD.docToLatex = function (doc: any, { engine = 'pdflatex' }: { engine?: TexEngine } = {}) {
-    const X = TD.makeTikzContext({ engine, docFont: doc.page && doc.page.family, macros: (doc.page && doc.page.macros) || '' });
+    const X = TD.makeTikzContext({ engine, docFont: doc.page && doc.page.family, mathFont: mathFontOf(doc.page?.mathFont, doc.page?.family || TD.docFontKey()), macros: (doc.page && doc.page.macros) || '' });
     X.preDefs = new Set(); // definitions kept from an imported preamble
     const P = TD.pageSize(doc.page);
     let needGraphicx = false, needBox = false;
@@ -360,6 +360,7 @@ import { createDocHistory } from './doc-history';
       `\\documentclass[${P.font}pt]{article}`,
       `\\usepackage[${geometryOpts(P)}]{geometry}`,
       '\\usepackage{amsmath, amssymb}',
+      ...TD.mathFontLines(X),
       '\\usepackage{xcolor}',
       ...(needGraphicx ? ['\\usepackage{graphicx}'] : []),
       ...(needBox ? ['\\newsavebox{\\dtxbox}'] : []),
@@ -387,7 +388,7 @@ import { createDocHistory } from './doc-history';
   // Page mode: every object keeps its exact place on the paper. Each page is one overlay
   // tikzpicture placed at the page's top-left corner with eso-pic (one LaTeX run).
   TD.pageToLatex = function (doc: any, { only, engine = 'pdflatex' }: Record<string, any> = {}) {
-    const X = TD.makeTikzContext({ engine, docFont: doc.page && doc.page.family, macros: (doc.page && doc.page.macros) || '' });
+    const X = TD.makeTikzContext({ engine, docFont: doc.page && doc.page.family, mathFont: mathFontOf(doc.page?.mathFont, doc.page?.family || TD.docFontKey()), macros: (doc.page && doc.page.macros) || '' });
     X.preDefs = new Set(); // definitions kept from an imported preamble
     const P = TD.pageSize(doc.page);
     const h = P.H * PX_PER_CM, gap = PX_PER_CM, n = Math.max(1, doc.sheet.pages | 0);
@@ -422,6 +423,7 @@ import { createDocHistory } from './doc-history';
       '\\documentclass[10pt]{article}',
       `\\usepackage[${geometryOpts(P)}]{geometry}`,
       '\\usepackage{amsmath, amssymb}',
+      ...TD.mathFontLines(X),
       '\\usepackage{xcolor}',
       ...pre,
       ...TD.fontLines(X, body.join('\n')),
@@ -692,6 +694,7 @@ import { createDocHistory } from './doc-history';
   function render(forPrint?: any): void {
     // the open file's macros, before anything is drawn (src/domain/mathengine.ts)
     TD.math.useMacros(TD.state?.doc?.page?.macros);
+    app.useMathFont();
     if (!forPrint && !TD.math.previewing) return TD.math.preview(() => render());
     if (forPrint && !TD.math.finalizing) return TD.math.synchronous(() => render(true));
     // an editor drawn again (a setting changed while typing) keeps its caret
@@ -878,6 +881,7 @@ import { createDocHistory } from './doc-history';
     let v: any = (e.target! as any).type === 'checkbox' ? (e.target! as HTMLInputElement).checked : (e.target! as HTMLInputElement).value;
     if (['w', 'h', 'mt', 'mb', 'ml', 'mr'].includes(k)) { v = parseFloat(v); if (!isFinite(v) || v < 0) return renderSettings(propsEl!); }
     if (k === 'font' || k === 'spread') v = +v;
+    if (k === 'mathFont' && !v) v = undefined; // the text font's
     const patch = { [k]: v };
     if (k === 'paper' && v === 'custom') { const P = TD.pageSize(doc().page); Object.assign(patch, { w: P.W, h: P.H }); }
     setPage(patch);
@@ -1697,6 +1701,7 @@ import { createDocHistory } from './doc-history';
   TD.docToHtml = async function (pageBody: any) {
     const was = editingIdx;
     editingIdx = -1;
+    app.useMathFont();
     TD.math.useMacros(doc().page?.macros); // the file's macros, and every formula finished, as render(true) draws it
     const { h, P } = pageBody ? { h: pageBody, P: TD.pageSize(doc().page) } : TD.math.synchronous(() => pageHtml(true));
     editingIdx = was;

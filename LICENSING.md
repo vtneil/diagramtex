@@ -22,6 +22,7 @@ Bundled third-party software and fonts retain their own licenses and copyright n
 |---|---|---|---|
 | Svelte (compiled into the app script) | `vendor/svelte/` | MIT | `LICENSE.txt` |
 | MathJax 4.1.3 and TeX font data (parts bundled into the app script) | `vendor/mathjax/` | Apache-2.0 | `LICENSE.txt`, `NOTICE.txt` |
+| MathJax font data for the maths fonts (4.1.3: Termes, Pagella and Fira, `times.js`, `palatino.js` and `sans.js`), loaded when a file uses one | `math-fonts/` | Apache-2.0 (MathJax's data); outlines of TeX Gyre Termes Math and Pagella Math (GUST Font License) and Fira Math (SIL OFL 1.1) | `../vendor/mathjax/` (`LICENSE.txt`, `NOTICE.txt`, `FONTS-LICENSE.txt`) |
 | KaTeX (script and stylesheet; `katex-td2.min.js` is `katex.min.js` with DiagramTeX's layout patches, `scripts/patch-katex.js`) | `vendor/katex/` | MIT | `LICENSE` |
 | KaTeX fonts | `vendor/katex/fonts/` | SIL OFL 1.1 | `FONTS-LICENSE.txt` |
 | TDScript fonts (KaTeX's fonts with the AMS Computer Modern 7pt and 5pt glyphs, for scripts) | `vendor/katex/fonts/` | SIL OFL 1.1 | `FONTS-LICENSE.txt` |

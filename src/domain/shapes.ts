@@ -1,7 +1,7 @@
 import { measurementElement } from './measurement';
 import { labelImage, onLabelFontsChange, prepareLabelFont } from './label-image';
 import { runtime as TD } from '../runtime';
-import { objectFont, docFontPreamble, docFont, hasThai, thaiFallback, finishThai, THAI_BREAK_DEF, THAI_PDF, type TexEngine } from '../core/doc-fonts';
+import { objectFont, docFontPreamble, docFont, mathFontOf, matchingMathFont, mathFontPreamble, MATH_FONTS, hasThai, thaiFallback, finishThai, THAI_BREAK_DEF, THAI_PDF, type TexEngine } from '../core/doc-fonts';
 import { declaredFonts, definedNames, fontsKnown, preambleLines, withoutDefinitions } from '../core/doc-macros';
 import { closesAt } from '../core/tex-scan';
 import { inlineEnvs, logicalLines, mathEnvAt } from '../core/tex-envs';
@@ -881,12 +881,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // The open file's document font (a Classic Document's page.family, src/core/doc-fonts.ts): what LaTeX's text is set
   // in, and what an object's own font is written against
   TD.docFontKey = () => docFont(TD.state && TD.state.doc && TD.state.doc.page && TD.state.doc.page.family).key;
-  function makeX({ engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, macros = undefined as string | undefined } = {}) : any {
+  // The open file's maths font (page.mathFont; absent, or in Quick and Table, which are no file's: its text font's)
+  TD.mathFontKey = () => { const p = TD.state && TD.state.doc && TD.state.doc.page; return mathFontOf(TD.app?.cmd?.inTool?.() ? null : p && p.mathFont, p && p.family); };
+  function makeX({ engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, mathFont = undefined as string | undefined, macros = undefined as string | undefined } = {}) : any {
     const colors = new Map();
     const X: Record<string, any> = {
       colors, libs: new Set(), pkgs: new Set(), n: 0,
       // the LaTeX engine the code is for, the document font, and the preamble lines objects' own fonts need
-      engine, docFont: font || TD.docFontKey(), fontPre: new Set<string>(),
+      engine, docFont: font || TD.docFontKey(), mathFont: mathFont || TD.mathFontKey(), fontPre: new Set<string>(),
       // the open file's named styles (src/core/named-styles.ts), written as \tikzset once and named on each shape
       namedStyles: TD.namedStyles ? TD.namedStyles() : [],
       // the file's macros (page.macros, src/core/doc-macros.ts), written into the preamble: TD.macroPreamble
@@ -2635,20 +2637,22 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
    * document), the fonts objects ask for, and for Thai text its fonts and the \tdbr its line breaks use.
    */
   TD.fontLines = (X: any, body: string, { doc = true } = {}) => {
-    const engine: TexEngine = X.engine || 'pdflatex', main = doc ? docFontPreamble(X.docFont, engine) : [];
+    const engine: TexEngine = X.engine || 'pdflatex', main = doc ? docFontPreamble(X.docFont, engine, X.mathFont) : [];
     // Thai: with XeLaTeX a Thai font for Thai in a Latin one; with pdfLaTeX the TLWG fonts' LTH faces (src/core/doc-fonts.ts)
     const thai = !hasThai(body) ? [] : engine === 'xelatex' ? [...(docFont(X.docFont).thai ? [] : thaiFallback()), THAI_BREAK_DEF] : [...THAI_PDF, THAI_BREAK_DEF];
     // fontspec once: as the document loads it (with no-math), or plainly
     const spec = main.find((l) => /^\\usepackage(\[[^\]]*\])?\{fontspec\}$/.test(l));
     return [...new Set([...main, ...(X.fontPre || []), ...thai])].filter((l) => !(spec && l !== spec && l === '\\usepackage{fontspec}'));
   };
+  /** The preamble lines for the file's maths font (right after amsmath and amssymb: mathFontPreamble); [] for Computer Modern. */
+  TD.mathFontLines = (X: any): string[] => mathFontPreamble(X.mathFont, X.docFont);
   /** A Thai document font with pdfLaTeX, which sets only its Thai in it: said in the code. */
   TD.fontNote = (X: any) => X.engine !== 'xelatex' && docFont(X.docFont).thai
     ? `The document font ${docFont(X.docFont).label}: pdfLaTeX sets its Thai in it and the rest in Computer Modern; XeLaTeX sets all of it.` : null;
   // `only`: the ids of the shapes to show; every other one is written as well (its names, styles and room are the
   // picture's) but drawn invisibly. A kept fragment's compiled preview is drawn so (src/application/kept-preview.ts).
-  TD.toTikz = function (shapes: any, { standalone = false, engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, only = undefined as string[] | undefined } = {}) {
-    const X = makeX({ engine, docFont: font });
+  TD.toTikz = function (shapes: any, { standalone = false, engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, mathFont = undefined as string | undefined, only = undefined as string[] | undefined } = {}) {
+    const X = makeX({ engine, docFont: font, mathFont });
     if (only) X.only = new Set(only);
     if (standalone) X.preDefs = new Set();
     const reach = TD.texReach(shapes);
@@ -2680,7 +2684,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     for (const p of mac.pkgs) X.pkgs.add(p);
     const head = [...TD.preamble(X), ...new Set([...need.defs, ...mac.defs])];
     const macroLines = preambleLines(X.macros || '', head);
-    const pre = [...head, ...macroLines, ...TD.preDefsWithout(X), ...TD.fontLines(X, pic, { doc: standalone })];
+    const math = TD.mathFontLines(X);
+    const pre = [...(standalone && math.length ? ['\\usepackage{amsmath, amssymb}', ...math] : []), ...head, ...macroLines, ...TD.preDefsWithout(X), ...TD.fontLines(X, pic, { doc: standalone })];
+    // a snippet goes into your own document: its fonts are left to that, and a maths font the file chose is named
+    if (!standalone && math.length && X.mathFont !== matchingMathFont(X.docFont)) (X.notes = X.notes || new Set()).add(`The math font here is ${MATH_FONTS.find((f) => f.key === X.mathFont)!.label}: your document needs \\usepackage{${MATH_FONTS.find((f) => f.key === X.mathFont)!.pkg}} to match.`);
     const fontNote = TD.fontNote(X);
     if (fontNote && standalone) (X.notes = X.notes || new Set()).add(fontNote);
     const done = (tex: string) => finishThai(tex, X.engine || 'pdflatex');

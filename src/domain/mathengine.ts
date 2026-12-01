@@ -1,5 +1,5 @@
 import { MathRenderQueue } from '../platform/math-render-queue';
-import { mathmlSvg } from './mathml-svg';
+import { mathmlSvg, hasMathFont } from './mathml-svg';
 import { parseMacros, expandEnvironments } from '../core/doc-macros';
 import { rewriteMath, textcolorGroups, asMleftright } from './math-rewrite';
 import { defineFunctions } from './math-functions';
@@ -19,6 +19,13 @@ import { escapeHtml } from '../core/html';
   try { const v = localStorage.getItem(KEY); if (v && ENGINES[v]) engine = v; } catch (e: any) { /* storage blocked */ }
   const lib = (e: any) => (e === 'temml' ? window.temml : window.katex);
   if (!lib(engine)) engine = 'katex';
+  // The renderer chosen, and the one in use: KaTeX has Computer Modern only, so a file with another maths font
+  // (page.mathFont, src/core/doc-fonts.ts) is drawn by Temml while it is open.
+  let chosen = engine;
+  // The open file's maths font, and the one formulas are drawn in: Computer Modern until its script has loaded.
+  let wantedFont = 'cm', font = 'cm';
+  const fontLoads = new Map<string, Promise<void>>();
+  const fontListeners: ((failed: boolean) => void)[] = [];
 
   const esc = escapeHtml;
   // xcolor's colour expressions, which KaTeX and Temml don't read: rgb,255:red,92;green,214;blue,92 is the named
@@ -184,13 +191,13 @@ import { escapeHtml } from '../core/html';
   const isPending = (html: string) => html.includes('<!--td-math-pending:');
   const cleanPreview = (html: string) => html.replace(/<!--td-math-pending:\d+-->/g, '');
   const languageNeutral = (html: string) => html.replace(/^<([a-z][\w-]*)(?=[\s>])/i, '<$1 lang=""');
-  function compileResult(work: { engine: 'katex' | 'temml'; tex: string; display: boolean; macros: Record<string, string> }) {
+  function compileResult(work: { engine: 'katex' | 'temml'; tex: string; display: boolean; macros: Record<string, string>; font?: string }) {
     // KaTeX's strict mode only warns in the console (an accent like \r in maths, met while a command is still being
     // typed); the drawing is the same. Temml's strict is a switch, left off.
     const options = { displayMode: work.display, macros: { ...work.macros }, throwOnError: true, ...(work.engine === 'katex' ? { strict: 'ignore' } : {}) };
     try {
       const html = lib(work.engine).renderToString(work.tex, options);
-      return { html: work.engine === 'temml' ? mathmlSvg(html) : html };
+      return { html: work.engine === 'temml' ? mathmlSvg(html, work.font) : html };
     } catch (error) {
       const html = lib(work.engine).renderToString(work.tex, { ...options, throwOnError: false });
       return { html: /(?:temml|katex)-error/.test(html) ? html : `<i>${esc(work.tex)}</i>`, error: String((error as Error).message || error) };
@@ -199,7 +206,7 @@ import { escapeHtml } from '../core/html';
   const queue = new MathRenderQueue(compileResult, ids => {
     try { if (ids.length) { TD.clearPendingTextCache?.(ids); for (const fn of progress) fn(ids); } } finally { if (!queue.pending && !viewWork.size) transitioning = false; updateNote(); }
   });
-  const resultKey = (e: string, source: string, display: boolean) => e + ':' + JSON.stringify([source, display, docKey]);
+  const resultKey = (e: string, source: string, display: boolean, f = font) => e + ':' + JSON.stringify([source, display, docKey, ...(e === 'temml' && f !== 'cm' ? [f] : [])]);
   function markup(e: string, result: { html: string; error?: string }, prepared: string, display: boolean) {
     if (preludeText) result = { ...result, html: result.html.replace(preludeText, '') };
     return languageNeutral(e === 'temml' && !result.error
@@ -213,18 +220,20 @@ import { escapeHtml } from '../core/html';
     if (M['\\textsc']) prepared = smallCaps(prepared);
     // aligned's and gathered's position option, which only KaTeX reads (scripts/patch-katex.js): Temml would draw it
     if (engine === 'temml') prepared = prepared.replace(/\\begin\s*\{(aligned|gathered)\}\s*\[(?:[tcb]|[^\]]*\\tdmultlined)\]/g, '\\begin{$1}');
-    const input = docPrelude + prepared;
+    const input = docPrelude + prepared, work = { engine: engine as 'katex' | 'temml', tex: input, display, macros: M, ...(engine === 'temml' && font !== 'cm' ? { font } : {}) };
     let result = queue.results.get(key);
     if (!result && previewDepth && (engine === 'temml' || transitioning || deferDepth > 0 || syncSpent > SYNC_BUDGET_MS)) {
-      const id = queue.request(key, { engine: engine as 'katex' | 'temml', tex: input, display, macros: M }, priority);
-      const previousEngine = engine === 'temml' ? 'katex' : 'temml';
-      const previous = queue.cached(resultKey(previousEngine, source, display));
+      const id = queue.request(key, work, priority);
+      // until then, as it was last drawn: by the other renderer, or in Computer Modern
+      let previousEngine = engine === 'temml' ? 'katex' : 'temml';
+      let previous = queue.cached(resultKey(previousEngine, source, display, 'cm'));
+      if (!previous && font !== 'cm') { previousEngine = 'temml'; previous = queue.cached(resultKey('temml', source, display, 'cm')); }
       return (previous ? markup(previousEngine, previous, prepared, display)
         : `<span class="td-math-placeholder" style="display:inline-block;width:${Math.min(24, Math.max(2, source.length * .35))}em;height:1em" role="img" aria-label="${esc(source)}"></span>`) + `<!--td-math-pending:${id}-->`;
     }
     if (!result) {
       const start = previewDepth ? performance.now() : 0;
-      result = { id: 0, ...compileResult({ engine: engine as 'katex' | 'temml', tex: input, display, macros: M }) };
+      result = { id: 0, ...compileResult(work) };
       if (previewDepth) syncSpent += performance.now() - start;
       queue.remember(key, result);
     }
@@ -254,13 +263,13 @@ import { escapeHtml } from '../core/html';
   const listeners: any[] = [];
   const beforeChange: (() => void)[] = [];
   function set(e: any) {
-    if (!ENGINES[e] || e === engine || !lib(e)) return;
+    if (!ENGINES[e] || e === engine || !lib(e) || locked(e)) return;
     for (const fn of beforeChange) fn();
     queue.cancel(); TD.docview?.cancelProgress?.(); TD.app?.cancelMathViews?.(); viewWork.clear();
     TD.retainPreviewSizes?.();
     transitioning = true;
     queue.deferCached(e + ':');
-    engine = e;
+    engine = chosen = e;
     try { localStorage.setItem(KEY, e); } catch (err: any) { /* ignore */ }
     document.documentElement.dataset.engine = e;
     if (TD.clearTextCache) TD.clearTextCache();
@@ -268,6 +277,50 @@ import { escapeHtml } from '../core/html';
     updateNote();
   }
   document.documentElement.dataset.engine = engine;
+
+  /** Whether the open file's maths font rules this renderer out. */
+  const locked = (e: string) => wantedFont !== 'cm' && e !== 'temml' && !!lib('temml');
+  function loadFont(key: string) {
+    let load = fontLoads.get(key);
+    if (!load) {
+      fontLoads.set(key, load = new Promise<void>((done, fail) => {
+        const script = document.createElement('script');
+        script.src = new URL(`math-fonts/${key}.js`, document.baseURI).href;
+        script.onload = () => (hasMathFont(key) ? done() : fail(new Error('no such font')));
+        script.onerror = () => { script.remove(); fail(new Error('could not load the font')); };
+        document.head.append(script);
+      }));
+      load.catch(() => fontLoads.delete(key)); // tried again the next time it is asked for
+    }
+    return load;
+  }
+  // what formulas are drawn by and in, from the choice and the open file's font: the drawn ones are forgotten when it changes
+  function applyFont() {
+    const e = locked(chosen) ? 'temml' : chosen, f = hasMathFont(wantedFont) ? wantedFont : 'cm';
+    if (e === engine && f === font) return;
+    TD.retainPreviewSizes?.();
+    engine = e; font = f;
+    document.documentElement.dataset.engine = e;
+    TD.clearTextCache?.();
+  }
+  /**
+   * Draw formulas in this maths font (the open file's: TD.mathFontKey), before anything is drawn: true when it changed.
+   * Its script is fetched the first time; until it is here they are in Computer Modern, and views that print or export
+   * wait (onFontLoad draws them again).
+   */
+  function useFont(key: string) {
+    if (key === wantedFont) return false;
+    wantedFont = key;
+    applyFont();
+    if (!hasMathFont(key)) {
+      const load = loadFont(key);
+      const drawn = load.then(() => { if (wantedFont === key) { applyFont(); for (const fn of fontListeners) fn(false); } },
+        () => { if (wantedFont === key) for (const fn of fontListeners) fn(true); });
+      TD.math.trackView(drawn);
+    }
+    updateNote();
+    return true;
+  }
 
   // the engine's readiness changed (rendering started or finished): the sidebar's picker
   // (ui/services/sidebar-settings.ts) and the views that wait on it hear of it
@@ -295,7 +348,11 @@ import { escapeHtml } from '../core/html';
     drawsAs: (name: any) => !!standIns(engine)['\\' + name],
     /** every command a stand-in draws, with how many arguments it takes (the LaTeX suggestions offer them) */
     standInCommands: (): [string, number][] => Object.entries(STAND_INS).map(([k, v]) => [k, Math.max(0, ...[...v.matchAll(/#(\d)/g)].map((m) => +m[1]))]),
-    useMacros,
+    useMacros, useFont, locked,
+    /** the maths font formulas are drawn in */
+    get font() { return font; },
+    /** the file's maths font has loaded (failed: it can't be, and Computer Modern stays) */
+    onFontLoad(fn: (failed: boolean) => void) { fontListeners.push(fn); },
     /** whether the open file's macros define \name */
     ownMacro,
     get macroText() { return docText; },
