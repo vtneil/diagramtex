@@ -7,7 +7,9 @@
 
   T.test('colour picker: a cancelled drag on the square ends where it last was, and no later move is heard', async () => {
     try {
-      const got = open('#c62828'); await wait(300); // the popover has finished growing in: the square holds still
+      const got = open('#c62828'); await wait();
+      // the popover has finished growing in, however long a slow runner takes: the square holds still
+      await Promise.all(document.querySelector('.popover.cp').getAnimations({ subtree: true }).map((x) => x.finished.catch(() => {})));
       const sv = document.querySelector('.popover.cp .cp-sv'), r = sv.getBoundingClientRect();
       sv.setPointerCapture = () => {}; // (a synthetic pointer cannot be captured)
       pointer('pointerdown', sv, r.left + r.width / 2, r.top + r.height / 2);
