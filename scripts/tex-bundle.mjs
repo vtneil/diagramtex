@@ -12,7 +12,7 @@
 //   2. compiles every corpus document, and one that loads each package the app's documents may use (EXTRA), with the
 //      engine reading this TeX Live through kpsewhich, and keeps every file they open
 //      (and FONT_DOCS: every document font of src/core/doc-fonts.ts with every object font, size, series and shape
-//      the app writes, with bold maths and T1 text, every maths font of its own (MATH_FONTS) beside it, and Thai: every
+//      the app writes, with bold maths and T1 text, every maths font (MATH_FONTS) beside it and every character of them, and Thai: every
 //      letter, in each TLWG face); XeLaTeX's go through dvipdfmx too
 //   3. adds the whole of each package the app writes (TREES) and the fonts (FONTS)
 //   4. packs the files into gzipped chunks named after their contents, with manifest.json (name → chunk, offset, length);
@@ -106,6 +106,12 @@ const PROBE_XE = PROBE + String.raw` ภาษาไทย\tdbr ตัว\tdbr �
 // pdfLaTeX: every Thai letter (U+0E01–U+0E5B), in a run as the app writes it (\tdth{…}: the TLWG fonts' LTH faces)
 const THAI_ALL = Array.from({ length: 0x5B }, (_, i) => String.fromCharCode(0x0E01 + i)).filter((c) => /\p{L}|\p{M}|\p{N}|\p{P}|\p{S}/u.test(c)).join('');
 const PROBE_PDF_THAI = PROBE + ' ' + thaiRuns(THAI_ALL);
+// Every character of every maths font, in each size, in the normal and the bold version: a Type 1 font is asked for only
+// when a character in it is set, and one left out (NewPXMI_gnu, Palatino's \Gamma) stops pdfLaTeX where it is first used.
+const MATH_ALL = String.raw`\ExplSyntaxOn
+\cs_new:Npn \tdof #1 { \int_step_inline:nnn {0} {255} { \tex_iffontchar:D #1 ~ ##1 \exp_stop_f: \hbox{ \tex_the:D #1 \tex_char:D ##1 \scan_stop: } \penalty0 \fi: } }
+\cs_new:Npn \tdmathall { \int_step_inline:nnn {0} {15} { \tdof{\textfont##1} \tdof{\scriptfont##1} \tdof{\scriptscriptfont##1} } }
+\ExplSyntaxOff`;
 const OBJ = ['cmr', 'cmss', 'cmtt', 'times', 'arial', 'courier', 'garuda', 'kinnari', 'laksaman'];
 function fontDocs(engine) {
   const tex = engine === 'xetex' ? 'xelatex' : 'pdflatex', probe = engine === 'xetex' ? PROBE_XE : PROBE_PDF_THAI;
@@ -122,7 +128,9 @@ ${docFontPreamble(font.key, tex, math).join('\n')}
 ${[...new Set([...pre, ...thai])].filter((l) => !docFontPreamble(font.key, tex, math).includes(l) && !(l === '\\usepackage{fontspec}' && docFontPreamble(font.key, tex, math).includes('\\usepackage[no-math]{fontspec}'))).join('\n')}
 \newcommand\probe{${probe} {\bfseries ${probe}} {\itshape ${probe}} {\bfseries\itshape ${probe}} {\boldmath ${probe}}}
 \newcommand\fams{\probe\ {\sffamily\probe} {\ttfamily\probe} ${objs.filter((o) => o.code).map((o) => String.raw`{${o.code}\probe}`).join(' ')}\par}
+${MATH_ALL}
 \begin{document}
+{\tiny$x$\tdmathall\par}{\normalsize$x$\tdmathall\par}{\boldmath\normalsize$x$\tdmathall\par}
 {\tiny\fams}{\scriptsize\fams}{\footnotesize\fams}{\small\fams}{\normalsize\fams}{\large\fams}{\Large\fams}{\LARGE\fams}{\huge\fams}{\Huge\fams}
 \tikz\node[font=\footnotesize]{${probe}};
 \end{document}
