@@ -1,12 +1,12 @@
 {
   "repo": "vtneil/diagramtex",
-  "tag": "tex-2026-18ed72dbf62e",
-  "file": "diagramtex-tex-2026-18ed72dbf62e.tar",
-  "size": 144128000,
-  "sha256": "d0471921878f6a00ce685e57d78c0ae8a48306302d89c1212435815125285e53",
+  "tag": "tex-2026-01113a82ec10",
+  "file": "diagramtex-tex-2026-01113a82ec10.tar",
+  "size": 145715200,
+  "sha256": "3077f056fefc298ede91aba36dac50caaaac8da7b940a5bbc919901b6e3548bc",
   "texlive": "2026",
   "versions": {
-    "pdftex": "2026-399198431493",
-    "xetex": "2026-17fb292a15bd"
+    "pdftex": "2026-b593a28dbac5",
+    "xetex": "2026-aecf30b2e982"
   }
 }
