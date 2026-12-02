@@ -161,3 +161,21 @@ T.test('graph and automata: labels of several lines', () => {
   T.eq(B.edges[0].t, '$a$ \\\\ $b$', 'transition label back');
   T.tex('fsm-multiline', TD.toTikz([{ type: 'automata', x: 0, y: 0, src: ac, color: '#000000', id: 'f' }], { standalone: true }));
 });
+
+T.test("graph editor: a Text node is as big as its text, not the graph's 7mm minimum size; another kind takes that off", async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const key = (k, mod = false) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: mod, metaKey: mod, bubbles: true, cancelable: true }));
+  TD.graphEditor.open({ src: TD.GRAPH_DEFAULT }, () => {});
+  await frame();
+  try {
+    const code = () => document.querySelector('#graphModal .cz-code textarea').value;
+    T.ok(code().includes('minimum size=7mm'), 'the default graph gives its nodes a 7mm minimum size');
+    key('a', true); key('t'); await frame();
+    T.ok(/a\/\$a\$ \[[^\]]*draw=none[^\]]*minimum size=0pt/.test(code()), 'Text adds minimum size=0pt: ' + code().split('\n')[2]);
+    const a = TD.graph.layout({ src: code() }).nodes.get('a');
+    T.ok(a.hw < 0.25 * TD.PX_PER_CM && a.hh < 0.25 * TD.PX_PER_CM, `the node fits its text (${Math.round(a.hw)} × ${Math.round(a.hh)} px half-size)`);
+    key('c'); await frame();
+    T.ok(!code().includes('minimum size=0pt'), 'Circle takes it off again');
+    T.eq(TD.graph.layout({ src: code() }).nodes.get('a').r, 0.35 * TD.PX_PER_CM, 'back to the 7mm circle');
+  } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
+});

@@ -39,7 +39,10 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     circle: { o: ['circle'] }, box: { o: ['rectangle'] }, rounded: { o: ['rectangle', 'rounded corners'] }, ellipse: { o: ['ellipse'] },
     diamond: { o: ['diamond'] }, point: { o: ['circle', 'fill', 'inner sep=0pt', 'minimum size=4pt'], text: '' }, text: { o: ['rectangle', 'draw=none'], text: 'Text' },
   };
-  const KIND_OPTS = new Set(Object.values(KIND).flatMap((k: any) => k.o).concat(['draw', 'draw=none', 'shape=circle', 'shape=rectangle', 'shape=ellipse', 'shape=diamond']));
+  // Text undoes a minimum size the graph's node style gives (nodes={…, minimum size=7mm}): the node is as big as its
+  // text, so edges end at the text, not at an unseen 7mm box round it. Another kind takes it off again.
+  const TEXT_FIT = 'minimum size=0pt';
+  const KIND_OPTS = new Set(Object.values(KIND).flatMap((k: any) => k.o).concat(['draw', 'draw=none', 'shape=circle', 'shape=rectangle', 'shape=ellipse', 'shape=diamond', TEXT_FIT]));
   const isKindOpt = (it: string) => KIND_OPTS.has(it.trim()) || /^(circle|rectangle|ellipse|diamond)$/.test(kv(it).k);
   // ---------------------------------------------------------------- palette
   const pic = (body: string) => `\\begin{tikzpicture}[>=Stealth]\\graph[no placement] {${body}};\\end{tikzpicture}`;
@@ -149,7 +152,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       if (def.includes(it)) return false;
       if (it === 'rectangle' && D.shape === 'rectangle') return false;
       return true;
-    }).concat(k !== 'text' && !D.draw && !(k === 'point') ? ['draw'] : []);
+    }).concat(k !== 'text' && !D.draw && !(k === 'point') ? ['draw'] : [], k === 'text' && (D.minW || D.minH) ? [TEXT_FIT] : []);
   }
   function setKind(n: any, k: string) {
     const was = kindOf(n);
