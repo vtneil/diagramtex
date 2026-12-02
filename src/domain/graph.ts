@@ -33,7 +33,7 @@ TD.GRAPH_DEFAULT = [
 // ---------------------------------------------------------------- reading the code
 // The model: { env (picture options, or null), gopts: [graph option], nodes, edges, pre, post, warnings, found }
 // node: { name, text (as written after the slash, or null: the name), o: [option], x, y (cm, or null),
-//         lab: { t, side } | null (label=side:text) }
+//         labs: [{ t, side }] (each label=side:text, in order) }
 // tree: the graph's groups, chains and nodes as written, for TikZ's placement (place())
 // edge: { a, b, op ('->' '--' '<-' '<->'), o: [option], t (label) | null, sw (label swapped), lo: [label option] }
 const isQuote = (it: string) => /^\s*"/.test(it);
@@ -274,7 +274,7 @@ function readBody(s: string, M: any, warn: any) {
     let n = byName.get(name);
     const fresh = !n;
     if (!n) {
-      n = { name, text, o: [], x: null, y: null, lab: null };
+      n = { name, text, o: [], x: null, y: null, labs: [] };
       byName.set(name, n); M.nodes.push(n);
     } else if (text != null) n.text = text;
     if (o != null) for (const it of opts(o)) {
@@ -285,10 +285,10 @@ function readBody(s: string, M: any, warn: any) {
         warn(`The position ${unbrace(v)} isn't one the drawing understands; use at={(x,y)}`);
       }
       if (k === 'as' && v != null) { n.text = unbrace(v); continue; }
-      if (k === 'label' && v != null) { const L = readLabel(v); if (L) { n.lab = L; continue; } }
+      if (k === 'label' && v != null) { const L = readLabel(v); if (L) { n.labs.push(L); continue; } }
       if (isQuote(it)) {
         const q = readQuote(it);
-        if (q) { const side = q.lo.find((x) => DIRS[x] != null); if (q.lo.length <= (side ? 1 : 0)) { n.lab = { t: q.t, side: side || 'above' }; continue; } }
+        if (q) { const side = q.lo.find((x) => DIRS[x] != null); if (q.lo.length <= (side ? 1 : 0)) { n.labs.push({ t: q.t, side: side || 'above' }); continue; } }
       }
       n.o.push(it);
     }
@@ -326,9 +326,10 @@ function nodeCode(n: any) {
   o.push(...n.o);
   // text of several lines (\\) needs an alignment in TikZ
   if (n.text && isMultiline(n.text) && !n.o.some((it: string) => /^(align|text width)$/.test(kv(it).k))) o.push('align=center');
-  if (n.lab && n.lab.t) {
-    const side = n.lab.side && n.lab.side !== 'above' ? n.lab.side + ':' : '';
-    o.push(isMultiline(n.lab.t) ? `label={[align=center]${side || 'above:'}${n.lab.t}}` : `label=${side}${val(n.lab.t)}`);
+  for (const lab of n.labs || []) {
+    if (!lab.t) continue;
+    const side = lab.side && lab.side !== 'above' ? lab.side + ':' : '';
+    o.push(isMultiline(lab.t) ? `label={[align=center]${side || 'above:'}${lab.t}}` : `label=${side}${val(lab.t)}`);
   }
   // \\ after name/ stops the graphs parser, so text of several lines goes in as={…}
   const ml = n.text != null && isMultiline(n.text);
@@ -618,10 +619,13 @@ function build(src: any) {
     if (N.shape !== 'coordinate' && (N.draw || N.fill)) shapes.push({ kind: N.shape, x: L.x, y: L.y, r: L.r, hw: L.hw, hh: L.hh, rc: N.rc, fill: N.fill ? N.fillC || N.color || '#000000' : null, ink: N.draw ? ink : null, inkDefault: N.draw && !ink, sw: N.lw, dash: N.dash, dbl: N.dbl, name: L.name });
     if (L.t) texts.push({ t: L.t, x: L.x, y: L.y - lift(L.t, L.b, L.style.size), b: L.b, style: L.style, color: N.textC || N.color });
     const n = M.nodes.find((q: any) => q.name === L.name);
-    if (n && n.lab && n.lab.t) {
-      const [ux, uy] = unit(sideAngle(n.lab.side)), rr = reach(L, ux, uy), t = lines(shown(n.lab.t)), b = TD.textBox(t, { size: 10 * PT, font: 'default' }), d = rr + besideBy(b, t, ux, uy);
-      L.label = { t, x: L.x + ux * d, y: L.y + uy * d - lift(t, b, EM), b };
-      texts.push({ ...L.label, style: { size: 10 * PT, font: 'default' } });
+    L.labels = [];
+    for (const lab of n?.labs || []) {
+      if (!lab.t) continue;
+      const [ux, uy] = unit(sideAngle(lab.side)), rr = reach(L, ux, uy), t = lines(shown(lab.t)), b = TD.textBox(t, { size: 10 * PT, font: 'default' }), d = rr + besideBy(b, t, ux, uy);
+      const q = { t, x: L.x + ux * d, y: L.y + uy * d - lift(t, b, EM), b };
+      L.labels.push(q);
+      texts.push({ ...q, style: { size: 10 * PT, font: 'default' } });
     }
   }
   // edges
@@ -1079,7 +1083,7 @@ function absToModel(G: Abs, nameTaken: (s: string) => boolean = () => false) {
   const M: any = { env: '>=Stealth', gopts: ['no placement', shortish ? 'nodes={draw, circle, minimum size=7mm}' : 'nodes={draw, rounded corners}'], nodes: [], edges: [], pre: [], post: [], warnings: [] };
   for (const n of G.nodes) {
     const name = names.get(n.id) as string, t = labelTex(n.label ?? n.id);
-    M.nodes.push({ name, text: t === name ? null : t, o: [], x: 0, y: 0, lab: null });
+    M.nodes.push({ name, text: t === name ? null : t, o: [], x: 0, y: 0, labs: [] });
   }
   for (const e of G.edges) {
     const a = names.get(e.a) as string, b = names.get(e.b) as string, loop = a === b;

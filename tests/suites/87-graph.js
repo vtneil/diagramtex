@@ -133,7 +133,7 @@ T.test('graph and automata: labels of several lines', () => {
   const src = '\\begin{tikzpicture}\\graph[no placement] { a/ [at={(0,0)}]; b/ [at={(3,0)}]; };\\end{tikzpicture}';
   const M = G.parse(src);
   M.nodes[0].text = 'top \\\\ $x_1$';
-  M.nodes[1].lab = { t: 'one \\\\ two', side: 'below' };
+  M.nodes[1].labs = [{ t: 'one \\\\ two', side: 'below' }];
   M.edges.push({ a: 'a', b: 'b', op: '->', o: [], t: '$p$ \\\\ $q$', sw: false, lo: [] });
   const code = G.write(M);
   T.ok(/align=center/.test(code), 'node gets align=center');
@@ -141,7 +141,7 @@ T.test('graph and automata: labels of several lines', () => {
   T.ok(/"\$p\$ \\\\ \$q\$"[^;]*align=center/.test(code), 'edge label gets align=center');
   const W = G.parse(code);
   T.eq(W.nodes[0].text, 'top \\\\ $x_1$', 'node text back');
-  T.eq(JSON.stringify(W.nodes[1].lab), JSON.stringify({ t: 'one \\\\ two', side: 'below' }), 'note back');
+  T.eq(JSON.stringify(W.nodes[1].labs), JSON.stringify([{ t: 'one \\\\ two', side: 'below' }]), 'note back');
   T.eq(W.edges[0].t, '$p$ \\\\ $q$', 'edge label back');
   T.eq(W.warnings.length, 0, 'no warnings');
   T.eq(G.lines('a \\\\ b\\\\[2pt]c'), 'a\nb\nc', 'lines split at \\\\ with or without a length');
@@ -177,5 +177,34 @@ T.test("graph editor: a Text node is as big as its text, not the graph's 7mm min
     key('c'); await frame();
     T.ok(!code().includes('minimum size=0pt'), 'Circle takes it off again');
     T.eq(TD.graph.layout({ src: code() }).nodes.get('a').r, 0.35 * TD.PX_PER_CM, 'back to the 7mm circle');
+  } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
+});
+
+T.test('graph: a node keeps every label= (notes on several sides), drawn and written back', () => {
+  const src = '\\begin{tikzpicture}\n  \\graph[no placement, nodes={draw, circle}] {\n    a/$a$ [at={(0,0)}, label=right:$h=a+b$, label=below:$x$, label=30:far];\n  };\n\\end{tikzpicture}';
+  const M = TD.graph.parse(src);
+  T.eq(M.nodes[0].labs.map((q) => q.side + ':' + q.t).join(' | '), 'right:$h=a+b$ | below:$x$ | 30:far', 'all three read');
+  const out = TD.graph.write(M);
+  T.ok(out.includes('label=right:{$h=a+b$}, label=below:$x$, label=30:far'), 'all three written back: ' + out);
+  T.eq(TD.graph.layout({ src }).nodes.get('a').labels.length, 3, 'and all three drawn');
+});
+
+T.test('graph editor: Note above, below, left and right are a field each, written as a label= each', async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const src = '\\begin{tikzpicture}[>=Stealth]\n  \\graph[no placement, nodes={draw, circle, minimum size=7mm}] {\n    a/$a$ [at={(0,0)}, label=right:$h$];\n  };\n\\end{tikzpicture}';
+  TD.graphEditor.open({ src }, () => {});
+  await frame();
+  try {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, metaKey: true, bubbles: true, cancelable: true })); await frame();
+    const fld = (sd) => document.querySelector(`#graphModal .cz-props [data-f="note-${sd}"]`);
+    const code = () => document.querySelector('#graphModal .cz-code textarea').value;
+    T.ok(['above', 'below', 'left', 'right'].every((sd) => fld(sd)), 'four note fields');
+    T.ok(!document.querySelector('#graphModal .cz-props [data-fs="nside"]'), 'no Note side switch');
+    T.eq(fld('right').value, '$h$', 'the label= on the right shows in Note right');
+    const type = async (sd, v) => { const f = fld(sd); f.focus(); f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur(); await frame(); };
+    await type('below', '$x$');
+    T.ok(/label=right:\$h\$, label=below:\$x\$/.test(code()), 'Note below adds a second label=: ' + code());
+    await type('right', '');
+    T.ok(!code().includes('label=right') && code().includes('label=below:$x$'), 'emptying Note right takes only that one off');
   } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
 });

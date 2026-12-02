@@ -2335,7 +2335,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     for (const n of M.nodes) {
       const nm = String(n.name).trim(), paren = /^\((.+)\)$/.exec(nm);
       if (!paren && !existing) return null;
-      if (n.o.length || n.lab || (n.text != null && n.text !== n.name) || n.x != null) return null;
+      if (n.o.length || n.labs.length || (n.text != null && n.text !== n.name) || n.x != null) return null;
       const target = (paren ? paren[1] : nm).trim(), base = target.replace(/\.[^.]*$/, '');
       if (!(target in C.names) && !(base in C.names)) return null;
       ref.set(n.name, target);

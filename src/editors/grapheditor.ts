@@ -241,7 +241,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     edit(() => {
       pinAll();
       name = newName();
-      const n = { name, text: labelFor(name), o: [] as string[], x, y, lab: null };
+      const n = { name, text: labelFor(name), o: [] as string[], x, y, labs: [] };
       if (KIND[k]) { n.o = kindOpts(k); if (KIND[k].text != null) n.text = KIND[k].text; }
       E.M.nodes.push(n);
     });
@@ -273,7 +273,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const name = nOf(n.name) || taken.has(n.name) ? newName(taken) : n.name;
       taken.add(name); map.set(n.name, name);
       const keepText = n.text == null && name !== n.name ? n.name : n.text;
-      E.M.nodes.push({ ...n, name, text: keepText, o: n.o.slice(), x: n.x + dx, y: n.y + dy, lab: n.lab ? { ...n.lab } : null });
+      E.M.nodes.push({ ...n, name, text: keepText, o: n.o.slice(), x: n.x + dx, y: n.y + dy, labs: (n.labs || []).map((q: any) => ({ ...q })) });
     }
     for (const e of M2.edges) if (map.has(e.a) && map.has(e.b)) E.M.edges.push({ ...e, a: map.get(e.a), b: map.get(e.b), o: e.o.slice(), lo: (e.lo || []).slice() });
     return [...map.values()];
@@ -576,7 +576,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         if (ed.a === kn_) dirs.push(Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]));
         if (ed.b === kn_) { const n = p.length; dirs.push(Math.atan2(p[n - 2][1] - p[n - 1][1], p[n - 2][0] - p[n - 1][0])); }
       }
-      if (kn.label) dirs.push(Math.atan2(kn.label.y - kn.y, kn.label.x - kn.x));
+      for (const q of kn.labels || []) dirs.push(Math.atan2(q.y - kn.y, q.x - kn.x));
       let ang = 0;
       if (dirs.length) {
         let best = -1;
@@ -716,7 +716,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         begin();
         pinAll();
         const name = newName(), from = nOf(d.from), kinds = from ? from.o.filter(isKindOpt) : [];
-        E.M.nodes.push({ name, text: from && from.text === '' ? '' : labelFor(name), o: kinds, x, y, lab: null });
+        E.M.nodes.push({ name, text: from && from.text === '' ? '' : labelFor(name), o: kinds, x, y, labs: [] });
         E.M.edges.push({ a: d.from, b: name, op: OP_OF[E.kind] || '--', o: [...(E.bent ? ['bend left'] : []), ...(E.dashed ? ['dashed'] : [])], t: null, sw: false, lo: [] });
         E.M.dirty = true; commit();
         E.sel = { n: [name] }; renderProps(); draw();
@@ -747,7 +747,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (vn != null && nOf(vn)) {
       if (!isSel(vn)) E.sel = { n: [vn] };
       const ns = selNs(), many = ns.length > 1, k = many ? '' : kindOf(ns[0]);
-      menuRows = [...(many ? [] : [mItem('label', uiText('editor.graph.editLabel', 'Edit Label'), 'label', '↩'), mItem('note', ns[0].lab ? uiText('editor.graph.editNote', 'Edit Note') : uiText('editor.graph.addNote', 'Add Note'), 'note'), mItem('addloop', uiText('editor.graph.addLoop', 'Add Loop'), 'loop'), '-' as const]), mItem('k:circle', uiText('editor.graph.circle', 'Circle'), 'circle', 'C', k === 'circle'), mItem('k:box', uiText('editor.graph.box', 'Box'), 'box', 'B', k === 'box'), mItem('k:rounded', uiText('editor.graph.rounded', 'Rounded'), 'rounded', 'R', k === 'rounded'), mItem('k:ellipse', uiText('editor.graph.ellipse', 'Ellipse'), 'ellipse', 'E', k === 'ellipse'), mItem('k:text', uiText('editor.graph.text', 'Text'), 'text', 'T', k === 'text'), '-', mItem('copy', uiText('editor.graph.copy', 'Copy'), 'copy', cmd + 'C'), mItem('dup', uiText('editor.graph.duplicate', 'Duplicate'), 'dup', cmd + 'D'), '-', mItem('ndel', many ? uiText('editor.graph.deleteNodes', 'Delete {n} Nodes', { n: ns.length }) : uiText('editor.graph.deleteNode', 'Delete Node'), 'del', '⌫')];
+      menuRows = [...(many ? [] : [mItem('label', uiText('editor.graph.editLabel', 'Edit Label'), 'label', '↩'), ...(freeNoteSide(ns[0]) ? [mItem('note', uiText('editor.graph.addNote', 'Add Note'), 'note')] : []), mItem('addloop', uiText('editor.graph.addLoop', 'Add Loop'), 'loop'), '-' as const]), mItem('k:circle', uiText('editor.graph.circle', 'Circle'), 'circle', 'C', k === 'circle'), mItem('k:box', uiText('editor.graph.box', 'Box'), 'box', 'B', k === 'box'), mItem('k:rounded', uiText('editor.graph.rounded', 'Rounded'), 'rounded', 'R', k === 'rounded'), mItem('k:ellipse', uiText('editor.graph.ellipse', 'Ellipse'), 'ellipse', 'E', k === 'ellipse'), mItem('k:text', uiText('editor.graph.text', 'Text'), 'text', 'T', k === 'text'), '-', mItem('copy', uiText('editor.graph.copy', 'Copy'), 'copy', cmd + 'C'), mItem('dup', uiText('editor.graph.duplicate', 'Duplicate'), 'dup', cmd + 'D'), '-', mItem('ndel', many ? uiText('editor.graph.deleteNodes', 'Delete {n} Nodes', { n: ns.length }) : uiText('editor.graph.deleteNode', 'Delete Node'), 'del', '⌫')];
     } else if (ei != null) {
       E.sel = { e: ei };
       const ed = E.M.edges[ei], loop = ed.a === ed.b, kk = kindOfOp(ed.op);
@@ -763,6 +763,22 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     act(a);
   }
 
+  // ---------------------------------------------------------------- notes: a label= on each side (above, below, left, right)
+  const NOTE_SIDES = ['above', 'below', 'left', 'right'];
+  const NOTE_CAP: Record<string, () => string> = {
+    above: () => uiText('editor.graph.noteAbove', 'Note above'), below: () => uiText('editor.graph.noteBelow', 'Note below'),
+    left: () => uiText('editor.graph.noteLeft', 'Note left'), right: () => uiText('editor.graph.noteRight', 'Note right'),
+  };
+  const noteOn = (n: any, side: string) => (n.labs || []).find((q: any) => q.side === side)?.t || '';
+  /** the note on a side: set (in its place, or after the others), or gone when empty; notes on other sides (above left, 30:) stay */
+  function setNote(n: any, side: string, t: string) {
+    const labs = n.labs || (n.labs = []), at = labs.findIndex((q: any) => q.side === side);
+    if (!t) { if (at >= 0) labs.splice(at, 1); return; }
+    if (at >= 0) labs[at] = { ...labs[at], t }; else labs.push({ t, side });
+  }
+  /** the first side without a note, for Add Note */
+  const freeNoteSide = (n: any) => NOTE_SIDES.find((sd) => !noteOn(n, sd)) || null;
+
   // ---------------------------------------------------------------- label editor
   // A floating box under the node or edge (TD.input.popup); the whole edit is one undo step. A label that
   // is all maths is edited as maths; anything else as text with $…$.
@@ -770,10 +786,10 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   function editLabel(target: any) {
     if (!TD.input) return false;
     closeLabel();
-    const n = target.n != null ? nOf(target.n) : null, e = target.e != null ? E.M.edges[target.e] : null, note = target.note ? nOf(target.note) : null;
+    const n = target.n != null ? nOf(target.n) : null, e = target.e != null ? E.M.edges[target.e] : null, note = target.note ? nOf(target.note) : null, side = target.side || 'above';
     if (!n && !e && !note) return false;
     begin();
-    const cur = note ? (note.lab ? note.lab.t : '') : n ? shownOf(n) : e.t || '';
+    const cur = note ? noteOn(note, side) : n ? shownOf(n) : e.t || '';
     // MathLive has no line breaks: there a label of several lines is edited as its code
     const raw = TD.input.mode === 'mathlive' && F.isMultiline(cur), inner = raw ? null : mathOf(cur), math = inner != null || (!cur && !note && !(n && kindOf(n) === 'text'));
     const me: any = (Lb = { target });
@@ -782,7 +798,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       at: () => labelPos(target),
       onInput: (t: string) => {
         const v = /\n/.test(t) ? fromLines(t, math) : math ? (t.trim() ? `$${t.trim()}$` : '') : t;
-        if (note) note.lab = v ? { t: v, side: note.lab ? note.lab.side : 'above' } : null;
+        if (note) setNote(note, side, v);
         else if (n) n.text = v === n.name ? null : v;
         else e.t = v === '' ? null : v;
         E.M.dirty = true; draw(); renderProps();
@@ -845,7 +861,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         field(uiText('editor.graph.label', 'Label'), 'text', shownOf(n), { 'data-tx': 'text', placeholder: none }), field(uiText('editor.graph.name', 'Name'), 'name', n.name, { class: 'mono' }),
         shapeSeg('kind', kindOf(n), true),
         colorRow(uiText('editor.graph.fill', 'Fill'), 'nfill', getOpt(n.o, 'fill'), { dflt: uiText('editor.graph.colourDefault', 'Default') }), colorRow(uiText('editor.graph.outline', 'Outline'), 'ndraw', getOpt(n.o, 'draw'), { dfltSw: TD.css('#000000') }), colorRow(uiText('editor.graph.textColour', 'Text'), 'ntext', getOpt(n.o, 'text'), { dfltSw: TD.css('#000000') }),
-        field(uiText('editor.graph.note', 'Note'), 'note', n.lab ? n.lab.t : '', { 'data-tx': 'text', placeholder: none }), segments(uiText('editor.graph.noteSide', 'Note side'), 'nside', n.lab ? n.lab.side : 'above', SIDES(), !n.lab),
+        ...NOTE_SIDES.map((sd) => field(NOTE_CAP[sd](), 'note-' + sd, noteOn(n, sd), { 'data-tx': 'text', placeholder: none })),
         numField('x', 'x', F.num(x), 'cm', { step: '0.25' }), numField('y', 'y', F.num(y), 'cm', { step: '0.25' }),
         ...(n.x == null ? [note(uiText('editor.graph.noPosition', 'Placed by TikZ: moving it writes positions for every node.'))] : []),
         field(uiText('editor.commonB.options', 'Options'), 'nopts', rest.join(', '), { class: 'mono', placeholder: uiText('editor.graph.egThick', 'e.g. thick') }),
@@ -908,7 +924,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (n) {
       if (f === 'name') { if (!rename(n, t.value)) return; }
       else if (f === 'text') n.text = t.value === n.name ? null : t.value;
-      else if (f === 'note') n.lab = t.value ? { t: t.value, side: n.lab ? n.lab.side : 'above' } : null;
+      else if (f.startsWith('note-')) setNote(n, f.slice(5), t.value);
       else if (f === 'x' || f === 'y') { const v = parseFloat(t.value); if (!isFinite(v)) return; pinAll(); n[f] = v; }
       else if (f === 'nopts') n.o = n.o.filter((it: string) => isKindOpt(it) || isNCol(it)).concat(F.opts(t.value));
       else if (COLK[f]) n.o = setOpt(n.o, COLK[f], t.value);
@@ -935,7 +951,6 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const f = bt.dataset.fs, v = bt.dataset.v, ns = selNs(), e = selE();
     if (ns.length) edit(() => {
       if (f === 'kind') for (const n of ns) setKind(n, v);
-      else if (f === 'nside' && ns[0].lab) ns[0].lab.side = v;
     });
     else if (e) edit(() => {
       if (f === 'side') e.sw = +v < 0;
@@ -974,7 +989,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     else if (a === 'ndel') { if (ns.length) deleteNodes(ns.map((q: any) => q.name)); }
     else if (a === 'edel') { if (e) deleteEdge(E.sel.e); }
     else if (a === 'label') { if (E.sel) editLabel(n ? { n: n.name } : E.sel); }
-    else if (a === 'note') { if (n) editLabel({ note: n.name }); }
+    else if (a === 'note') { const side = n && freeNoteSide(n); if (side) editLabel({ note: n.name, side }); }
     else if (a === 'import') importText();
     else if (a === 'copy' && b && b.dataset.ge === 'copy') copyCode(b, codeTa.value);
     else if (a === 'copy') copySel();
