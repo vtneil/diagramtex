@@ -50,7 +50,7 @@
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#fffdf8">
+  <meta name="theme-color" content="#fbf8f1">
   <meta name="apple-mobile-web-app-title" content="DiagramTeX">
   <meta name="mobile-web-app-capable" content="yes">
   <!-- application-preflight -->
@@ -58,8 +58,8 @@
   <style>
     /* Loading screen: inline so it paints before the app's styles and scripts arrive. The paper covers the
        half-built page at once; the mark fades in only if loading takes a moment, so fast loads never flash it. */
-    #splash { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #f4f2ec; transition: opacity .22s ease; --edge: #23205A; }
-    [data-theme=dark] #splash { background: #1c1b19; --edge: #F1EFFF; }
+    #splash { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #f2ede3; transition: opacity .22s ease; --edge: #23205A; }
+    [data-theme=dark] #splash { background: #1c1916; --edge: #F1EFFF; }
     #splash.out { opacity: 0; pointer-events: none; }
     #splash svg { width: 88px; height: 88px; opacity: 0; animation: splash-in .3s ease .15s forwards; }
     #splash .edge { fill: none; stroke: var(--edge); stroke-width: 26; stroke-dasharray: 150; stroke-dashoffset: 150; animation: splash-edge 1.6s cubic-bezier(.6, 0, .3, 1) .15s infinite; }

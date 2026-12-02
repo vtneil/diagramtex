@@ -2,50 +2,50 @@
    appearances and Increase Contrast. Everything else styles itself with var(--…), never with literals.
    Loaded first; css/kit.css (the kit's controls) and css/style.css build on it. Notes: .interface-design/system.md */
 :root {
-  /* surfaces: one warm hue, lightness steps only */
-  --paper: #f4f2ec;          /* app base, canvas surround */
-  --sheet: #fffdf8;          /* panels, drawing sheet */
-  --sheet-raised: #ffffff;   /* popovers, menus, modals */
-  --well: #f3f0e8;           /* inputs: inset, a shade darker than the sheet */
-  --gutter: #e9e6de;         /* empty space between status-bar groups */
+  /* surfaces: warm paper, lightness steps only, no pure white */
+  --paper: #f2ede3;          /* app base, canvas surround */
+  --sheet: #fbf8f1;          /* panels, drawing sheet */
+  --sheet-raised: #fffdf8;   /* popovers, menus, modals */
+  --well: #f2ede3;           /* inputs: inset, a shade darker than the sheet */
+  --gutter: #e8e3d8;         /* empty space between status-bar groups */
   /* ink & pencil text */
-  --ink: #1c1b19;
-  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%231c1b19' stroke-width='1.3'/%3E%3C/svg%3E"); /* a <select>'s chevron, in --ink */
-  --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236f6c64' stroke-width='1.3'/%3E%3C/svg%3E"); /* the same in --pencil, when disabled */
-  --ink-hover: #3a3833;
-  --graphite: #5d5b55;
-  --pencil: #6f6c64;         /* 4.7:1 on paper, 5.2:1 on the sheet: secondary text that still passes AA */
-  --faint: #bab7ae;
+  --ink: #1f1a14;
+  --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%231f1a14' stroke-width='1.3'/%3E%3C/svg%3E"); /* a <select>'s chevron, in --ink */
+  --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236e6659' stroke-width='1.3'/%3E%3C/svg%3E"); /* the same in --pencil, when disabled */
+  --ink-hover: #3b342b;
+  --graphite: #5c5347;
+  --pencil: #6e6659;         /* 4.8:1 on paper, 5.3:1 on the sheet: secondary text that still passes AA */
+  --faint: #b5b0a7;
   /* rules */
-  --rule: rgba(28, 27, 25, .12);
-  --rule-soft: rgba(28, 27, 25, .07);
-  --rule-strong: rgba(28, 27, 25, .24);
-  --wash: rgba(28, 27, 25, .045);
-  --wash-strong: rgba(28, 27, 25, .085);
-  --wash-strong-solid: color-mix(in srgb, rgb(28, 27, 25) 8.5%, var(--sheet-raised)); /* --wash-strong over a raised sheet, opaque */
+  --rule: rgba(68, 58, 46, .14);
+  --rule-soft: rgba(68, 58, 46, .08);
+  --rule-strong: rgba(68, 58, 46, .24);
+  --wash: rgba(120, 108, 92, .08);
+  --wash-strong: rgba(120, 108, 92, .12);
+  --wash-strong-solid: color-mix(in srgb, rgb(120, 108, 92) 12%, var(--sheet-raised)); /* --wash-strong over a raised sheet, opaque */
   /* engineering paper */
   --grid-minor: #e6ece2;
   --grid-major: #cad8c5;
   --grid-dot: #bab7ae;       /* whiteboard's light canvas in both appearances, independent of UI chrome */
   --origin: #93ae8f;
   /* pens: red = selection / danger, blue = construction (control points, guides) */
-  --redpen: #c8361d;
-  --redpen-wash: rgba(200, 54, 29, .07);
-  --bluepen: #2459a6;
-  --marker: #d29a0c;
-  --marker-wash: rgba(232, 180, 20, .10);
-  --mathpen: #1f7a3a;        /* maths in LaTeX source fields: 5.4:1 on white */
-  --bracket1: #8a6100;       /* brackets in LaTeX source by depth (tex-brackets.ts): gold, orchid, blue, each above 5:1 on white */
-  --bracket2: #8b3aa8;
-  --bracket3: #1d5fa3;
-  --okpen: #2b8a47;          /* the one green in the interface: the top bar's dot for a file saved to disk */
-  /* the status toast's icon tiles: the pens, solid; a glyph on them is white, or ink on the amber marker */
+  --redpen: #c8372e;
+  --redpen-wash: rgba(200, 55, 46, .07);
+  --bluepen: #2c66c9;
+  --marker: #8c6b00;
+  --marker-wash: rgba(140, 107, 0, .10);
+  --mathpen: #2a7d43;        /* maths in LaTeX source fields: 5:1 on a raised sheet */
+  --bracket1: #8c6b00;       /* brackets in LaTeX source by depth (tex-brackets.ts): gold, orchid, blue, each 4.9:1 or more on a raised sheet */
+  --bracket2: #8e45b5;
+  --bracket3: #2c66c9;
+  --okpen: #2a7d43;          /* the one green in the interface: the top bar's dot for a file saved to disk */
+  /* the status toast's icon tiles: the pens, solid; a glyph on them is white, near-black in the dark appearance */
   --tile-ok: var(--okpen);
   --tile-info: var(--bluepen);
   --tile-warn: var(--marker);
   --tile-error: var(--redpen);
   --on-pen: #ffffff;
-  --on-marker: #1c1b19;
+  --on-marker: #ffffff;
   --canvas: #fffdf8;         /* the drawing sheet: content, stays light in both appearances */
   /* what the app draws on that light surface (block editors' stages, the Table's grid, Quick's stage, palette
      pictures): the light appearance's ink, paper and pencil in both appearances, never redefined for dark */
@@ -55,11 +55,11 @@
   --canvas-paper: #fffdf8;   /* knobs and plus buttons on a stage, the quantum editor's paper */
   --checker: repeating-conic-gradient(#e2dfd7 0 25%, #fff 0 50%) 0 0 / 8px 8px; /* behind a see-through colour */
   --handle: #ffffff;
-  --scrim: rgba(28, 27, 25, .32);
-  --shadow-pop: 0 0 0 .5px rgba(28,27,25,.06), 0 8px 24px rgba(28,27,25,.13), 0 2px 6px rgba(28,27,25,.07);
-  --shadow-modal: 0 0 0 .5px rgba(28,27,25,.08), 0 20px 50px rgba(28,27,25,.22);
-  --shadow-knob: 0 .5px 1px rgba(28,27,25,.18), 0 1px 3px rgba(28,27,25,.10);
-  --shadow-page: 0 0 0 1px rgba(28,27,25,.07), 0 1px 2px rgba(28,27,25,.06), 0 4px 14px rgba(28,27,25,.06); /* a sheet of paper on the desk */
+  --scrim: rgba(31, 26, 20, .32);
+  --shadow-pop: 0 0 0 .5px rgba(31,26,20,.06), 0 8px 24px rgba(31,26,20,.13), 0 2px 6px rgba(31,26,20,.07);
+  --shadow-modal: 0 0 0 .5px rgba(31,26,20,.08), 0 20px 50px rgba(31,26,20,.22);
+  --shadow-knob: 0 .5px 1px rgba(31,26,20,.18), 0 1px 3px rgba(31,26,20,.10);
+  --shadow-page: 0 0 0 1px rgba(31,26,20,.07), 0 1px 2px rgba(31,26,20,.06), 0 4px 14px rgba(31,26,20,.06); /* a sheet of paper on the desk */
   /* geometry: 4px grid, one control height. Rounded corners nest concentrically: a shape inset by N px
      inside another uses the outer radius minus N (segment 5 in an 8 track with 3px padding, menu row 8
      in a 12 menu with 4px padding), so inner and outer corners share their diagonal. */
@@ -93,39 +93,37 @@
    The drawing sheet stays a softened white so user content keeps its colours. */
 :root[data-theme=dark] {
     color-scheme: dark;
-    --paper: #1c1b19;
-    --sheet: #242320;
-    --sheet-raised: #2e2d2a;
-    --well: #1a1917;
-    --gutter: #171614;
-    --ink: #ecebe6;
-    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%23ecebe6' stroke-width='1.3'/%3E%3C/svg%3E");
-    --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%239a978f' stroke-width='1.3'/%3E%3C/svg%3E");
-    --ink-hover: #d4d2cb;
-    --graphite: #b4b1a9;
-    --pencil: #9a978f;          /* 5.9:1 on paper, 4.7:1 on raised surfaces (menus, dialogs): AA everywhere */
-    --faint: #5c5a55;
-    --rule: rgba(236, 235, 230, .13);
-    --rule-soft: rgba(236, 235, 230, .07);
-    --rule-strong: rgba(236, 235, 230, .24);
-    --wash: rgba(236, 235, 230, .06);
-    --wash-strong: rgba(236, 235, 230, .11);
-    --wash-strong-solid: color-mix(in srgb, rgb(236, 235, 230) 11%, var(--sheet-raised));
-    --redpen: #e8674c;
-    --redpen-wash: rgba(232, 103, 76, .12);
-    --bluepen: #6c9de3;
-    --marker: #f0c53c;
-    --marker-wash: rgba(240, 197, 60, .10);
-    --mathpen: #7cc58f;
-    --bracket1: #e0b44a;
-    --bracket2: #d595ea;
-    --bracket3: #7fb6f2;
-    --okpen: #5fbf7a;
-    /* the dark pens are light: darkened a fifth as tiles, white glyphs still read (3.5:1 and up) */
-    --tile-ok: color-mix(in srgb, var(--okpen) 80%, #000);
-    --tile-info: color-mix(in srgb, var(--bluepen) 80%, #000);
-    --tile-warn: color-mix(in srgb, var(--marker) 80%, #000);
-    --tile-error: color-mix(in srgb, var(--redpen) 80%, #000);
+    --paper: #1c1916;
+    --sheet: #272320;
+    --sheet-raised: #322d29;
+    --well: #1c1916;
+    --gutter: #171411;
+    --ink: #faf4e9;
+    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%23faf4e9' stroke-width='1.3'/%3E%3C/svg%3E");
+    --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%23b5afa6' stroke-width='1.3'/%3E%3C/svg%3E");
+    --ink-hover: #d9d3c8;
+    --graphite: #d5cfc5;
+    --pencil: #b5afa6;          /* 8.04:1 on paper, 6.25:1 on raised surfaces (menus, dialogs): AA everywhere */
+    --faint: #807b74;
+    --rule: rgba(245, 238, 226, .13);
+    --rule-soft: rgba(245, 238, 226, .07);
+    --rule-strong: rgba(120, 108, 94, .6);
+    --wash: rgba(140, 128, 112, .12);
+    --wash-strong: rgba(140, 128, 112, .24);
+    --wash-strong-solid: color-mix(in srgb, rgb(140, 128, 112) 24%, var(--sheet-raised));
+    --redpen: #ff7a6e;
+    --redpen-wash: rgba(255, 122, 110, .12);
+    --bluepen: #8ab6ff;
+    --marker: #f5ce5c;
+    --marker-wash: rgba(245, 206, 92, .10);
+    --mathpen: #72d18e;
+    --bracket1: #f5ce5c;
+    --bracket2: #d4a2f5;
+    --bracket3: #8ab6ff;
+    --okpen: #72d18e;
+    /* the dark pens are light, so the toast tiles carry a near-black glyph */
+    --on-pen: #100e0c;
+    --on-marker: #100e0c;
     --canvas: #ebe9e2;
     /* Keep the engineering grid's contrast against the softened drawing sheet. */
     --grid-minor: #d3d8cf;
@@ -135,26 +133,27 @@
     --shadow-modal: 0 0 0 .5px rgba(0,0,0,.6), 0 20px 50px rgba(0,0,0,.55);
     --shadow-knob: 0 .5px 1px rgba(0,0,0,.5), 0 1px 3px rgba(0,0,0,.35);
 }
-/* a block editor's stage is drawn on the light --canvas: its blue-pen marks (pins, snap rings, junction hints) take the light pen */
-[data-theme=dark] .cz-stage svg { --bluepen: #2459a6; }
+/* The drawing surfaces stay light: marks drawn on them (selection, handles, guides, snap rings, pins) take the light
+   pens, 4.2:1 and up on the softened sheet and 3.21:1 and up on the dark desk round a page. The dark pens are 1.7–2.1:1 there. */
+[data-theme=dark] :is(#canvas, .canvas-magnifier, .cz-stage svg, .tb-gridwrap) { --redpen: #c8372e; --redpen-wash: rgba(200, 55, 46, .10); --bluepen: #2c66c9; }
 /* the typeset page is a light surface: everything drawn on it uses the light tokens */
 [data-theme=dark] .doc-page {
     color-scheme: light;
-    --sheet: #fffdf8; --sheet-raised: #ffffff; --well: #f3f0e8;
-    --ink: #1c1b19; --ink-hover: #3a3833; --graphite: #5d5b55; --pencil: #6f6c64; --faint: #bab7ae;
-    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%231c1b19' stroke-width='1.3'/%3E%3C/svg%3E"); --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236f6c64' stroke-width='1.3'/%3E%3C/svg%3E");
-    --rule: rgba(28, 27, 25, .12); --rule-soft: rgba(28, 27, 25, .07); --rule-strong: rgba(28, 27, 25, .24);
-    --wash: rgba(28, 27, 25, .045); --wash-strong: rgba(28, 27, 25, .085); --wash-strong-solid: color-mix(in srgb, rgb(28, 27, 25) 8.5%, var(--sheet-raised));
-    --redpen: #c8361d; --redpen-wash: rgba(200, 54, 29, .07); --bluepen: #2459a6;
-    --marker: #d29a0c; --marker-wash: rgba(232, 180, 20, .10);
-    --shadow-knob: 0 .5px 1px rgba(28,27,25,.18), 0 1px 3px rgba(28,27,25,.10);
+    --sheet: #fbf8f1; --sheet-raised: #fffdf8; --well: #f2ede3;
+    --ink: #1f1a14; --ink-hover: #3b342b; --graphite: #5c5347; --pencil: #6e6659; --faint: #b5b0a7;
+    --select-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%231f1a14' stroke-width='1.3'/%3E%3C/svg%3E"); --select-chev-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%236e6659' stroke-width='1.3'/%3E%3C/svg%3E");
+    --rule: rgba(68, 58, 46, .14); --rule-soft: rgba(68, 58, 46, .08); --rule-strong: rgba(68, 58, 46, .24);
+    --wash: rgba(120, 108, 92, .08); --wash-strong: rgba(120, 108, 92, .12); --wash-strong-solid: color-mix(in srgb, rgb(120, 108, 92) 12%, var(--sheet-raised));
+    --redpen: #c8372e; --redpen-wash: rgba(200, 55, 46, .07); --bluepen: #2c66c9;
+    --marker: #8c6b00; --marker-wash: rgba(140, 107, 0, .10);
+    --shadow-knob: 0 .5px 1px rgba(31,26,20,.18), 0 1px 3px rgba(31,26,20,.10);
 }
 /* Increase Contrast */
 @media (prefers-contrast: more) {
-  :root { --pencil: var(--graphite); --rule: rgba(28, 27, 25, .3); --rule-soft: rgba(28, 27, 25, .2); --rule-strong: rgba(28, 27, 25, .5); }
+  :root { --pencil: var(--graphite); --rule: rgba(68, 58, 46, .36); --rule-soft: rgba(68, 58, 46, .24); --rule-strong: rgba(68, 58, 46, .6); }
 }
 @media (prefers-contrast: more) {
   /* the dark appearance and the dark-mode page set --pencil themselves (more specific than :root), so each promotes it again */
-  :root[data-theme=dark] { --pencil: var(--graphite); --rule: rgba(236, 235, 230, .3); --rule-soft: rgba(236, 235, 230, .2); --rule-strong: rgba(236, 235, 230, .5); }
-  [data-theme=dark] .doc-page { --pencil: var(--graphite); --rule: rgba(28, 27, 25, .3); --rule-soft: rgba(28, 27, 25, .2); --rule-strong: rgba(28, 27, 25, .5); }
+  :root[data-theme=dark] { --pencil: var(--graphite); --rule: rgba(245, 238, 226, .3); --rule-soft: rgba(245, 238, 226, .2); --rule-strong: rgba(245, 238, 226, .5); }
+  [data-theme=dark] .doc-page { --pencil: var(--graphite); --rule: rgba(68, 58, 46, .36); --rule-soft: rgba(68, 58, 46, .24); --rule-strong: rgba(68, 58, 46, .6); }
 }

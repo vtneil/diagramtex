@@ -34,7 +34,7 @@ button.with-icon > svg { width: 16px; height: 16px; }
 :is(.list-row, [role=button], summary, a[href]) { transition: scale var(--t-press) var(--ease-spring); }
 button:active:not(:disabled, .soon, .has-sub, [aria-disabled=true]),
 :is(.list-row, [role=button], summary, a[href]):active:not(.dis, [aria-disabled=true], :has(button:active, input, textarea, select)),
-#propsHead:active:not(:has(button:active)) #propsToggle, #layersHead:active:not(:has(button:active)) #layersToggle { scale: .95; transition: scale .08s ease-out; }
+#propsHead:active:not(:has(button:active)) #propsToggle, #layersHead:active:not(:has(button:active)) #layersToggle { scale: .97; transition: scale .08s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   button:active, :is(.list-row, [role=button], summary, a[href]):active, :is(#propsHead, #layersHead):active button { scale: none; }
 }
@@ -45,7 +45,7 @@ button:active:not(:disabled, .soon, .has-sub, [aria-disabled=true]),
 select, input[type=checkbox], input[type=range], .sel-prev { transition: scale var(--t-press) var(--ease-spring); }
 /* a slider shrinks about its thumb (--thumb-at, sliders.ts; a thumb about 16px wide), so pressing it leaves it put */
 input[type=range] { transform-origin: calc(8px + var(--thumb-at, .5) * (100% - 16px)) 50%; }
-select:active:not(:disabled), .sel-prev:has(> select:active:not(:disabled)), input[type=range]:active:not(:disabled, .cp input) { scale: .95; transition: scale .08s ease-out; }
+select:active:not(:disabled), .sel-prev:has(> select:active:not(:disabled)), input[type=range]:active:not(:disabled, .cp input) { scale: .97; transition: scale .08s ease-out; }
 .sel-prev > select:active { scale: none; }
 input[type=checkbox]:active:not(:disabled) { scale: .85; transition: scale .08s ease-out; }
 input[type=checkbox][role=switch]:active:not(:disabled) { scale: .9; }
@@ -153,7 +153,7 @@ select[data-by-pointer]:focus { outline: none; }
 .selmenu-custom input:focus { outline: none; border-color: var(--bluepen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bluepen) 25%, transparent); }
 /* rows press like menu rows */
 .selmenu-item { transition: scale var(--t-press) var(--ease-spring); }
-.selmenu-item:active:not(.dis) { scale: .95; transition: scale .08s ease-out; }
+.selmenu-item:active:not(.dis) { scale: .97; transition: scale .08s ease-out; }
 @media (prefers-reduced-motion: reduce) { .selmenu-item:active:not(.dis) { scale: none; } }
 /* the closed control showing the current drawing (Select with drawn options): the drawing sits over the select's
    padding, as a colour swatch does (.swsel) */
@@ -186,7 +186,7 @@ input[type=range]:focus-visible { outline: 2px solid var(--bluepen); outline-off
 /* press: a row shrinks while held and springs back on release, as buttons do; its highlight stays instant. Not a
    row that opens a submenu: it holds the submenu, which would move with it (and :active reaches it from the
    submenu's rows) */
-.ctx-item:not(.has-sub):active:not([disabled]):not(.dis) { scale: .95; transition: scale .08s ease-out; }
+.ctx-item:not(.has-sub):active:not([disabled]):not(.dis) { scale: .97; transition: scale .08s ease-out; }
 @media (prefers-reduced-motion: reduce) { .ctx-item:not(.has-sub):active:not([disabled]):not(.dis) { scale: none; } }
 /* Same highlight as the dropdown menus (.selmenu rows): the well tone, text and icons unchanged.
    A row whose submenu is open stays highlighted. Destructive rows keep the tone and turn the red pen. */

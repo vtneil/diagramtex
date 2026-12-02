@@ -8,7 +8,7 @@
   <!-- Nothing is loaded from another site: every script, style, font and image is served from here (or made in the page). -->
   <!-- 'unsafe-inline' in script-src is a placeholder: scripts/prerender.js swaps it for the hash of the one inline script (the
        preflight) in every page it writes (public/ and dist/), so markup injected into the app's page can't run script. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7QdbZnBHiSNM8QKwrGuDH6zLMADLIYxpAA0+J2tIv+w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self'; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ua9sRehZbsuHQq/ixqRajCxkaTG0DnbW91hqD69bjD8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self'; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="canonical" href="https://diagramtex.com/">
   <!-- link previews (Slack, Discord, X, iMessage…) -->
@@ -50,7 +50,7 @@
   <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#fffdf8">
+  <meta name="theme-color" content="#fbf8f1">
   <meta name="apple-mobile-web-app-title" content="DiagramTeX">
   <meta name="mobile-web-app-capable" content="yes">
   <script>
@@ -96,7 +96,7 @@
       var t = pick === "light" || pick === "dark" ? pick : mq.matches ? "dark" : "light";
       document.documentElement.dataset.theme = t;
       var m = document.querySelector('meta[name="theme-color"]');
-      if (m) m.content = t === "dark" ? "#242320" : "#fffdf8";
+      if (m) m.content = t === "dark" ? "#272320" : "#fbf8f1";
     }
     apply();
     mq.addEventListener("change", apply);
@@ -137,8 +137,8 @@
   <style>
     /* Loading screen: inline so it paints before the app's styles and scripts arrive. The paper covers the
        half-built page at once; the mark fades in only if loading takes a moment, so fast loads never flash it. */
-    #splash { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #f4f2ec; transition: opacity .22s ease; --edge: #23205A; }
-    [data-theme=dark] #splash { background: #1c1b19; --edge: #F1EFFF; }
+    #splash { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #f2ede3; transition: opacity .22s ease; --edge: #23205A; }
+    [data-theme=dark] #splash { background: #1c1916; --edge: #F1EFFF; }
     #splash.out { opacity: 0; pointer-events: none; }
     #splash svg { width: 88px; height: 88px; opacity: 0; animation: splash-in .3s ease .15s forwards; }
     #splash .edge { fill: none; stroke: var(--edge); stroke-width: 26; stroke-dasharray: 150; stroke-dashoffset: 150; animation: splash-edge 1.6s cubic-bezier(.6, 0, .3, 1) .15s infinite; }

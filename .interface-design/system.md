@@ -15,19 +15,19 @@
 ## Tokens (`css/tokens.css`)
 | token | value | role |
 |---|---|---|
-| `--paper` | #f4f2ec | app base, canvas surround, document desk |
-| `--sheet` | #fffdf8 | panels, drawing sheet |
-| `--sheet-raised` | #ffffff | popovers, menus, modals, buttons |
-| `--well` | #f3f0e8 | read-only or disabled fields, hover on buttons and menu rows. Editable fields are white (`--sheet-raised`) like buttons: a tinted box means the value can't be changed. The exception is a search field, tinted until it is focused |
-| `--ink` | #1c1b19 | text, primary buttons, active states |
-| `--graphite` | #5d5b55 | secondary text, icons |
-| `--pencil` | #6f6c64 (dark: #9a978f) | metadata, ruler labels (4.7:1 on paper; the old #8f8c84 was 3.0:1 and failed AA; dark #95928a was 4.4:1 on menus and dialogs) |
-| `--faint` | #bab7ae | disabled, minor ticks |
-| `--rule` / `-soft` / `-strong` | ink at 12 / 7 / 24% | hairlines |
-| `--wash` / `-strong` | ink at 4.5 / 8.5% | hover / active fills |
+| `--paper` | #f2ede3 (dark: #1c1916) | app base, canvas surround, document desk |
+| `--sheet` | #fbf8f1 (dark: #272320) | panels, drawing sheet |
+| `--sheet-raised` | #fffdf8 (dark: #322d29) | popovers, menus, modals, buttons |
+| `--well` | #f2ede3 (dark: #1c1916) | read-only or disabled fields, hover on buttons and menu rows. Editable fields are white (`--sheet-raised`) like buttons: a tinted box means the value can't be changed. The exception is a search field, tinted until it is focused |
+| `--ink` | #1f1a14 (dark: #faf4e9) | text, primary buttons, active states |
+| `--graphite` | #5c5347 (dark: #d5cfc5) | secondary text, icons |
+| `--pencil` | #6e6659 (dark: #b5afa6) | metadata, ruler labels (4.8:1 on paper; dark 6.25:1 on menus and dialogs) |
+| `--faint` | #b5b0a7 (dark: #807b74) | disabled, minor ticks |
+| `--rule` / `-soft` / `-strong` | rgb(68 58 46) at 14 / 8 / 24% (dark: warm white at 13 / 7%, rgb(120 108 94) at 60%) | hairlines |
+| `--wash` / `-strong` | rgb(120 108 92) at 8 / 12% (dark: rgb(140 128 112) at 12 / 24%) | hover / active fills |
 | `--grid-minor` / `--grid-major` | #e6ece2 / #cad8c5 | engineering paper |
-| `--redpen` | #c8361d | selection, handles, marquee, destructive actions |
-| `--bluepen` | #2459a6 | construction: control points, guides, snap, focus ring |
+| `--redpen` | #c8372e (dark: #ff7a6e) | selection, handles, marquee, destructive actions |
+| `--bluepen` | #2c66c9 (dark: #8ab6ff) | construction: control points, guides, snap, focus ring |
 | `--canvas` | #fffdf8 (dark: #ebe9e2) | the drawing sheet and typeset page: user content stays on a light surface in both appearances |
 | `--canvas-ink` / `-graphite` / `-pencil` / `-paper` | the light ink, graphite, pencil and paper, in both appearances | what the app draws on the light canvas (block editors' stages, the Table's grid, Quick's stage, palette pictures). Never a literal `#1c1b19` there: the plain tokens turn light in dark mode |
 | `--checker` | a 8px grey and white check | behind a see-through colour (swatches, the colour picker) |
@@ -61,7 +61,7 @@ HTML strings uses too; nothing in the kit has scoped styles, because both kinds 
   bar, the zoom bar, swatches; no class needed), switch segments, list rows (not while a button or field in the row
   is held), the Quick list's rows, `summary` heads, links, menu
   and select-menu rows (not a row that opens a submenu, nor a "coming soon" control); a panel head that folds its
-  panel presses its fold button; selects (a drawn one with its drawing) and sliders to 95% (a slider about its thumb, so the thumb stays put);
+  panel presses its fold button; selects (a drawn one with its drawing) and sliders to 97% (a slider about its thumb, so the thumb stays put);
   small controls further so it shows, a switch to 90% and a checkbox to 85% (also when its label is clicked).
   Fields typed into don't, nor the colour picker's hue and alpha sliders. Reduced motion keeps them still.
 - **Size**: `size="sm"` is `--ctl-sm` (24px, 12px text, 10px padding; square when icon only), only for dense
@@ -80,7 +80,7 @@ HTML strings uses too; nothing in the kit has scoped styles, because both kinds 
   (`.ctx-head`, 11px/600 pencil); submenus placed beside their row by `positionMenu`. `openContextMenu()` floats
   one at a point or beside a control: kept on screen and scrolling inside when taller, focus taken and given back,
   closed by a pick, Esc, a click or wheel elsewhere, blur or resize, fading out (the pop-in backwards, 120ms) as it
-  goes. Rows press like buttons (95% while held, springing back), except a row that opens a submenu. ↑ ↓ Home End move, → and ← open and close a
+  goes. Rows press like buttons (97% while held, springing back), except a row that opens a submenu. ↑ ↓ Home End move, → and ← open and close a
   submenu.
 - **Select**: one control for every pick-one list, plain or drawn; there is no separate dropdown button. A native
   `<select>` stays underneath (value, input and change events, type-to-select) and `selectmenu.ts` draws the menu.
@@ -233,6 +233,7 @@ HTML strings uses too; nothing in the kit has scoped styles, because both kinds 
 ## Appearance
 - Appearance is System / Light / Dark (a deliberate override of HIG dark-mode.md), an icon-only segmented control (monitor, sun, crescent moon) at the right end of the top bar. At ≤1100px only the current icon shows and clicking it cycles System → Light → Dark. The choice is stored in localStorage `diagramtex.theme`; an inline head script resolves it to `data-theme` on `<html>` before the CSS loads, and System follows `prefers-color-scheme`. Dark redefines the same tokens on `:root[data-theme=dark]`.
 - The drawing sheet, page sheets and the typeset document page stay light (`--canvas`, softened in dark) so user colours read correctly; `.doc-page` re-declares the light tokens for everything drawn on it.
+- The palette is the owner's "paper and ink" set (December 2026): warm paper in light, with no pure white, and its elevated dark surfaces with bright warm text in dark (the near-black base was tried and was too dark). Its accents fill the pens only (`--redpen`, `--bluepen`, `--marker`, `--okpen`, `--mathpen`, the brackets). In dark the pens are light, so `#canvas`, the magnifier, the block editors' stages and the Table's grid, which stay light, take the light pens back (tokens.css).
 - `prefers-contrast: more` strengthens rules and promotes `--pencil` to `--graphite`.
 
 ## Depth and shape
@@ -343,7 +344,7 @@ The UI uses only two families: sans and mono. The serif (`--font-tex`, KaTeX_Mai
 - `public/manifest.webmanifest` (standalone, cream background) and `public/sw.js` make the site installable: Chrome/Edge show an Install button in the address bar, Safari uses File › Add to Dock (iOS: Share › Add to Home Screen).
 - `sw.js` precaches every same-origin file, so the app works offline from the first visit. Fetches go network first, falling back to the cache when offline or after 4s, so a deploy shows on the next load. Cross-origin requests pass through. Bump `CACHE` in `sw.js` with each release. The deploy build (`scripts/build.js`) compiles `src/main.ts` into one minified `js/bundle.<hash>.js`, joins the stylesheets into `css/app.<hash>.css` (both named after their contents), writes `dist/version.json` and `dist/_headers` (those two cached for a year as immutable, fonts and `vendor/` for a year, icons and guide pictures for a week, pages and `sw.js` revalidated every time; a changed font or vendored file needs a new name), and rewrites the precache list from `dist/`. The worker asks the server (`cache: 'no-cache'`, a 304 when unchanged) for everything but the content-named files, so those long lifetimes never keep an old file in it. Every script in `index.html` is `defer`red, so the page paints while they load. The hand-kept list in `public/sw.js` only matters when testing offline locally (`npm run dev` serves `public/`).
 - Icon (`public/icons/`): engineering-paper grid, a ball-shaded charge and an ink arrow. `icon.svg` is the rounded tile (favicon and "any"); `icon-maskable.svg` is full-bleed with the art in the safe zone. PNGs are rendered from these at 32, 180, 192 and 512.
-- `theme-color` follows the appearance (#fffdf8 light, #242320 dark), so the installed window's title bar matches the top bar.
+- `theme-color` follows the appearance (#fbf8f1 light, #272320 dark), so the installed window's title bar matches the top bar.
 
 ## Phones (`#phoneWall`)
 - A screen too small for the editor gets `html.small-screen` (set by src/platform/preflight.ts before the page draws, and on resize): a window under 600px wide or 500px tall; on a touch screen (`pointer: coarse`) the height test uses the screen's shorter side (under 600px) instead of the window, because the on-screen keyboard shortens the window while typing and must not swap the page. So a phone gets it either way round and a tablet keeps the editor with its keyboard up. It a short introduction instead of the editor (src/ui/AppShell.svelte, prerendered into index.html so search engines index it for phones): a sticky 52px bar with the mark, the name and a ไทย / English switch; an h1 ("Free online TikZ and LaTeX diagram editor") and the lead; the notice under a rule ("The editor needs a bigger screen…") with two 44px buttons, Send the link to my computer (share sheet, else copies the link; wash fill) and Read the guide (outlined); a canvas picture (`guide/img/phone-canvas.webp`, lazy); How it works (a numbered list, plain mono numbers); What you can draw (hairline rows: name, package in mono); Guide (hairline rows linking to the guide's sections, in the interface language); the facts as one muted line split by middots. Flat: no cards, pills or boxes inside boxes; only the picture has a frame. The guide (`public/guide/`) follows the same rule: steps, cards, accordions, notes and tables are rules and spacing, not boxes. One column, max 520px, 16px gutters, `--paper` ground. Everything else is hidden and kept from widening the page (`max-width: 100vw; overflow: hidden`), so the phone doesn't zoom out. Landscape phones, iPhone Duo opened flat and tablets are not affected.

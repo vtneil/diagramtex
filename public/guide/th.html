@@ -14,7 +14,7 @@
   <link rel="icon" href="../icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="../icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
-  <meta name="theme-color" content="#fffdf8">
+  <meta name="theme-color" content="#fbf8f1">
   <script>
     // Same appearance as the app: its Light / Dark choice, or the system's. Runs before the styles, so no flash.
     (function () {
@@ -24,7 +24,7 @@
         var t = pick === 'light' || pick === 'dark' ? pick : mq.matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
         var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.content = t === 'dark' ? '#242320' : '#fffdf8';
+        if (m) m.content = t === 'dark' ? '#272320' : '#fbf8f1';
       }
       apply();
       mq.addEventListener('change', apply);
@@ -41,11 +41,11 @@
     /* the app's tokens (css/style.css), so the guide reads as part of it */
     :root {
       color-scheme: light;
-      --paper: #f4f2ec; --sheet: #fffdf8; --sheet-raised: #ffffff; --well: #f3f0e8;
-      --ink: #1c1b19; --graphite: #5d5b55; --pencil: #6f6c64; --faint: #bab7ae;
-      --rule: rgba(28, 27, 25, .12); --rule-soft: rgba(28, 27, 25, .07); --rule-strong: rgba(28, 27, 25, .24);
-      --wash: rgba(28, 27, 25, .045); --wash-strong: rgba(28, 27, 25, .085);
-      --redpen: #c8361d; --bluepen: #2459a6; --mathpen: #1f7a3a; --marker-wash: rgba(232, 180, 20, .10);
+      --paper: #f2ede3; --sheet: #fbf8f1; --sheet-raised: #fffdf8; --well: #f2ede3;
+      --ink: #1f1a14; --graphite: #5c5347; --pencil: #6e6659; --faint: #b5b0a7;
+      --rule: rgba(68, 58, 46, .14); --rule-soft: rgba(68, 58, 46, .08); --rule-strong: rgba(68, 58, 46, .24);
+      --wash: rgba(120, 108, 92, .08); --wash-strong: rgba(120, 108, 92, .12);
+      --redpen: #c8372e; --bluepen: #2c66c9; --mathpen: #2a7d43; --marker-wash: rgba(140, 107, 0, .10);
       --logo-k: #23205A;
       --r-sm: 4px; --r: 6px; --r-lg: 10px; --r-xl: 12px; --ctl: 28px;
       --font-ui: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -54,11 +54,11 @@
     }
     :root[data-theme=dark] {
       color-scheme: dark;
-      --paper: #1c1b19; --sheet: #242320; --sheet-raised: #2e2d2a; --well: #1a1917;
-      --ink: #ecebe6; --graphite: #b4b1a9; --pencil: #9a978f; --faint: #5c5a55;
-      --rule: rgba(236, 235, 230, .13); --rule-soft: rgba(236, 235, 230, .07); --rule-strong: rgba(236, 235, 230, .24);
-      --wash: rgba(236, 235, 230, .06); --wash-strong: rgba(236, 235, 230, .11);
-      --redpen: #e8674c; --bluepen: #6c9de3; --mathpen: #7cc58f; --marker-wash: rgba(240, 197, 60, .10);
+      --paper: #1c1916; --sheet: #272320; --sheet-raised: #322d29; --well: #1c1916;
+      --ink: #faf4e9; --graphite: #d5cfc5; --pencil: #b5afa6; --faint: #807b74;
+      --rule: rgba(245, 238, 226, .13); --rule-soft: rgba(245, 238, 226, .07); --rule-strong: rgba(120, 108, 94, .6);
+      --wash: rgba(140, 128, 112, .12); --wash-strong: rgba(140, 128, 112, .24);
+      --redpen: #ff7a6e; --bluepen: #8ab6ff; --mathpen: #72d18e; --marker-wash: rgba(245, 206, 92, .10);
       --logo-k: #F1EFFF;
     }
     * { box-sizing: border-box; }

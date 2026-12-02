@@ -82,7 +82,7 @@ try {
             links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')), canonical: document.querySelector('link[rel=canonical]').href };
         });
         assert.match(r.font, /Atkinson/, `${at}: site.css applies`);
-        assert.equal(r.bg, 'rgb(244, 242, 236)', `${at}: light paper`);
+        assert.equal(r.bg, 'rgb(242, 237, 227)', `${at}: light paper`);
         assert.ok(r.images.length && r.images.every(Boolean), `${at}: pictures load`);
         assert.equal(r.ld, 'BreadcrumbList', `${at}: structured data parses`);
         assert.ok(r.copiedOk && r.said === 'Copied', `${at}: Copy copies the code`);
@@ -125,7 +125,7 @@ try {
         // the app's dark choice, then phone width
         await p.evaluate(() => localStorage.setItem('diagramtex.theme', 'dark'));
         await p.goto(base + page);
-        assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(28, 27, 25)', `${at}: follows the app's dark choice`);
+        assert.equal(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(28, 25, 22)', `${at}: follows the app's dark choice`);
         await p.evaluate(() => localStorage.removeItem('diagramtex.theme'));
         await p.setViewportSize({ width: 375, height: 800 });
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 375, `${at}: nothing scrolls sideways at 375 px`);

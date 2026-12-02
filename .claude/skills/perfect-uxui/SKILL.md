@@ -312,7 +312,7 @@ places need it, and then replace the copies. Consistency comes from reuse (Apple
   sliders or selects; wrap such exclusions in `:where()` so the rule keeps its specificity.
 - Everything clicked presses: it shrinks while held and springs back on release (kit.css). Every `<button>`
   presses on its own, hand-written ones too (the tool rail, the top bar, swatches, zoom), so no class is needed;
-  so do list rows, `role=button` rows, `summary` heads, links, menu rows, selects and sliders, all to 95%; a switch
+  so do list rows, `role=button` rows, `summary` heads, links, menu rows, selects and sliders, all to 97%; a switch
   to 90% and a checkbox to 85% (its label presses the box). Not `.soon`, a row holding its submenu, or a row while a
   button or field inside it is held. A panel head that folds its panel presses its fold button. Fields typed into
   don't press. Check a new area with the press audit: force `:active` through CDP on everything clickable and read

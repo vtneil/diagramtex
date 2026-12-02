@@ -82,7 +82,7 @@ body.mode-table #rightCol { top: 8px; height: calc(100% - 16px); }
 .tg thead th { top: 0; height: 24px; border: 1px solid var(--tb-head-rule); border-top: 0; padding: 0 6px; }
 .tg .tg-rh { left: 0; width: 40px; min-width: 40px; border: 1px solid var(--tb-head-rule); border-left: 0; text-align: center; }
 .tg .tg-corner { left: 0; z-index: 3; }
-.tg thead th.on, .tg .tg-rh.on { background: #f8e9e5; color: #c8361d; }
+.tg thead th.on, .tg .tg-rh.on { background: #f8e9e5; color: #c8372e; }
 .tg-ch { position: relative; white-space: nowrap; }
 /* the column's width is its cells' (or the one set): the label and its badges never widen it (inline-size containment), they clip */
 .tg-chl { display: block; contain: inline-size; overflow: hidden; text-overflow: clip; }

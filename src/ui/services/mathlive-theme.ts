@@ -13,7 +13,7 @@ const CSS = `
   color: var(--graphite); background: transparent; transition: background .12s ease, color .12s ease;
 }
 .ML__menu-toggle:hover { background: var(--well); color: var(--ink); }
-.ML__menu-toggle:active { scale: .95; transition: scale .08s ease-out; }
+.ML__menu-toggle:active { scale: .97; transition: scale .08s ease-out; }
 /* the app's line icon over MathLive's filled one, which stays (unseen) to name the button for screen readers */
 .ML__menu-toggle > svg { position: absolute; width: 16px; height: 16px; opacity: 0; }
 .ML__menu-toggle::before {

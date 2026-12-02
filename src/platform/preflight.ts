@@ -25,7 +25,7 @@
         document.documentElement.dataset.theme = t;
         // installed-app title bar follows the appearance (the top bar's --sheet colour)
         var m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-        if (m) m.content = t === 'dark' ? '#242320' : '#fffdf8';
+        if (m) m.content = t === 'dark' ? '#272320' : '#fbf8f1';
       }
       apply();
       mq.addEventListener('change', apply);
