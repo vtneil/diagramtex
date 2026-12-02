@@ -46,3 +46,35 @@ T.test('plot layout: the panel\'s x numbers / y numbers checkboxes hide one axis
   T.ok(!('xticklabelsNone' in s) && !TD.toTikz([s], { standalone: true }).includes('ticklabels={}'), 'back on: the flag goes');
   T.ok(!TD.panels.plot.model({ ...plot({}), dim: 3 }).sections[0].rows.some((r) => (r.controls || []).some((c) => c.attrs?.['data-p'] === 'xnumbers')), '3D plots: not offered');
 });
+
+T.test('plot panel: Move series up / down reorder the series (drawing and legend order), and undo puts them back', async () => {
+  const tick = () => new Promise((r) => setTimeout(r, 30));
+  const modeWas = TD.app.cmd.fileMode();
+  TD.app.cmd.setMode('diagram'); await tick();
+  const s = plot({ id: 'plotOrder', colorbar: false });
+  s.series = [P.create({ x: 0, y: 0 }, null, 'plot:function').series[0], P.create({ x: 0, y: 0 }, null, 'plot:function').series[0]];
+  Object.assign(s.series[0], { expr: 'x', legend: 'blue', color: '#2255dd' });
+  Object.assign(s.series[1], { expr: '2*x', legend: 'red', color: '#cc3333' });
+  TD.state.doc.shapes.push(s); TD.state.sel = new Set([s.id]); TD.app.render(); TD.app.renderProps(); await tick();
+  try {
+    const btn = (act, i) => document.querySelector(`#props [data-act="${act}"][data-i="${i}"]`);
+    const order = () => TD.state.doc.shapes.find((q) => q.id === s.id).series.map((q) => q.legend).join(',');
+    T.ok(btn('serup', 0) && btn('serup', 0).disabled, 'the first series cannot move up');
+    T.ok(btn('serdown', 1) && btn('serdown', 1).disabled, 'the last cannot move down');
+    T.eq(btn('serdown', 0).title || btn('serdown', 0).getAttribute('aria-label'), 'Move series down');
+    btn('serdown', 0).click(); await tick();
+    T.eq(order(), 'red,blue', 'series 1 moved below series 2');
+    const tex = TD.toTikz([TD.state.doc.shapes.find((q) => q.id === s.id)], { standalone: true });
+    T.ok(tex.indexOf('red') < tex.indexOf('blue'), 'the TikZ follows: blue is drawn last, on top');
+    btn('serup', 1).click(); await tick();
+    T.eq(order(), 'blue,red', 'and back up');
+    btn('serup', 1).click(); await tick();
+    TD.app.cmd.undo(); await tick();
+    T.eq(order(), 'blue,red', 'undo puts the order back');
+    TD.state.doc.shapes.find((q) => q.id === s.id).series.pop(); TD.app.renderProps(); await tick();
+    T.ok(!btn('serup', 0) && !btn('serdown', 0), 'a single series shows no move buttons');
+  } finally {
+    TD.state.doc.shapes = TD.state.doc.shapes.filter((q) => q.id !== s.id); TD.state.sel = new Set(); TD.app.render(); TD.app.renderProps();
+    TD.app.cmd.setMode(modeWas); await tick();
+  }
+});

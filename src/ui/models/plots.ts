@@ -63,7 +63,11 @@ TD.panels.plot = {
         if (['line', 'scatter', 'scatter3d'].includes(ser.kind)) rows.push(row(msg('plot.marker', 'Marker'), sel('mark', MARKS, ser.mark)));
         if (ser.kind === 'bar') rows.push(row(msg('plot.barWidth', 'Bar width'), inp('barWidth', ser.barWidth, { min: '1' }, 'number'), { kind: 'text' as const, text: 'px', class: 'val' }));
         rows.push(row(msg('plot.legend', 'Legend'), inp('legend', ser.legend, { 'data-tx': 'text', placeholder: '(none)' })));
-        sections.push({ ...section(msg('plot.series', 'Series {n}', { n: i + 1 }), rows), remove: { action: 'rmser', index: i, title: msg('plot.removeSeries', 'Remove series') } });
+        // the list's order is the drawing order (later on top) and the legend's
+        const tools = s.series.length > 1 ? [
+          { action: 'serup', index: i, icon: 'moveUp' as const, title: msg('plot.moveSeriesUp', 'Move series up'), disabled: i === 0 },
+          { action: 'serdown', index: i, icon: 'moveDown' as const, title: msg('plot.moveSeriesDown', 'Move series down'), disabled: i === s.series.length - 1 }] : undefined;
+        sections.push({ ...section(msg('plot.series', 'Series {n}', { n: i + 1 }), rows), tools, remove: { action: 'rmser', index: i, title: msg('plot.removeSeries', 'Remove series') } });
       });
       sections.push({ class: 'sec', rows: [{ kind: 'button' as const, class: 'wide', action: 'addser', label: msg('plot.addSeries', '+ Add series') },
         help(msg('plot.help.use', 'Functions use '), { code: 'x' }, ...(is3 ? [', ', { code: 'y' }] : [' (', { code: 't' }, msg('plot.help.param', ' for parametric / polar, '), { code: 'y' }, msg('plot.help.fields', ' for x = f(y) and fields)')]),
@@ -98,6 +102,10 @@ TD.panels.plot = {
           : { expr: 'x', domain: [...(s.series[0]?.domain || ['-5', '5'])], color: SERIES_COLORS[n % 7] }));
       }
       if (act === 'rmser') s.series.splice(i, 1);
+      if (act === 'serup' || act === 'serdown') {
+        const j = act === 'serup' ? i - 1 : i + 1;
+        if (j >= 0 && j < s.series.length) [s.series[i], s.series[j]] = [s.series[j], s.series[i]];
+      }
     },
     color(s: any, i: any) { return { get: () => s.series[i].color, set: (v: any) => { s.series[i].color = v || '#000000'; }, nullable: false }; },
   };

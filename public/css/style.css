@@ -588,6 +588,13 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 #props .row.col textarea { min-height: 76px; }
 #props button.mini { height: 20px; padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-small); border-color: transparent; background: none; color: var(--pencil); }
 #props button.mini:hover { color: var(--redpen); border-color: var(--rule); }
+/* a section title's icon tools (a plot series' Move Up / Move Down) sit together at its right, before the ✕ */
+#props .sec-title > button.mini.icon { width: 20px; padding: 0; }
+#props .sec-title > span + button.mini.icon { margin-left: auto; }
+#props .sec-title > button.mini.icon ~ button.mini { margin-left: 2px; }
+#props .sec-title > button.mini.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+#props .sec-title > button.mini.icon:hover:not(:disabled) { color: var(--ink); }
+#props .sec-title > button.mini.icon:disabled { color: var(--rule-strong); border-color: transparent; }
 #props button.wide { width: 100%; }
 #props button.wide + button.wide { margin-top: 8px; }
 #props .err, .cz-props .err { color: var(--redpen); font-size: var(--fs-label); margin: 0 0 4px; }

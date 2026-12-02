@@ -41,6 +41,8 @@ export interface FormSection {
   summary?: string;
   swatch?: { bw: boolean; css: string };
   class: string;
+  /** icon buttons in the title, before `remove` (a series' Move Up / Move Down) */
+  tools?: { action: string; index: number; icon: IconName; title: string | Message; disabled?: boolean }[];
   remove?: { action: string; index: number; title: string | Message };
   rows: FormRow[];
 }

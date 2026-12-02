@@ -823,6 +823,8 @@ export const thai: Record<string, string> = {
   "plot.barWidth": "ความกว้างแท่ง",
   "plot.series": "ชุดข้อมูล {n}",
   "plot.removeSeries": "ลบชุดข้อมูล",
+  "plot.moveSeriesUp": "เลื่อนชุดข้อมูลขึ้น",
+  "plot.moveSeriesDown": "เลื่อนชุดข้อมูลลง",
   "plot.addSeries": "+ เพิ่มชุดข้อมูล",
   "plot.help.param": " สำหรับแบบพาราเมตริก / เชิงขั้ว, ",
   "plot.help.fields": " สำหรับ x = f(y) และสนาม)",
