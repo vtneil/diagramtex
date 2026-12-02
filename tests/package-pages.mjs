@@ -157,8 +157,12 @@ try {
       assert.deepEqual(links.sort(), Object.keys(PAGES).sort(), `${browser}: the phone page links the package pages`);
 
       // Firefox logs a font download that a navigation cut off as failed (status 2152398850, NS_BINDING_ABORTED); this
-      // suite navigates between the pages and the app many times, so only that one message is let through
-      assert.deepEqual(b.logs.filter((l) => !(browser === 'firefox' && /downloadable font: download failed .*status=2152398850 /.test(l))), []);
+      // suite navigates between the pages and the app many times, so only that one message is let through. WebKit, the
+      // same way, reports the app's check for the TeX bundle in the browser's cache (cached in src/platform/tex-engine.ts)
+      // as an uncaught "Context is stopped" when a navigation cuts it off, though the app catches it (about 1 in 70
+      // navigations with the bundle present; none with the Cache API stubbed): that message too
+      const cutOff = (l) => (browser === 'firefox' && /downloadable font: download failed .*status=2152398850 /.test(l)) || (browser === 'webkit' && l === 'exception: Context is stopped');
+      assert.deepEqual(b.logs.filter((l) => !cutOff(l)), []);
       console.log(`[PASSED] ${browser}: ${Object.keys(PAGES).length} package pages (page, embed opened twice, dark, phone width), a foreign #draft ignored, Open in DiagramTeX, phone-page links`);
     } finally { await b.close(); }
   }
