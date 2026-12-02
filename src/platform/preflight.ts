@@ -27,14 +27,22 @@
         var m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
         if (m) m.content = t === 'dark' ? '#272320' : '#fbf8f1';
       }
+      // A change after the first paint crossfades a picture of the whole page from the old appearance to the new one
+      // (a view transition), so every pixel goes straight from one to the other: no half-switched colours, and the
+      // things CSS can't ease (scroll bars, form controls, gradients) fade with the rest. Instant under reduced motion
+      // and where the browser has no view transitions. Its length is in css/tokens.css (::view-transition-group).
+      function fade() {
+        if (typeof document.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) apply();
+        else document.startViewTransition(apply);
+      }
       apply();
-      mq.addEventListener('change', apply);
+      mq.addEventListener('change', fade);
       window.TDTheme = {
         get: function () { return pick === 'light' || pick === 'dark' ? pick : 'system'; },
         set: function (v) {
           pick = v === 'light' || v === 'dark' ? v : null;
           try { pick ? localStorage.setItem(KEY, pick) : localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-          apply();
+          fade();
         },
       };
     })();

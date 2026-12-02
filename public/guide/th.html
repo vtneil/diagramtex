@@ -26,12 +26,18 @@
         var m = document.querySelector('meta[name="theme-color"]');
         if (m) m.content = t === 'dark' ? '#272320' : '#fbf8f1';
       }
+      // a change after the first paint crossfades the page, as in the app (src/platform/preflight.ts)
+      function fade() {
+        if (typeof document.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) apply();
+        else document.startViewTransition(apply);
+      }
       apply();
-      mq.addEventListener('change', apply);
-      addEventListener('storage', function (e) { if (e.key === 'diagramtex.theme') { pick = e.newValue; apply(); } });
+      mq.addEventListener('change', fade);
+      addEventListener('storage', function (e) { if (e.key === 'diagramtex.theme') { pick = e.newValue; fade(); } });
     })();
   </script>
   <style>
+    ::view-transition-group(root) { animation-duration: .2s; } /* the appearance crossfade, as in the app */
     /* the app's fonts (css/style.css): Atkinson Hyperlegible Next, Medium as the normal weight, and Atkinson Hyperlegible Mono */
     @font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: normal; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2'); }
     @font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: italic; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-wght-italic.woff2') format('woff2'); }

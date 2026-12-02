@@ -27,3 +27,14 @@ T.test('page export: one compile places every page (eso-pic, no remember picture
   T.ok(tex.includes('(2.5,-6.25) rectangle (10,-2.5)'), 'measured from the paper\'s top-left corner');
   T.tex('page-two-pages', tex);
 });
+
+T.test('export: an empty line in a text is \\mbox{}, so a box with a width still compiles (no "There\'s no line here to end")', () => {
+  const t = (id, x, extra) => ({ ...TD.TYPES.text.create({ x, y: 100 }, {}), id, text: '\nFirst\n\n  \nLast\n', ...extra });
+  const list = [t('a', 100, { tw: 120, align: 'left' }), t('b', 300, { tw: 120, align: 'right' }), t('c', 500, {})];
+  const tex = TD.toTikz(list, { standalone: true });
+  T.eq((tex.match(/\{\\mbox\{\} \\\\ First \\\\ \\mbox\{\} \\\\ \\mbox\{\} \\\\ Last \\\\ \\mbox\{\}\}/g) || []).length, 3, tex);
+  T.ok(!TD.toTikz([{ ...list[0], text: '' }], { standalone: true }).includes('\\mbox'), 'an empty text is still empty');
+  T.tex('text-empty-lines', tex);
+  const back = TD.importLatex(TD.toTikz([{ ...list[2], text: 'First\n\nLast' }], { standalone: true })).blocks.flatMap((b) => b.shapes || []);
+  T.eq(back.map((s) => s.text), ['First\n\nLast'], 'imported again, the empty line is empty');
+});

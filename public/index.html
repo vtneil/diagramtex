@@ -8,7 +8,7 @@
   <!-- Nothing is loaded from another site: every script, style, font and image is served from here (or made in the page). -->
   <!-- 'unsafe-inline' in script-src is a placeholder: scripts/prerender.js swaps it for the hash of the one inline script (the
        preflight) in every page it writes (public/ and dist/), so markup injected into the app's page can't run script. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ua9sRehZbsuHQq/ixqRajCxkaTG0DnbW91hqD69bjD8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self'; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BAj8U4jaryb604unfOzd88cvlIMNzW0CPYd8IG60XfE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self'; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="canonical" href="https://diagramtex.com/">
   <!-- link previews (Slack, Discord, X, iMessage…) -->
@@ -98,8 +98,12 @@
       var m = document.querySelector('meta[name="theme-color"]');
       if (m) m.content = t === "dark" ? "#272320" : "#fbf8f1";
     }
+    function fade() {
+      if (typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) apply();
+      else document.startViewTransition(apply);
+    }
     apply();
-    mq.addEventListener("change", apply);
+    mq.addEventListener("change", fade);
     window.TDTheme = {
       get: function() {
         return pick === "light" || pick === "dark" ? pick : "system";
@@ -110,7 +114,7 @@
           pick ? localStorage.setItem(KEY, pick) : localStorage.removeItem(KEY);
         } catch (e) {
         }
-        apply();
+        fade();
       }
     };
   })();

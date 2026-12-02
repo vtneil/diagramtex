@@ -5,8 +5,13 @@
   var pick = null, mq = matchMedia('(prefers-color-scheme: dark)');
   try { pick = localStorage.getItem('diagramtex.theme'); } catch (e) { /* storage blocked */ }
   function apply() { document.documentElement.dataset.theme = pick === 'light' || pick === 'dark' ? pick : mq.matches ? 'dark' : 'light'; }
+  // a change after the first paint crossfades the page, as in the app (src/platform/preflight.ts)
+  function fade() {
+    if (typeof document.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) apply();
+    else document.startViewTransition(apply);
+  }
   apply();
-  mq.addEventListener('change', apply);
+  mq.addEventListener('change', fade);
 })();
 // Copy buttons on the code samples
 document.addEventListener('click', function (e) {

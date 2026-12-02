@@ -12,7 +12,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.3'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.4'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -830,9 +830,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       (ctx.export ? '' : `<rect class="hitfill" x="${x}" y="${y}" width="${b.w}" height="${b.h}"/>`);
   }
 
-  // Escape text for TikZ node contents (outside math only).
+  // Escape text for TikZ node contents (outside math only). An empty line is \mbox{}: in a node with a text width its
+  // \\ ends a paragraph, so a second \\ straight after it (or one first) stops LaTeX ("There's no line here to end").
   function tikzText(text: any) {
-    return logicalLines(String(text)).map((line) =>
+    const lines = logicalLines(String(text));
+    return lines.map((line) => lines.length > 1 && !line.trim() ? '\\mbox{}' :
       segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : seg.s.replace(/(^|[^\\])([%&#])/g, '$1\\$2'))).join('')
     ).join(' \\\\ ');
   }
@@ -2361,7 +2363,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         let patched: string | null = null;
         if (whole && t.n === 1 && label && s.type === 'text' && !nativeChanged(s)
           && TD.texSig({ ...s, text: label.value }) === t.sig && s.text !== label.value) {
-          const text = String(s.text).replace(/\n/g, '\\\\');
+          const text = String(s.text).split('\n').map((l, _, all) => (all.length > 1 && !l.trim() ? '\\mbox{}' : l)).join('\\\\'); // an empty line as tikzText writes it
           let depth = 0, valid = true;
           for (let i = 0; i < text.length; i++) {
             if (text[i] === '\\') { i++; continue; }

@@ -122,7 +122,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       else if (ch === '}') depth = Math.max(0, depth - 1);
       out += ch;
     }
-    return out.trim();
+    // a line that is only \mbox{} is an empty one (as tikzText writes it, so LaTeX has a line there to end)
+    return (out.includes('\n') ? out.split('\n').map((l) => (/^\s*\\mbox\{\}\s*$/.test(l) ? '' : l)).join('\n') : out).trim();
   }
   function splitTop(s: any, sep: any) { // split at depth-0 separators (braces / brackets / parens)
     const out = []; let d = 0, buf = '';

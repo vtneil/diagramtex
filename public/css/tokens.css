@@ -88,6 +88,8 @@
   --status: 24px;
   color-scheme: light;
 }
+/* Switching appearance crossfades the whole page (src/platform/preflight.ts, site.js): under 250ms, as every transition */
+::view-transition-group(root) { animation-duration: .2s; }
 /* Dark appearance. <html data-theme> is always resolved to light or dark by the inline script in index.html
    (System follows prefers-color-scheme; Light / Dark are the user's override, set in the sidebar).
    The drawing sheet stays a softened white so user content keeps its colours. */
