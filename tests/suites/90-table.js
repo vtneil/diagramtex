@@ -1001,3 +1001,28 @@ T.test('table workspace: dragging a column edge sets its width', async () => {
     T.ok(Math.abs(width(3) - (ww + 100)) <= 3, `and keeps it (${Math.round(width(3))} px)`);
   } finally { W().autoMath = autoWas; C.setTable(false); await wait(60); }
 });
+
+T.test('table workspace: right-clicking a column or row header selects it for the menu', async () => {
+  const C = TD.app.cmd, W = () => TD.tableWs, host = document.querySelector('#tableview');
+  const menu = () => document.querySelector('.tb-ctx:not(.leaving)');
+  const right = (el) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4, button: 2 })); };
+  const close = async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(60); };
+  try {
+    C.setTable(true); await wait(60);
+    W().importText('a\tb\tc\nd\te\tf\ng\th\ti');
+    W().select([2, 2]); await wait(60);
+    right(host.querySelector('.tg th[data-ch="1"]')); await wait(60);
+    T.eq(W().range(), { r0: 0, c0: 1, r1: 2, c1: 1 }, 'column B is selected, not the active cell C3');
+    T.ok(menu() && /Delete Column/.test(menu().textContent), 'and the menu is for that column');
+    await close();
+    right(host.querySelector('[data-rh="0"]')); await wait(60);
+    T.eq(W().range(), { r0: 0, c0: 0, r1: 0, c1: 2 }, 'row 1 is selected');
+    await close();
+    // inside a selection of whole columns: the selection stays, so the menu acts on all of them
+    W().select([0, 0], [2, 1]); await wait(60);
+    right(host.querySelector('.tg th[data-ch="1"]')); await wait(60);
+    T.eq(W().range(), { r0: 0, c0: 0, r1: 2, c1: 1 }, 'columns A–B stay selected');
+    T.ok(menu() && /Delete 2 Columns/.test(menu().textContent), 'and the menu acts on both');
+    await close();
+  } finally { C.setTable(false); await wait(60); }
+});

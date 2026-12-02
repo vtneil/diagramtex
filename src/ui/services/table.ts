@@ -1054,9 +1054,22 @@ const PICTURE_MS = 10;
     if (!td && !hd) return;
     e.preventDefault();
     finishEdit();
+    const g = range(), lastR = T.nRows(M) - 1, lastC = T.nCols(M) - 1;
     if (td) {
-      const p: [number, number] = [+td.dataset.r!, +td.dataset.c!], g = range();
+      const p: [number, number] = [+td.dataset.r!, +td.dataset.c!];
       if (!(p[0] >= g.r0 && p[0] <= g.r1 && p[1] >= g.c0 && p[1] <= g.c1)) select(p, undefined, false);
+    } else {
+      // a header selects its whole column or row first, as a click does, unless it's already in a selection of
+      // whole columns (rows): then the menu acts on all of them
+      const ch = (hd as HTMLElement).dataset.ch, rh = (hd as HTMLElement).dataset.rh;
+      if (ch != null) {
+        const c = +ch;
+        if (!(g.r0 === 0 && g.r1 === lastR && c >= g.c0 && c <= g.c1)) { act = [0, c]; ext = [lastR, c]; syncSel(); panel(); }
+      } else if (rh != null) {
+        const r = +rh;
+        if (!(g.c0 === 0 && g.c1 === lastC && r >= g.r0 && r <= g.r1)) { act = [r, 0]; ext = [r, lastC]; syncSel(); panel(); }
+      }
+      focusGrid();
     }
     ctxMenu(e.clientX, e.clientY);
   });
