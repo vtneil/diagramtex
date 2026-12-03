@@ -767,11 +767,12 @@ import { runtime as TD } from '../runtime';
     drag(s: any, a: any, q: any, e: any) { Object.assign(s, TD.box.drag(a, q, e)); },
     valid: (s: any) => !!s.src && s.w > 2 && s.h > 2,
     handles: (s: any) => TD.box.handles(imgFrame(s)),
-    // the frame is resized; the picture inside it keeps its aspect ratio at the corners (Alt to stretch)
+    // the frame is resized; the picture inside it keeps its aspect ratio at the corners while its ratio is locked
+    // (freeRatio unset: the chain between w and h in the panel), Alt does the other
     setHandle(s: any, k: any, q: any, e: any, o: any) {
       const B = imgBorder(o), F = TD.box.resize(imgFrame(o), k, q, e);
       const b = { x: F.x + B, y: F.y + B, w: F.w - 2 * B, h: F.h - 2 * B };
-      if (k.length === 2 && !e.altKey) {
+      if (k.length === 2 && !o.freeRatio !== !!e.altKey) {
         const r = o.w / o.h;
         if (b.w / b.h > r) b.w = b.h * r; else b.h = b.w / r;
         if (k.includes('w')) b.x = o.x + o.w - b.w;

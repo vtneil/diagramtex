@@ -129,6 +129,9 @@ export const ICONS = {
   lock: { d: '<rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 016 0V9"/>' },
   unlock: { d: '<rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 015.8-1.1"/>' },
   disclosure: { d: '<path d="M8 6l4 4-4 4"/>' },
+  // an image's w and h kept in proportion: a chain standing between the two fields, joined or pulled apart
+  ratioLocked: { d: '<rect x="6" y="1.5" width="8" height="8" rx="4"/><rect x="6" y="10.5" width="8" height="8" rx="4"/><path d="M10 6v8"/>' },
+  ratioFree: { d: '<rect x="6" y="0.75" width="8" height="7.5" rx="3.75"/><rect x="6" y="11.75" width="8" height="7.5" rx="3.75"/>' },
   // the tool rail's single tools
   hand: { d: '<path d="M7 10.5V4.8a1.2 1.2 0 012.4 0V9.5M9.4 9V3.7a1.2 1.2 0 012.4 0V9.5M11.8 9.2V4.6a1.2 1.2 0 012.4 0v6.6c0 3.6-2.2 6.3-5.6 6.3-2.1 0-3.4-.9-4.6-2.6L3.6 12.1a1.2 1.2 0 012-1.4L7 12.4"/>' },
   magnify: { d: '<circle cx="8" cy="8" r="5"/><path d="M12 12l5 5M5.5 8h5M8 5.5v5"/>' },

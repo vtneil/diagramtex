@@ -3926,7 +3926,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const gv = (s.type === 'arc' && k === 'ry' ? s.ry || s.r : s[k]) ?? 0;
       const tip = ex[k] != null ? (e || `= ${toUnit(gv, kind)}${kind === 'deg' ? '°' : ' cm'}`) : k === 'tw' ? uiText('geom.tw.tip', 'Wrap width in cm (0 = no wrapping)') : k === 'th' ? uiText('geom.th.tip', 'Box height in cm (0 = fits the text) · needs a wrap width') : '';
       return row(k === 'tw' ? uiText('geom.tw', 'wrap width') : k === 'th' ? uiText('geom.th', 'box height') : s.type === 'arc' && k === 'r' ? 'rx' : k, { kind: 'input', value: ex[k] != null ? ex[k] : String(toUnit(gv, kind)), attrs: { type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', 'data-geom': k, 'data-kind': kind, 'data-step': kind === 'deg' ? 5 : 0.05, class: 'geomin' + (ex[k] != null ? ' ex' : '') + (e ? ' bad' : ''), ...(tip ? { title: tip } : {}) } });
-    }) });
+    }),
+    // an image's w and h keep their proportions while the chain between them is on (freeRatio unset)
+    ...(s.type === 'image' ? { ratio: { at: GEOM.image.findIndex((g: any) => g[0] === 'w'), on: !s.freeRatio } } : {}) });
   }
   function variablesModel() {
     const V = home().vars || {}, vals = paramErr.vals || new Map();
@@ -4098,7 +4100,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       }
       begin();
       if (s.ex && k in s.ex) { delete (s.ex as Record<string, any>)[k]; if (s._ev) delete (s._ev as Record<string, any>)[k]; if (!Object.keys(s.ex).length) { delete s.ex; delete s._ev; } }
+      const was = { w: s.w, h: s.h } as Record<string, number>;
       s[t.dataset.geom] = fromUnit(v, t.dataset.kind);
+      // an image with its proportions kept: the other side follows (unless an expression sets it)
+      if (s.type === 'image' && !s.freeRatio && (k === 'w' || k === 'h') && was.w > 0 && was.h > 0) {
+        const o = k === 'w' ? 'h' : 'w';
+        if (!(s.ex && o in s.ex)) s[o] = was[o] * s[k] / was[k];
+      }
       if (CONNECT.has(s.type)) { const g = t.dataset.geom; if (g === 'x1' || g === 'y1') delete s.link1; if (g === 'x2' || g === 'y2') delete s.link2; } // typed coordinates let go
       if (s.type === 'arc' && t.dataset.geom === 'a2' && s.a2 <= s.a1) s.a2 += 360;
       if (t.dataset.geom === 'tw' || t.dataset.geom === 'th') {
@@ -4194,6 +4202,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (vd) { begin(); delete home().vars![vd.dataset.vdel]; if (!Object.keys(home().vars!).length) delete home().vars; render(); commit(); renderProps(); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'ns:menu') return namedMenu(e.target.closest('[data-act]'));
+    if (act === 'geom:ratio') {
+      const s = selected()[0];
+      if (s?.type !== 'image') return;
+      begin(); if (s.freeRatio) delete s.freeRatio; else s.freeRatio = true; commit(); renderGeom(true); return;
+    }
     if (act === 'comp:make') return makeComponent();
     if (act === 'comp:edit') return editComponent(selected()[0]);
     if (act === 'comp:detach') return detachComponent(selected()[0]);

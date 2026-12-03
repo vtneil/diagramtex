@@ -546,6 +546,14 @@ body.mode-doc #layersWin { display: none; }
 #props input.geomin { font-family: var(--font-mono); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
 #props input.geomin.ex { color: var(--bluepen); }
 #props input.geomin.bad, #props input.geomin.bad:hover { color: var(--redpen); border-color: var(--redpen); }
+/* an image's w and h kept in proportion (GeometryProperties): a chain in their label column, on a bracket that joins
+   the two fields while it is on (Photoshop's link) */
+#props .geom-ratio { position: relative; }
+#props .geom-ratio::before { content: ''; position: absolute; left: 66px; width: 18px; top: 14px; bottom: 14px; border: 1px solid var(--rule-strong); border-right: 0; border-radius: var(--r-sm) 0 0 var(--r-sm); pointer-events: none; }
+#props .geom-ratio:not(.on)::before { visibility: hidden; }
+#props .geom-ratio > button { position: absolute; left: 54px; top: 50%; translate: 0 -50%; color: var(--pencil); }
+#props .geom-ratio > button:not(:hover) { background: var(--sheet); }
+#props .geom-ratio.on > button { color: var(--ink); }
 #props .row.var .vname { width: 84px; flex: none; font-family: var(--font-mono); font-size: var(--fs-label); }
 #props .row.var .vdel { flex: none; width: var(--ctl-sm); height: var(--ctl-sm); }
 #props .row.var .vdel:hover { color: var(--redpen); }
