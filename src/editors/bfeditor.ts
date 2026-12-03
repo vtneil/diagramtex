@@ -95,7 +95,34 @@ import { keepComments } from './keep-comments';
   const contentIn = (r: any) => E.M.items.slice(r.a, r.b).map((it: any, k: any) => [it, r.a + k]).filter(([it]: any) => CONTENT.has(it.k));
   const bitsOf = () => F.bitsOf(E.M);
   // how many bits a row's fields take
-  const usedIn = (r: any) => contentIn(r).reduce((n: any, [it]: any) => n + (BITW.has(it.k) ? +it.w || 0 : it.k === 'bitboxes' ? (+it.w || 0) * F.tokens(it.text).length : it.k === 'memsection' ? 26 : bitsOf()), 0);
+  const usedIn = (r: any) => contentIn(r).filter(([it]: any) => !(isFiller(it) && endsLeft(r))).reduce((n: any, [it]: any) => n + (BITW.has(it.k) ? +it.w || 0 : it.k === 'bitboxes' ? (+it.w || 0) * F.tokens(it.text).length : it.k === 'memsection' ? 26 : bitsOf()), 0);
+  // A left word group's label is set back the field's whole width from where its last row ends (\end{leftwordgroup}
+  // backs up bits × bitwidth), so on a row its fields don't fill, LaTeX sets the label that much further out, away
+  // from the fields. The editor keeps such a row full with an empty side-less \bitbox[]{n}{} (drawn as a ghost),
+  // grown, shrunk or taken out as the row's fields and the width change; to the rest of the editor it is free room.
+  const isFiller = (it: any) => !!it && it.k === 'bitbox' && it.sides === '' && !String(it.text ?? '').trim() && !it.opts && !it.mac;
+  const endsLeft = (r: any) => E.M.items.slice(r.a, r.b).some((it: any) => it.k === 'gend' && it.side === 'l');
+  function fitFillers() {
+    const N = bitsOf(), rows = rowsOf();
+    for (let r = rows.length - 1; r >= 0; r--) {
+      const R = rows[r], c = contentIn(R);
+      if (!endsLeft(R) || !c.length || !c.every(([it]: any) => it.k === 'bitbox' || it.k === 'bitboxes')) continue;
+      const fill = c.filter(([it]: any) => isFiller(it)).pop(), need = N - usedIn(R);
+      if (fill && need > 0) { if (num(fill[0].w) !== need) { fill[0].w = nstr(need); touch(fill[0]); } }
+      else if (fill && c.length > 1) { removeAt(fill[1]); shiftSel(fill[1], -1); }
+      else if (!fill && need > 0) { const at = c[c.length - 1][1] + 1; E.M.items.splice(at, 0, mk('bitbox', { w: nstr(need), text: '', sides: '' }, FIELDPRE)); shiftSel(at, 1); }
+    }
+  }
+  // indices at or after i move by d (a removed item's selection goes)
+  function shiftSel(i: number, d: number) {
+    const s = E.sel, sh = (k: any) => (k == null || k < i ? k : d < 0 && k === i ? null : k + d);
+    if (!s) return;
+    if (s.t === 'group') { s.beg = sh(s.beg); if (s.beg == null) E.sel = null; return; }
+    if (s.t !== 'box') return;
+    s.ii = sh(s.ii);
+    if (s.fo) { const f = sh(s.fo.ii); if (f == null) delete s.fo; else s.fo = { ...s.fo, ii: f }; }
+    if (s.ii == null) E.sel = null;
+  }
   // a row of nothing but bit labels
   const labelRow = (R: any) => { const c = R ? contentIn(R) : []; return c.length > 0 && c.every(([it]: any) => it.k === 'bitlabel'); };
   const headerRow = (R: any) => { const c = R ? contentIn(R) : []; return c.length > 0 && c.every(([it]: any) => it.k === 'bitheader'); };
@@ -118,9 +145,11 @@ import { keepComments } from './keep-comments';
   //   view: { k (px per cm), ox, oy }, undo, redo, pending, start, done, drag, hover, codeAt, codeTimer }
   let E: any = null;
   const snapCode = () => (E.typed = keepComments(E.typed, codeOf(E.M))); // the drawing's code, keeping the comments last written
-  const { begin, commit, undo, redo } = TD.editorSession.history({
+  const { begin, commit: commitStep, undo, redo } = TD.editorSession.history({
     state: () => E, snapshot: snapCode, restore, updateTools, changed: () => session.changed(),
   });
+  // every edit made in the editor (not typed code) keeps left groups' last rows full before it is kept
+  function commit() { if (E && E.M.dirty) fitFillers(); commitStep(); }
   function edit(fn: any) { begin(); fn(); E.M.dirty = true; commit(); clampSel(); draw(); renderProps(); }
   function restore(code: any) { E.typed = code; E.M = load(code); clampSel(); draw(); renderProps(); updateTools(); }
   function clampSel() {
@@ -235,11 +264,13 @@ import { keepComments } from './keep-comments';
     if (it.k === 'wordbox' || it.k === 'skip' || it.k === 'bitheader' || it.k === 'memsection') { insertRow(rowOfItem(ii), after, mk('bitbox', { w: String(Math.min(8, bitsOf())), text: '' })); return; }
     const lbl = it.k === 'bitlabel', w = lbl ? 1 : room > 0 ? Math.min(room, 8) : 1;
     edit(() => {
+      if (after && isFiller(it) && endsLeft(R)) { const real = contentIn(R).filter(([x]: any) => !isFiller(x)).pop(); if (real) ii = real[1]; }
       const nw = mk(lbl ? 'bitlabel' : 'bitbox', { w: String(w), text: '' }, after ? FIELDPRE : it.pre);
       if (!after) it.pre = FIELDPRE, touch(it);
       E.M.items.splice(after ? ii + 1 : ii, 0, nw);
+      E.sel = { t: 'box', ii: after ? ii + 1 : ii, sub: null };
     });
-    E.sel = { t: 'box', ii: after ? ii + 1 : ii, sub: null }; renderProps(); draw();
+    renderProps(); draw();
     if (room <= 0) setTip(t('editor.bf.tip.wider', 'Row now wider than {n} bits', { n: bitsOf() }));
   }
   // a new row holding item (or items, side by side), before or after row r; returns the first item's index
@@ -362,11 +393,12 @@ import { keepComments } from './keep-comments';
     const R = rows[r] || rows[rows.length - 1], c = contentIn(R), room = bitsOf() - usedIn(R);
     const boxRow = c.length && c.every(([it]: any) => KIN[k].has(it.k));
     if (boxRow && (room > 0 || k === 'bitlabel')) {
-      const after = s && R === rows[rowOfItem(E.sel.ii)] ? E.sel.ii : c[c.length - 1][1];
+      const real = c.filter(([x]: any) => !(isFiller(x) && endsLeft(R)));
+      const after = s && R === rows[rowOfItem(E.sel.ii)] && !(isFiller(selItem()) && endsLeft(R)) ? E.sel.ii : (real.length ? real : c)[(real.length ? real : c).length - 1][1];
       const it = make(k, Math.min(8, Math.max(1, room)));
       it.pre = FIELDPRE;
-      edit(() => E.M.items.splice(after + 1, 0, it));
-      E.sel = { t: 'box', ii: after + 1, sub: null }; renderProps(); draw();
+      edit(() => { E.M.items.splice(after + 1, 0, it); E.sel = { t: 'box', ii: after + 1, sub: null }; });
+      renderProps(); draw();
       return;
     }
     if (!c.length && R.br == null && E.M.items.length === 0) { const it = make(k, Math.min(8, bitsOf())); edit(() => { it.pre = ROWPRE; E.M.items.push(it); }); E.sel = { t: 'box', ii: 0, sub: null }; renderProps(); draw(); return; }
@@ -605,6 +637,7 @@ import { keepComments } from './keep-comments';
       });
     }
     // the pasted fields, selected
+    a = E.M.items.indexOf(items[0]); z = E.M.items.indexOf(items[items.length - 1]);
     const ins = E.M.items.slice(a, z + 1).map((it: any, k: any) => [it, a + k]).filter(([it]: any) => CONTENT.has(it.k) && it.k !== 'bitheader');
     const first = ins[0] || [null, a], last = ins[ins.length - 1] || first;
     E.sel = { t: 'box', ii: first[1], sub: null, ...(last[1] !== first[1] ? { fo: { ii: last[1], sub: null } } : {}) };
@@ -736,8 +769,9 @@ import { keepComments } from './keep-comments';
         const old = E.M.items[at.ii];
         if (at.after) it.pre = FIELDPRE; else { it.pre = old.pre; old.pre = FIELDPRE; touch(old); }
         E.M.items.splice(nx, 0, it);
+        E.sel = { t: 'box', ii: nx, sub: null };
       });
-      E.sel = { t: 'box', ii: nx, sub: null }; renderProps(); draw();
+      renderProps(); draw();
       return;
     }
     // a new row before row at.r: a header numbers the field row under it; labels follow that row's fields
@@ -1218,7 +1252,7 @@ import { keepComments } from './keep-comments';
       if (f === 'gtext') { gi.text = v; touch(gi); }
       else if (f === 'gopts') { gi.opts = v.trim() || null; touch(gi); }
     } else {
-      if (f === 'bits') { if (parseInt(v, 10) > 0) M.head.bits = String(parseInt(v, 10)); else return; }
+      if (f === 'bits') { if (parseInt(v, 10) > 0) { M.head.bits = String(parseInt(v, 10)); fitFillers(); } else return; }
       else if (f === 'lsb') M.head.opts = opt(M.head.opts, 'lsb', v.trim());
       else M.head.opts = opt(M.head.opts, f, v.trim());
       M.head.dirty = true;

@@ -9,6 +9,7 @@ import CdeditorFrame from '../ui/editors/CdeditorFrame.svelte';
 import { mountFrame } from '../ui/mount-frame';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
+import { paintColourButton } from '../ui/kit/paint-colour';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
@@ -750,10 +751,7 @@ import { keepComments } from './keep-comments';
       if (!started) { begin(); started = true; }
       if (k === 'obj') setObjColor(cell, spec);
       else { if (k === 'label') setLabelColor(a, spec); else setArrowColor(a, spec); touch(cell); }
-      btn.classList.toggle('none', !spec);
-      btn.querySelector('span').style.background = swatchCss(spec);
-      const cv = btn.parentElement.querySelector('.cval');
-      if (cv) cv.textContent = colLabel(spec);
+      paintColourButton(btn, swatchCss(spec), !spec, colLabel(spec));
       draw();
     };
     const cur = get();

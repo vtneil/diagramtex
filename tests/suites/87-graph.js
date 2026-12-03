@@ -208,3 +208,31 @@ T.test('graph editor: Note above, below, left and right are a field each, writte
     T.ok(!code().includes('label=right') && code().includes('label=below:$x$'), 'emptying Note right takes only that one off');
   } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
 });
+
+T.test("graph editor: a colour's name follows the selection after a pick (the picker keeps Svelte's text node)", async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const src = '\\begin{tikzpicture}\n  \\graph[no placement, nodes={draw, circle, minimum size=7mm}] {\n    a/$a$ [at={(0,0)}];\n    b/$b$ [at={(3,0)}];\n  };\n\\end{tikzpicture}';
+  TD.graphEditor.open({ src }, () => {});
+  await frame();
+  try {
+    const svg = document.querySelector('#graphModal .cz-stage svg') || document.querySelector('#graphModal svg');
+    // the two node circles, left to right
+    const nodes = [...svg.querySelectorAll('circle')].filter((c) => !c.closest('.ze-knob') && c.getBoundingClientRect().width > 12).sort((p, q) => p.getBoundingClientRect().left - q.getBoundingClientRect().left);
+    const centres = nodes.map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const click = async ([x, y]) => { const at = { clientX: x, clientY: y, button: 0, pointerId: 1, bubbles: true }; svg.dispatchEvent(new PointerEvent('pointerdown', at)); svg.dispatchEvent(new PointerEvent('pointerup', at)); await frame(); };
+    const fill = () => document.querySelector('#graphModal .cz-props [data-f="nfill"]').parentElement;
+    T.eq(centres.length, 2, 'two nodes drawn');
+    await click(centres[0]);
+    T.eq(fill().querySelector('.cval').textContent, 'Default', 'a: Fill is Default');
+    fill().querySelector('button[data-tc]').click(); await frame();
+    const picked = 'orange'; // xcolor's presets: red, orange, …
+    [...document.querySelectorAll('.cp-presets button[data-i="1"]')].pop().click(); await frame();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frame();
+    T.ok(document.querySelector('#graphModal .cz-code textarea').value.includes('fill=' + picked), 'a gets fill=' + picked);
+    T.eq(fill().querySelector('.cval').textContent, picked, 'a: Fill names the picked colour');
+    await click(centres[1]);
+    T.eq(fill().querySelector('.cval').textContent, 'Default', 'b: Fill is Default again, not a\'s ' + picked);
+    await click(centres[0]);
+    T.eq(fill().querySelector('.cval').textContent, picked, 'a again: ' + picked);
+  } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
+});

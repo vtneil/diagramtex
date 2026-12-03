@@ -40,6 +40,7 @@ import { createDocumentHistory, stamp } from '../core/history';
 import MainProperties from '../ui/MainProperties.svelte';
 import type { Model as StyleModel } from '../ui/StyleField.svelte';
 import { hintToast, type HintKind } from '../ui/services/hint-toast';
+import { paintColourButton } from '../ui/kit/paint-colour';
 import type { Model as PageModel } from '../ui/PageProperties.svelte';
 import { row, section } from '../ui/forms';
 import type { FormRow, FormSection } from '../ui/forms';
@@ -4140,17 +4141,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // colour buttons open the popover picker
   function openPicker(btn: any, get: any, set: any, nullable: any, rerender?: any, fills?: any) {
     let started = false;
-    const paint = (v: any) => {
-      btn.classList.toggle('none', !v);
-      btn.querySelector('span').style.background = TD.fillCss(v);
-      const cv = btn.parentElement.querySelector('.cval');
-      if (cv) cv.textContent = TD.fillLabel(v);
-    };
+    const paint = (v: any) => paintColourButton(btn, TD.fillCss(v), !v, TD.fillLabel(v));
     TD.openColorPicker(btn, {
       value: get(), nullable, fills,
       onInput(v: any) { if (!started) { begin(); started = true; } set(v); paint(v); render(); },
       onChange(v: any) { if (!started) { begin(); started = true; } set(v); paint(v); render(); },
-      onClose() { commit(); if (rerender) rerender(); },
+      // the panel is drawn again from the shapes, so the button's swatch and name are Svelte's again (see paintColourButton)
+      onClose() { commit(); (rerender || renderProps)(); },
     });
   }
   propsEl.addEventListener('click', (e: any) => {

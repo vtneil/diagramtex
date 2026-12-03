@@ -2,6 +2,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { runtime as TD } from '../../runtime';
 import { t } from '../../i18n';
 import { openPopover, type PopoverHandle } from '../kit/open-popover';
+import { paintColourButton } from '../kit/paint-colour';
 import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../ColorPicker.svelte';
 import { hsv2rgb, rgb2hsv } from './colour-math';
 // The colour picker (src/ui/ColorPicker.svelte) in the kit's Popover: TD.openColorPicker(anchor, opts) opens it under
@@ -151,9 +152,8 @@ import { hsv2rgb, rgb2hsv } from './colour-math';
     const live = () => (inp.isConnected ? inp : (root.isConnected ? root : document).querySelector(sel) || inp);
     const fire = (type: any) => live().dispatchEvent(new Event(type, { bubbles: true }));
     const show = (v: any) => {
-      const i = live(), b = i.parentElement!.querySelector('button[data-tc]'), c = i.parentElement!.querySelector('.cval');
-      if (b) { b.classList.toggle('none', !v && !(b as HTMLElement).dataset.dsw); (b.querySelector('span'))!.style.background = swatch(v, (b as HTMLElement).dataset.dsw); }
-      if (c) c.textContent = label(v, b && (b as HTMLElement).dataset.dl);
+      const b = live().parentElement!.querySelector<HTMLElement>('button[data-tc]');
+      if (b) paintColourButton(b, swatch(v, b.dataset.dsw), !v && !b.dataset.dsw, label(v, b.dataset.dl));
     };
     let last = (inp as HTMLInputElement).value;
     const set = (final: any) => (hex: any) => {

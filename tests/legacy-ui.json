@@ -12,13 +12,13 @@
     "public/css/table.css": 6
   },
   "style-assignment": {
-    "src/application/app.ts": 9,
+    "src/application/app.ts": 8,
     "src/application/docview.ts": 14,
     "src/domain/label-image.ts": 3,
     "src/domain/shapes.ts": 3,
     "src/domain/vector-label.ts": 1,
     "src/editors/bfeditor.ts": 1,
-    "src/editors/cdeditor.ts": 5,
+    "src/editors/cdeditor.ts": 4,
     "src/editors/cfeditor.ts": 1,
     "src/editors/fsmeditor.ts": 1,
     "src/editors/fyeditor.ts": 1,
@@ -34,7 +34,6 @@
     "src/platform/svgpdf.ts": 1,
     "src/ui/canvas-magnifier.ts": 4,
     "src/ui/menu-position.ts": 2,
-    "src/ui/services/colorpicker.svelte.ts": 1,
     "src/ui/services/quick.ts": 5,
     "src/ui/services/segthumb.ts": 1,
     "src/ui/services/sliders.ts": 3,

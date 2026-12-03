@@ -556,3 +556,35 @@ T.test('bytefield editor: Text size, Turn and Fit Text set a field\'s label', as
     key('Enter', { metaKey: true });
   }
 });
+
+T.test('bytefield editor: a left group\'s label stays by its fields when the width changes', async () => {
+  const ED = TD.bytefieldEditor;
+  const src = '\\begin{bytefield}{32}\n  \\bitheader{0-31} \\\\\n  \\begin{leftwordgroup}{FP32}\n    \\bitbox{1}{S} & \\bitbox{8}{Exponent} & \\bitbox{23}{Mantissa}\n  \\end{leftwordgroup}\n\\end{bytefield}';
+  ED.open(bf(src), () => {});
+  await new Promise((r) => setTimeout(r, 50));
+  const E = ED._state(), code = () => document.querySelector('#bfModal .cz-code textarea').value;
+  const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+  const $ = (s) => document.querySelector('#bfModal ' + s);
+  // the gap between the brace's label and the first field, in pt
+  const gap = () => { const Lo = L(code()), lb = Lo.texts.find((t) => t.t === 'FP32'), x0 = Lo.rows[1].x0; return (x0 - lb.x) * TD.PT_PER_PX; };
+  const bits = (n) => { E.sel = null; ED._render(); const f = $('input[data-f="bits"]'); f.focus(); f.value = String(n); f.dispatchEvent(new Event('input', { bubbles: true })); f.blur(); };
+  try {
+    const g0 = gap();
+    T.ok(g0 > 0 && g0 < 40, 'hugs at 32: ' + g0);
+    bits(64);
+    T.ok(code().includes('\\bitbox{23}{Mantissa} & \\bitbox[]{32}{}'), 'filled to the width:\n' + code());
+    T.ok(Math.abs(gap() - g0) < 0.5, 'still hugs at 64: ' + gap());
+    // a field added to the row takes the filler's room, before it
+    E.sel = { t: 'box', ii: E.M.items.findIndex((x) => x.text === 'Mantissa'), sub: null };
+    key('b');
+    T.ok(/\\bitbox\{23\}\{Mantissa\} & \\bitbox\{8\}\{\} & \\bitbox\[\]\{24\}\{\}/.test(code()), 'shrunk:\n' + code());
+    key('z', { metaKey: true });
+    bits(32);
+    T.ok(!code().includes('\\bitbox[]'), 'taken out when the fields fill it:\n' + code());
+    T.ok(Math.abs(gap() - g0) < 0.5);
+    // typed code is left as written
+    T.eq(L(code()).warnings, []);
+  } finally {
+    key('Enter', { metaKey: true });
+  }
+});

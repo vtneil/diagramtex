@@ -605,7 +605,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const now = Date.now(), dbl = e.button === 0 && now - lastDown.t < 350 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
     const [sx, sy] = pos(e);
-    svg.setPointerCapture(e.pointerId);
+    try { svg.setPointerCapture(e.pointerId); } catch { /* not tracked */ }
     if (e.button === 1 || E.space) { E.drag = { mode: 'pan', sx, sy, ox: E.view.ox, oy: E.view.oy }; return; }
     const kb = e.target.closest('.ze-knob');
     if (kb && kb.classList.contains('ge-bend')) { begin(); E.drag = { mode: 'bend', e: E.sel.e }; return; }
