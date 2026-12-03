@@ -89,6 +89,21 @@ T.test('text styles: \\text, \\mbox and the kerns \\, and \\! in prose draw as L
   T.eq(TD.prose.source(TD.prose.parse('Q\\!5\\,x'), (x) => x), 'Q\\!5\\,x', 'written back');
 });
 
+T.test('text styles: size switches (\\small …) draw at their size, not as typed, and write back as typed', () => {
+  const w = (t, size = 'normalsize') => TD.textBox(t, { size }).w;
+  T.ok(Math.abs(w('\\small note') - w('note', 'small')) < 0.05, `a leading switch sizes the box: ${w('\\small note')} vs ${w('note', 'small')}`);
+  T.ok(Math.abs(w('{\\small note}') - w('note', 'small')) < 0.05, 'and a group round all of it');
+  T.ok(Math.abs(w('\\Large a \\\\ b') - w('a \\\\ b', 'Large')) < 0.05, 'over every line');
+  T.ok(Math.abs(w('\\small note', 'footnotesize') - w('note', 'small')) < 0.05, '\\small is 9pt in any box');
+  const mid = TD.textBox('a {\\small b} c', { size: 'footnotesize' });
+  T.ok(!/small/.test(mid.html.replace(/<[^>]*>/g, '')), 'not shown as typed: ' + mid.html);
+  T.ok(/font-size:calc\(var\(--txn,1\)\*0\.9em\)/.test(mid.html) && /--txn:1\.25;/.test(mid.css), 'mid-text: 9pt against the box\'s normalsize: ' + mid.css);
+  T.ok(/font-size:0\.75em/.test(TD.prose.html(TD.prose.parse('a {\\large b {\\small c}}'))), 'a switch inside another is sized against that one');
+  T.ok(Math.abs(w('a {\\tiny b}') - w('a {b}')) > 1, 'mid-text: narrower');
+  T.eq(TD.prose.source(TD.prose.parse('a {\\small b} \\Large c'), (x) => x), 'a {\\small b} \\Large c', 'written back');
+  T.eq(TD.proseUnheld('a {\\small b}'), null, 'held: an import with one draws as LaTeX does');
+});
+
 T.test('text styles: a group or command round a formula in text holds it ({$x$}, \\textbf{a $x$ b}), with no brace left over', () => {
   const plain = TD.textBox('{$x$}', { size: 10 }).html.replace(/<[^>]*>/g, '');
   T.ok(!/\}/.test(plain), 'no stray brace: ' + plain);

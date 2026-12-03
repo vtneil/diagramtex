@@ -11,6 +11,7 @@ import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
 import { editorStage, fitView } from './editor-stage';
@@ -971,7 +972,8 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     if (st.k === 'path') { const nodes = st.els.filter((x: any) => x.t === 'node' && x.text); if (nodes.length) return { span: nodes[nodes.length - 1].text, node: nodes[nodes.length - 1] }; }
     return null;
   }
-  const mathOf = (t: any) => { const m = /^\s*\$([\s\S]*)\$\s*$/.exec(t); return m ? m[1] : t; };
+  // (a size switch goes before the $…$: math-label.ts)
+  const mathOf = (t: any) => aroundSize(String(t ?? '').trim(), (r) => { const m = /^\s*\$([\s\S]*)\$\s*$/.exec(r); return m ? m[1] : r; });
   // a label mid-typing (\vec{ or a trailing \) must not break the code around it: an unmatched } is
   // dropped, an open { is closed, a lone trailing backslash is left out
   function balanced(t: any) {
@@ -985,7 +987,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     }
     return out + '}'.repeat(depth);
   }
-  const wrapMath = (t: any) => { const v = balanced(mathOf(String(t)).trim()); return v ? `$${v}$` : ''; };
+  const wrapMath = (t: any) => aroundSize(mathOf(String(t)).trim(), (r) => { const v = balanced(r.trim()); return v ? `$${v}$` : ''; });
   // write a label (math) for a command: into its node, or as a new node at the end of a path
   function setLabel(src: any, si: any, t: any) {
     const Lx = G.layout(src, FLAT), st = Lx.S[si], lb = labelOf(si, Lx);

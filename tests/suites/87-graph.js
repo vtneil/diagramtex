@@ -209,6 +209,34 @@ T.test('graph editor: Note above, below, left and right are a field each, writte
   } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
 });
 
+T.test('graph editor: \\small typed in a maths label goes before its $…$, and notes and edge labels draw it as a size', async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const src = '\\begin{tikzpicture}\n  \\graph[no placement, nodes={draw, circle, minimum size=7mm}] {\n    a/$a$ [at={(0,0)}, label=\\small note];\n    b/$b$ [at={(3,0)}];\n    a ->["\\small lab"] b;\n  };\n\\end{tikzpicture}';
+  const L = TD.graph.layout({ src }), note = L.nodes.get('a').labels[0];
+  T.ok(Math.abs(note.b.w - TD.textBox('note', { size: 'small' }).w) < 0.05, `the note is drawn as "note" at 9pt, not "\\small note": ${note.b.w}`);
+  const lab = L.edges[0].label;
+  T.ok(lab && Math.abs(lab.b.w - TD.textBox('lab', { size: 'small' }).w) < 0.05, 'and the edge label');
+  TD.graphEditor.open({ src }, () => {});
+  await frame();
+  try {
+    const svg = document.querySelector('#graphModal .cz-stage svg') || document.querySelector('#graphModal svg');
+    const c = [...svg.querySelectorAll('circle')].filter((x) => !x.closest('.ze-knob') && x.getBoundingClientRect().width > 12).sort((p, q) => p.getBoundingClientRect().left - q.getBoundingClientRect().left)[1].getBoundingClientRect();
+    const at = { clientX: c.left + c.width / 2, clientY: c.top + c.height / 2, button: 0, pointerId: 1, bubbles: true };
+    // (a double-click: two presses in quick succession, as the editor reads them)
+    for (let k = 0; k < 2; k++) { svg.dispatchEvent(new PointerEvent('pointerdown', at)); svg.dispatchEvent(new PointerEvent('pointerup', at)); }
+    await frame();
+    const code = () => document.querySelector('#graphModal .cz-code textarea').value;
+    const box = document.querySelector('textarea.td-pop-ta');
+    T.ok(box, 'the label box opens (as text with maths colouring)');
+    box.value = '\\small x'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();
+    T.ok(code().includes('b/\\small $x$'), 'written \\small $x$, not $\\small x$: ' + code());
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frame();
+  } finally { document.querySelector('#graphModal [data-ge="done"]')?.click(); await frame(); }
+  const M = TD.graph.parse('\\begin{tikzpicture}\\graph { b/\\small $x$ [at={(0,0)}]; };\\end{tikzpicture}');
+  T.eq(M.nodes[0].text, '\\small $x$', 'read back');
+  T.tex('graph-small', TD.toTikz([{ type: 'graph', x: 0, y: 0, src, color: '#000000', id: 'g' }], { standalone: true }));
+});
+
 T.test("graph editor: a colour's name follows the selection after a pick (the picker keeps Svelte's text node)", async () => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const src = '\\begin{tikzpicture}\n  \\graph[no placement, nodes={draw, circle, minimum size=7mm}] {\n    a/$a$ [at={(0,0)}];\n    b/$b$ [at={(3,0)}];\n  };\n\\end{tikzpicture}';

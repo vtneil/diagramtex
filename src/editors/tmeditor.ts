@@ -11,6 +11,7 @@ import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { paletteDrag } from './palette-drag';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
@@ -61,8 +62,9 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
   function load(src: any) { const M = T.parse(src); M.raw = String(src || ''); M.dirty = false; return M; }
   const codeOf = (M: any) => (M.dirty ? T.write(M) : M.raw);
   // maths in an annotation label: $x$ → x; written back as $x$
-  const mathOf = (t: any) => { t = String(t || '').trim(); const m = /^\$([\s\S]*)\$$/.exec(t) || /^\\\(([\s\S]*)\\\)$/.exec(t); return m ? m[1] : t; };
-  const wrapMath = (t: any) => { const v = mathOf(t).trim(); return v ? `$${v}$` : ''; };
+  // (a size switch goes before the $…$: math-label.ts)
+  const mathOf = (t: any) => aroundSize(String(t || '').trim(), (r) => { const m = /^\$([\s\S]*)\$$/.exec(r) || /^\\\(([\s\S]*)\\\)$/.exec(r); return m ? m[1] : r; });
+  const wrapMath = (t: any) => aroundSize(mathOf(t).trim(), (r) => (r.trim() ? `$${r.trim()}$` : ''));
   const cfg = () => T.config(E.M);
   const baseOf = (r: any) => -r * cfg().rowdist;
   const spansOf = (r: any) => { const row = E.M.rows[r]; return row ? T.drawRow(row, cfg()).spans : []; };

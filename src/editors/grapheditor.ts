@@ -10,6 +10,7 @@ import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { paletteDrag } from './palette-drag';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
@@ -104,15 +105,18 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   const nOf = (name: any) => E.M.nodes.find((n: any) => n.name === name) || null;
   // a label of several lines is kept as "a \\ b"; the popup shows it one line under another
   const toLines = (t: string) => String(t || '').split(/\s*\\\\(?:\[[^\]]*\])?\s*/);
+  // (a size switch goes before the $…$: math-label.ts)
   const mathOf = (t: string) => {
-    const ms = toLines(t).map((l) => /^\$([^$]*)\$$/.exec(l.trim()));
-    return ms.every(Boolean) ? ms.map((m) => m![1]).join('\n') : null;
+    let all = true;
+    const ls = toLines(t).map((l) => aroundSize(l.trim(), (r) => { const m = /^\$([^$]*)\$$/.exec(r.trim()); if (!m) all = false; return m ? m[1] : r; }));
+    return all ? ls.join('\n') : null;
   };
+  const wrapMath = (l: string) => aroundSize(l, (r) => (r.trim() ? `$${r.trim()}$` : ''));
   const fromLines = (t: string, math: boolean) => {
     const ls = t.split('\n').map((l) => l.trim());
     while (ls.length > 1 && !ls[ls.length - 1]) ls.pop();
     if (!ls.some(Boolean)) return '';
-    return ls.map((l) => (math ? (l ? `$${l}$` : '') : l)).join(' \\\\ ');
+    return ls.map((l) => (math ? (l ? wrapMath(l) : '') : l)).join(' \\\\ ');
   };
   const shownOf = (n: any) => (n.text == null ? n.name : n.text);
   const lay = () => F.layout({ src: snapCode() });
@@ -797,7 +801,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       text: math ? inner ?? '' : raw ? cur : toLines(cur).join('\n'), math, bare: true,
       at: () => labelPos(target),
       onInput: (t: string) => {
-        const v = /\n/.test(t) ? fromLines(t, math) : math ? (t.trim() ? `$${t.trim()}$` : '') : t;
+        const v = /\n/.test(t) ? fromLines(t, math) : math ? (t.trim() ? wrapMath(t.trim()) : '') : t;
         if (note) setNote(note, side, v);
         else if (n) n.text = v === n.name ? null : v;
         else e.t = v === '' ? null : v;

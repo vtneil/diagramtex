@@ -11,6 +11,7 @@ import { runtime as TD } from '../runtime';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { paletteDrag } from './palette-drag';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
@@ -62,11 +63,12 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   const BR = /\s*\\\\(?:\[[^\]]*\])?\s*/;
   const math1 = (t: string) => { const m = /^\$([\s\S]*)\$$/.exec(t) || /^\\\(([\s\S]*)\\\)$/.exec(t); return m ? m[1] : t; };
   // a label of several lines ($a$ \\ $b$) shows its lines joined by sep: a new line in the popup, \\ in a field
-  const mathOf = (t: any, sep = ' \\\\ ') => F.unbrace(t || '').split(BR).map((l: string) => math1(l.trim())).join(sep);
+  // (a size switch goes before the $…$: math-label.ts)
+  const mathOf = (t: any, sep = ' \\\\ ') => F.unbrace(t || '').split(BR).map((l: string) => aroundSize(l.trim(), (r) => math1(r.trim()))).join(sep);
   const wrapMath = (t: any) => {
-    const ls = String(t || '').split(/\n|\s*\\\\(?:\[[^\]]*\])?\s*/).map((l) => math1(l.trim()).trim());
+    const ls = String(t || '').split(/\n|\s*\\\\(?:\[[^\]]*\])?\s*/).map((l) => aroundSize(l.trim(), (r) => math1(r.trim()).trim()));
     while (ls.length > 1 && !ls[ls.length - 1]) ls.pop();
-    return ls.some(Boolean) ? ls.map((l) => (l ? `$${l}$` : '')).join(' \\\\ ') : '';
+    return ls.some(Boolean) ? ls.map((l) => (l ? aroundSize(l, (r) => (r ? `$${r}$` : '')) : '')).join(' \\\\ ') : '';
   };
   const val = (t: any) => (/[,=\]]/.test(t) || t === '' ? `{${t}}` : t);
   // state options by kind

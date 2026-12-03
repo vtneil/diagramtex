@@ -12,7 +12,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.5'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.6'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -484,6 +484,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     scshape: 'textsc', sc: 'textsc', upshape: 'textup', ttfamily: 'texttt', tt: 'texttt', sffamily: 'textsf', sf: 'textsf', rmfamily: 'textrm', rm: 'textrm',
     normalfont: 'textnormal',
   };
+  // The size switches (\small …) are declarations too: the rest of their group at that size, in pt (LaTeX's 10pt
+  // sizes, as TD.SIZES). The box's own size is --txn (its normalsize ÷ its size, set by textBox), so \small is 9pt
+  // in any box; a switch in another switch's group is sized against that one.
+  const PROSE_SIZES: Record<string, number> = Object.fromEntries(TD.SIZES);
   const PROSE_SYMS: Record<string, any> = {
     ldots: '…', dots: '…', textbackslash: '\\', textasciicircum: '^', textasciitilde: '~', textdegree: '°', S: '§', P: '¶', copyright: '©',
     textendash: '–', textemdash: '—', textbullet: '•', textbraceleft: '{', textbraceright: '}', textunderscore: '_', textdollar: '$', textbar: '|', textless: '&lt;', textgreater: '&gt;', quad: ' ', qquad: '  ', nbsp: ' ',
@@ -491,7 +495,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     TeX: 'T<span style="vertical-align:-.5ex;margin:0 -.125em 0 -.1667em">E</span>X',
   };
   // the tables are looked up by any command name typed: no Object.prototype keys (\constructor, \toString)
-  for (const o of [PROSE_CMDS, PROSE_DECLS, PROSE_SYMS]) Object.setPrototypeOf(o, null);
+  for (const o of [PROSE_CMDS, PROSE_DECLS, PROSE_SIZES, PROSE_SYMS]) Object.setPrototypeOf(o, null);
   function parseProse(src: any) {
     let i = 0, depth = 0;
     const braced = () => { // a balanced {…} at i, returned whole
@@ -529,6 +533,12 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
           const sp = (/^\s*/.exec(src.slice(i)))![0];
           i += sp.length;
           push({ cmd: PROSE_DECLS[name], decl: name, sp: sp || ' ', kids: group(inner) });
+          return out;
+        }
+        if (PROSE_SIZES[name] !== undefined) {
+          const sp = (/^\s*/.exec(src.slice(i)))![0];
+          i += sp.length;
+          push({ cmd: '', size: name, decl: name, sp: sp || ' ', kids: group(inner) });
           return out;
         }
         if (PROSE_CMDS[name] !== undefined && /^\s*\{/.test(src.slice(i))) {
@@ -584,18 +594,22 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return `<span class="tx-warn" title="${esc(tip)}">${esc(raw)}</span>`;
   }
   const ligatures = (h: any) => h.replace(/---/g, '—').replace(/--/g, '–').replace(/``/g, '“').replace(/''/g, '”');
-  // `it`: the text around is italic, so \emph turns it upright, as LaTeX does
-  function proseHtml(nodes: any, it = false) {
+  // `it`: the text around is italic, so \emph turns it upright, as LaTeX does; `pt`: the size a switch round it set
+  function proseHtml(nodes: any, it = false, pt: number | null = null): string {
     return nodes.map((n: any) => {
       if (typeof n === 'string') return ligatures(esc(n));
       if (n.sym) return PROSE_SYMS[n.sym];
       // LaTeX's text \, and \!: \kern±.16667em
       if (n.kern) return `<span style="margin-left:${n.kern === '!' ? '-' : ''}0.16667em"></span>`;
       if (n.raw !== undefined) return rawHtml(n.raw);
-      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'}'>${proseHtml(n.kids, !it)}</span>`;
-      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it)}</span>` : proseHtml(n.kids, it); }
+      if (n.size) {
+        const to = PROSE_SIZES[n.size], em = Math.round((pt ? to / pt : to / 10) * 1e5) / 1e5;
+        return `<span style='font-size:${pt ? `${em}em` : `calc(var(--txn,1)*${em}em)`}'>${proseHtml(n.kids, it, to)}</span>`;
+      }
+      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'}'>${proseHtml(n.kids, !it, pt)}</span>`;
+      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it, pt)}</span>` : proseHtml(n.kids, it, pt); }
       const kit = /^(textit|textsl)$/.test(n.cmd) ? true : /^(textup|textnormal)$/.test(n.cmd) ? false : it;
-      return n.cmd && PROSE_CMDS[n.cmd] ? `<span style='${PROSE_CMDS[n.cmd]}'>${proseHtml(n.kids, kit)}</span>` : proseHtml(n.kids, kit);
+      return n.cmd && PROSE_CMDS[n.cmd] ? `<span style='${PROSE_CMDS[n.cmd]}'>${proseHtml(n.kids, kit, pt)}</span>` : proseHtml(n.kids, kit, pt);
     }).join('');
   }
   // nodes → source, with `escStr` deciding how plain characters are written
@@ -610,7 +624,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // Commands that work in prose (outside $…$): the ones the prose renderer knows, \text… and the usual text-mode commands.
   const textOk = (name: any) => PROSE_CMDS[name] !== undefined || PROSE_DECLS[name] !== undefined || (PROSE_SYMS[name] !== undefined && name !== 'nbsp') || TEXT_OK.has(name) || name.startsWith('text');
   TD.prose = { parse: parseProse, html: proseHtml, source: proseSource, CMDS: PROSE_CMDS, textOk };
-  // the first command in a text's prose that the canvas shows as typed (\hspace{1em}, \small, \ref{x}), or null:
+  // the first command in a text's prose that the canvas shows as typed (\hspace{1em}, \ref{x}), or null:
   // an imported text with one is not drawn as LaTeX draws it
   const SIZE_DECL = /\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])/;
   const firstRaw = (nodes: any[]): string | null => {
@@ -626,7 +640,6 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       if (seg.math) continue;
       for (const p of textModeMath(seg.s, (n) => TD.math?.ownMacro?.(n))) {
         if (p.math) continue;
-        const sz = SIZE_DECL.exec(p.s); if (sz) return sz[0];
         const r = firstRaw(parseProse(p.s)); if (r) return r;
       }
     }
@@ -736,10 +749,29 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     for (const L of marks) for (const x of [L.line, ...L.bases.map((B) => B.m)]) for (const e of x) e.remove();
     return ok && w > 0 && w <= fallback + MEASURE_PX / 2000 ? w : fallback;
   }
+  // a size switch the whole text starts with (\small a \\ b, {\small a}): the text is that size, box and all, as TeX
+  // sets it (in the line, only the switch's glyphs shrink, not the line's height)
+  const LEAD_SIZE = /^\s*\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])\s*/;
+  function leadSize(text: string): { size: string; rest: string } | null {
+    let s = text, m = LEAD_SIZE.exec(s);
+    if (!m && /^\s*\{/.test(s)) { // a group round all of it
+      s = s.trim();
+      let d = 0, j = 0;
+      for (; j < s.length; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) break; }
+      if (j !== s.length - 1) return null;
+      s = s.slice(1, -1); m = LEAD_SIZE.exec(s);
+    }
+    const rest = m ? s.slice(m[0].length) : '';
+    return m && rest.trim() ? { size: m[1], rest } : null;
+  }
   function textBox(text: any, st: any): any {
     if (!TD.math.previewing && !TD.math.finalizing && TD.math.pending) return TD.math.preview(() => textBox(text, st));
     if (typeof st !== 'object' || st === null) st = { size: st || 'normalsize' };
+    const lead = typeof text === 'string' ? leadSize(text) : null;
+    if (lead) return textBox(lead.rest, { ...st, size: lead.size });
     const ts = textStyle(st), px = ts.px;
+    // a size switch inside it is sized against the box's normalsize (only then: other texts keep their style as it was)
+    if (SIZE_DECL.test(String(text))) ts.css += `--txn:${Math.round((TD.sizePx('normalsize') / px) * 1e5) / 1e5};`;
     // a text box with a fixed width wraps its lines (TikZ: text width=…, align=…)
     const al = ['left', 'center', 'right', 'justify'].includes(st.align) ? st.align : ''; // (written into a style attribute)
     if (st.tw > 0) ts.css += `width:${r2(st.tw)}px;white-space:pre-wrap;text-align:${al || 'left'};`;

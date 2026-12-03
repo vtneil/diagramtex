@@ -10,6 +10,7 @@ import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { paletteDrag } from './palette-drag';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
@@ -65,8 +66,9 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   const kv = F.kv;
   const vOf = (name: any) => E.M.vertices.find((v: any) => v.name === name) || null;
   // maths in a label: \(x\) or $x$ → x; written back as \(x\)
-  const mathOf = (t: any) => { t = F.unbrace(t || ''); const m = /^\\\(([\s\S]*)\\\)$/.exec(t) || /^\$([\s\S]*)\$$/.exec(t); return m ? m[1] : t; };
-  const wrapMath = (t: any) => { const v = mathOf(t).trim(); return v ? `\\(${v}\\)` : ''; };
+  // (a size switch goes before the \(…\): math-label.ts)
+  const mathOf = (t: any) => aroundSize(F.unbrace(t || ''), (r) => { const m = /^\\\(([\s\S]*)\\\)$/.exec(r) || /^\$([\s\S]*)\$$/.exec(r); return m ? m[1] : r; });
+  const wrapMath = (t: any) => aroundSize(mathOf(t).trim(), (r) => (r.trim() ? `\\(${r.trim()}\\)` : ''));
   const val = (t: any) => (/[,=\]]/.test(t) ? `{${t}}` : t);
   // edge options by kind
   const isType = (it: any) => F.EDGE_TYPES.includes(it.trim());

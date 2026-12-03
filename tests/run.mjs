@@ -19,6 +19,7 @@ import './localization.mjs';
 import './console-errors.test.mjs';
 import './qc-span.mjs';
 import './tex-groups.mjs';
+import './math-label.mjs';
 import './parser-hangs.mjs';
 import './domain-edge-cases.mjs';
 import './untrusted-docs.mjs';

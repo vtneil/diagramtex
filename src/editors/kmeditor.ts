@@ -11,6 +11,7 @@ import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { aroundSize } from './math-label';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
 import { editorStage, fitView } from './editor-stage';
@@ -66,8 +67,9 @@ import { keepComments } from './keep-comments';
   // M = TD.kmap.parse(src) plus { raw, dirty }: the code is M.raw until something is edited
   function load(src: any) { const M = F.parse(src); M.raw = String(src || ''); M.dirty = false; return M; }
   const codeOf = (M: any) => (M.dirty ? F.write(M) : M.raw);
-  const mathOf = (t: any) => { t = String(t || '').trim(); const m = /^\$([\s\S]*)\$$/.exec(t) || /^\\\(([\s\S]*)\\\)$/.exec(t); return m ? m[1] : t; };
-  const wrapMath = (t: any) => { const v = mathOf(t).trim(); return v ? `$${v}$` : ''; };
+  // (a size switch goes before the $…$: math-label.ts)
+  const mathOf = (t: any) => aroundSize(String(t || '').trim(), (r) => { const m = /^\$([\s\S]*)\$$/.exec(r) || /^\\\(([\s\S]*)\\\)$/.exec(r); return m ? m[1] : r; });
+  const wrapMath = (t: any) => aroundSize(mathOf(t).trim(), (r) => (r.trim() ? `$${r.trim()}$` : ''));
   const NEXT = { '0': '1', '1': '-', '-': '0' }, PREV = { '0': '-', '1': '0', '-': '1' };
   const vName = (v: string) => (v === '-' ? t('editor.km.vname.dontCare', 'don’t care') : v === '' ? t('editor.km.vname.empty', 'empty') : v);
   const setOpt = (M: any, key: any, val: any) => {
