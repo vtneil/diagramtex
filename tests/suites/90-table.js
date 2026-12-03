@@ -1026,3 +1026,45 @@ T.test('table workspace: right-clicking a column or row header selects it for th
     await close();
   } finally { C.setTable(false); await wait(60); }
 });
+
+T.test('table: Make Math wraps each line of a cell in $…$, and Remove Math takes it off', () => {
+  const t = TB();
+  T.eq(t.makeMath('\\bm{\\dfrac{r}{S}}'), '$\\bm{\\dfrac{r}{S}}$');
+  T.eq(t.makeMath('  x^2 '), '$x^2$', 'as typed, without the spaces round it');
+  T.eq(t.makeMath('a $b$ c'), 'a $b$ c', 'a line with maths in it is left alone');
+  T.eq(t.makeMath('x\n\n\\(y\\)'), '$x$\n\n\\(y\\)', 'each line on its own');
+  T.eq(t.makeMath('\\$5'), '$\\$5$', 'an escaped dollar is text, not maths');
+  T.eq([t.isMathText('$a$ b $c$'), t.isMathText('$a$\n$$b$$'), t.isMathText('')], [false, true, false]);
+  T.eq(t.unMath('$x^2$\ntext $z$'), 'x^2\ntext $z$');
+  const m = t.create(3, 2, 'booktabs');
+  m.cells[0][0].t = 'r'; m.cells[1][0].t = '1'; m.cells[1][1].t = '$q$'; // q: in the aligned column below
+  m.cols[1].num = t.typedNum(['', '2']); m.cells[2][1].t = '2';
+  const all = { r0: 0, c0: 0, r1: 2, c1: 1 };
+  T.eq(t.mathIn(m, all), false);
+  t.setMath(m, all, true);
+  T.eq(cellsOf(m), [['$r$', ''], ['$1$', '$q$'], ['', '2']], 'numbers in an aligned (siunitx) column stay bare');
+  T.eq(t.mathIn(m, all), true, 'all maths: the menu offers Remove Math');
+  t.setMath(m, all, false);
+  T.eq(cellsOf(m), [['r', ''], ['1', '$q$'], ['', '2']], 'the aligned column is left alone both ways');
+  T.eq(t.mathIn(m, { r0: 2, c0: 0, r1: 2, c1: 0 }), null, 'nothing to make maths');
+});
+
+T.test('table workspace: the right-click menu makes the selection maths, and ⌘Z undoes it', async () => {
+  const C = TD.app.cmd, W = () => TD.tableWs, host = document.querySelector('#tableview');
+  const menu = () => document.querySelector('.tb-ctx:not(.leaving)');
+  const right = (el) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 4, clientY: r.top + 4, button: 2 })); };
+  try {
+    C.setTable(true); await wait(60);
+    W().importText('a\tb\nx\tc\n1\t');
+    right(host.querySelector('.tg th[data-ch="0"]')); await wait(60);
+    T.ok(menu() && /Make Math/.test(menu().textContent), 'a column offers Make Math');
+    menu().querySelector('[data-act="math"]').click(); await wait(60);
+    T.eq(cellsOf(W().model).map((r) => r[0]), ['$a$', '$x$', '$1$'], 'the column is maths');
+    T.eq(cellsOf(W().model).map((r) => r[1]), ['b', 'c', ''], 'the next column is not');
+    right(host.querySelector('.tg th[data-ch="0"]')); await wait(60);
+    T.ok(menu() && /Remove Math/.test(menu().textContent), 'all maths: Remove Math');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(60);
+    W().undo();
+    T.eq(cellsOf(W().model).map((r) => r[0]), ['a', 'x', '1'], 'undo puts the text back');
+  } finally { C.setTable(false); await wait(60); }
+});

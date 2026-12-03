@@ -428,6 +428,56 @@ export function clearRange(m: TableModel, g: Range, what: 'text' | 'format' | 'a
     if (what !== 'text') for (const k of ['b', 'i', 'u', 'tt', 'sz', 'al', 'va', 'fg', 'bg'] as const) delete x[k];
   }
 }
+// ---------------------------------------------------------------- maths (Make Math / Remove Math)
+/** What is inside a line that is one formula and nothing else ($…$, \(…\), $$…$$, \[…\]), or null. */
+function wholeMath(line: string): string | null {
+  const s = line.trim();
+  for (const [open, shut] of [['$$', '$$'], ['\\[', '\\]'], ['$', '$'], ['\\(', '\\)']]) {
+    if (!s.startsWith(open) || s.length < open.length + shut.length) continue;
+    // the first unescaped closing delimiter must be the line's end: "$a$ b $c$" is text with maths in it
+    let k = open.length;
+    while (k < s.length && !(s.startsWith(shut, k) && s[k - 1] !== '\\')) k++;
+    return k === s.length - shut.length ? s.slice(open.length, k) : null;
+  }
+  return null;
+}
+/** every line that has text in it is one formula */
+export function isMathText(t: string): boolean {
+  const lines = String(t ?? '').split('\n').filter((l) => l.trim());
+  return lines.length > 0 && lines.every((l) => wholeMath(l) !== null);
+}
+/** Each line of a cell put in $…$ as it is typed: \bm{r} is $\bm{r}$. A line that already has maths in it
+ *  ($…$ or \(…\)) is left as it is, since $ round it would break it. */
+export function makeMath(t: string): string {
+  return String(t ?? '').split('\n').map((l) => {
+    if (!l.trim() || /(?<!\\)\$|(?<!\\)\\\(/.test(l)) return l;
+    const inner = l.trim();
+    return inner ? `$${inner}$` : l;
+  }).join('\n');
+}
+/** the formula lines of a cell back to their text: "$x^2$" is "x^2"; text with maths in it is left as it is */
+export function unMath(t: string): string {
+  return String(t ?? '').split('\n').map((l) => wholeMath(l)?.trim() ?? l).join('\n');
+}
+/** The cells Make Math changes: anchors with text, not numbers in an aligned (siunitx S) column, which reads them bare. */
+function mathCells(m: TableModel, g: Range): TCell[] {
+  const own = owners(m), out: TCell[] = [];
+  for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) {
+    if (own[r][c][0] !== r || own[r][c][1] !== c || (m.cols[c]?.num && r >= m.head)) continue;
+    if (m.cells[r][c].t.trim()) out.push(m.cells[r][c]);
+  }
+  return out;
+}
+/** null: no text in the range to make maths; true: every cell with text is maths already (the menu offers Remove Math) */
+export function mathIn(m: TableModel, g: Range): boolean | null {
+  const cells = mathCells(m, g);
+  return cells.length ? cells.every((x) => isMathText(x.t)) : null;
+}
+/** Makes every cell with text in the range maths ($…$), or with on false takes the $…$ off. */
+export function setMath(m: TableModel, g: Range, on: boolean) {
+  for (const x of mathCells(m, g)) x.t = on ? makeMath(x.t) : unMath(x.t);
+}
+
 export type BorderWhere = 'all' | 'outer' | 'inner' | 'top' | 'bottom' | 'left' | 'right' | 'innerH' | 'innerV' | 'none';
 /** Sets rules around or inside a range. 'none' clears every rule touching it. The table becomes 'custom'. */
 export function setBorders(m: TableModel, g: Range, where: BorderWhere, w: Rule) {

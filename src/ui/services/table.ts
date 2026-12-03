@@ -540,7 +540,7 @@ const PICTURE_MS = 10;
   function ctxMenu(x: number, y: number) {
     const g = range(), rows = g.r1 - g.r0 + 1, cols = g.c1 - g.c0 + 1, nr = T.nRows(M), nc = T.nCols(M);
     const multi = rows > 1 || cols > 1, merged = anchorsSel().some((q) => q.rs || q.cs);
-    const many = rows > 1, manyC = cols > 1;
+    const many = rows > 1, manyC = cols > 1, math = T.mathIn(M, g);
     openMenu([
       item(t('ui.cut', 'Cut'), 'cut', { key: 'Ctrl+X' }), item(t('ui.copy', 'Copy'), 'copy', { key: 'Ctrl+C' }), item(t('ui.paste', 'Paste'), 'paste', { key: 'Ctrl+V' }), '-',
       item(many ? t('table.insertRowsAbove', 'Insert {n} Rows Above', { n: rows }) : t('table.insertRowAbove', 'Insert Row Above'), 'row-above', { name: 'rowAbove' }),
@@ -550,6 +550,7 @@ const PICTURE_MS = 10;
       item(t('table.moveUp', 'Move Up'), 'up', { dis: g.r0 === 0 }), item(t('table.moveDown', 'Move Down'), 'down', { dis: g.r1 === nr - 1 }), item(t('table.moveLeft', 'Move Left'), 'left', { dis: g.c0 === 0 }), item(t('table.moveRight', 'Move Right'), 'right', { dis: g.c1 === nc - 1 }), '-',
       item(t('table.mergeCells', 'Merge Cells'), 'merge', { name: 'mergeCells', dis: !multi }), item(t('table.splitCells', 'Split Cells'), 'split', { name: 'splitCells', dis: !merged }),
       item(g.r1 < M.head && g.r0 === 0 ? t('table.headerAbove', 'Header: rows above this one') : t('table.headerRows', 'Header: rows 1–{n}', { n: g.r1 + 1 }), 'head', { name: 'headerRows' }), '-',
+      item(math ? t('table.removeMath', 'Remove Math') : t('table.makeMath', 'Make Math'), math ? 'unmath' : 'math', { name: 'toolMath', dis: math === null }),
       item(t('table.clearText', 'Clear Text'), 'clear-text', { key: 'Del' }), item(t('table.clearFormat', 'Clear Formatting'), 'clear-format'),
       item(many ? t('table.deleteRows', 'Delete {n} Rows', { n: rows }) : t('table.deleteRow', 'Delete Row'), 'del-rows', { danger: true, dis: rows >= nr, name: 'rowDelete' }),
       item(manyC ? t('table.deleteCols', 'Delete {n} Columns', { n: cols }) : t('table.deleteCol', 'Delete Column'), 'del-cols', { danger: true, dis: cols >= nc, name: 'colDelete' })], { x, y });
@@ -581,6 +582,8 @@ const PICTURE_MS = 10;
       case 'merge': mergeSel(); break;
       case 'split': change(() => T.split(M, g)); break;
       case 'head': change(() => { M.head = g.r1 + 1 >= T.nRows(M) ? T.nRows(M) - 1 : g.r1 + 1; T.restyle(M); }); break;
+      case 'math': change(() => T.setMath(M, g, true)); break;
+      case 'unmath': change(() => T.setMath(M, g, false)); break;
       case 'clear-text': change(() => T.clearRange(M, g, 'text')); break;
       case 'clear-format': change(() => T.clearRange(M, g, 'format')); break;
       case 'del-rows': change(() => T.deleteRows(M, g.r0, g.r1)); select([Math.min(g.r0, T.nRows(M) - 1), act[1]]); break;

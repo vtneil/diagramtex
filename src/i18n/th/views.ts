@@ -224,6 +224,8 @@ export const thai: Record<string, string> = {
   "table.splitCells": "แยกเซลล์",
   "table.headerAbove": "ส่วนหัว: แถวเหนือแถวนี้",
   "table.headerRows": "ส่วนหัว: แถว 1–{n}",
+  "table.makeMath": "ทำเป็นสูตร",
+  "table.removeMath": "เลิกเป็นสูตร",
   "table.clearText": "ล้างข้อความ",
   "table.clearFormat": "ล้างการจัดรูปแบบ",
   "table.deleteRows": "ลบ {n} แถว",
