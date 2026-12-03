@@ -170,11 +170,14 @@
     R.save(id, get('diagramtex.doc.' + id), Date.now(), 'One');
     edit(5); R.save(id, get('diagramtex.doc.' + id), Date.now() + 1, 'Two');
     TD.docStore.flush();
-    await new Promise((r) => setTimeout(r, 300));
     const db = await new Promise((res, rej) => { const r = indexedDB.open('diagramtex'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     try {
       T.eq(db.version, 2);
-      const keys = await new Promise((res) => { const r = db.transaction('rec').objectStore('rec').getAllKeys(IDBKeyRange.bound([id, -Infinity], [id, Infinity])); r.onsuccess = () => res(r.result); });
+      // the copies go in once a write still in flight from before has landed (flush waits for it): read until both
+      // are there, or 5 s have passed (a fixed wait was too short for WebKit on CI)
+      const read = () => new Promise((res) => { const r = db.transaction('rec').objectStore('rec').getAllKeys(IDBKeyRange.bound([id, -Infinity], [id, Infinity])); r.onsuccess = () => res(r.result); });
+      let keys = await read();
+      for (const end = Date.now() + 5000; keys.length < 2 && Date.now() < end; keys = await read()) await new Promise((r) => setTimeout(r, 50));
       T.eq(keys.length, 2, 'two records'); T.ok(keys.every((k) => k[0] === id));
       const arr = await new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get('diagramtex.rec.' + id); r.onsuccess = () => res(r.result); });
       T.eq(arr, undefined, 'no array in kv');

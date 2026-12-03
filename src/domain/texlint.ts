@@ -320,7 +320,9 @@ import { PACKAGE_COMMANDS } from './package-commands';
       if (p === 'siunitx' && !need && !own.has('qty')) need = /\\qty\s*(?:\[[^\]]*\]\s*)?\{[^{}]*\}\s*\{/.test(b);
       // (physics' \qty{…} is one group; siunitx's has two)
       if (p === 'physics' && need && !cmds.some((c) => c !== 'qty' && used.has(c) && !own.has(c))) need = /\\qty\s*(?:[([|]|\{(?:[^{}]|\{[^{}]*\})*\}(?!\s*\{))/.test(b) && !own.has('qty');
-      if (p === 'braket' && quantikz) need = false;
+      // quantikz has \ket, \bra and a two-group \braket{a}{b} of its own; braket's \braket{a|b} (one group, as the
+      // maths engines draw it), \Bra, \Ket and \Braket still need the package
+      if (p === 'braket' && quantikz) need = ['Bra', 'Ket', 'Braket'].some((c) => used.has(c) && !own.has(c)) || (!own.has('braket') && braketOneGroup(b));
       if (need && !pkgs.includes(p)) pkgs.push(p);
     }
     // any other command or environment of a package TeX Live has (src/domain/package-commands.ts), unless something
@@ -333,7 +335,28 @@ import { PACKAGE_COMMANDS } from './package-commands';
       pkgs.push(p); given.add(p);
     }
     // physics has \ket, \bra and \braket of its own
-    return { pkgs: pkgs.includes('physics') ? pkgs.filter((p) => p !== 'braket') : pkgs, defs: MATH_DEFS.filter(([re]) => (re as any).test(b)).map(([, d]) => d) };
+    const out = pkgs.includes('physics') ? pkgs.filter((p) => p !== 'braket') : pkgs;
+    const defs = MATH_DEFS.filter(([re]) => (re as any).test(b)).map(([, d]) => d) as string[];
+    // braket.sty (loaded after the TikZ libraries) replaces quantikz's \ket and \bra with ones for maths only, which
+    // stop a text-mode \lstick{\ket{0}}: quantikz's come back after it
+    if (quantikz && out.includes('braket')) for (const c of ['ket', 'bra']) if (!own.has(c)) defs.push(QUANTIKZ_KETS[c]);
+    return { pkgs: out, defs };
   };
+  // quantikz2's own \ket and \bra (tikzlibraryquantikz2.code.tex), in maths or text
+  const QUANTIKZ_KETS: Record<string, string> = {
+    ket: '\\renewcommand{\\ket}[1]{\\ensuremath{\\left|#1\\right\\rangle}}',
+    bra: '\\renewcommand{\\bra}[1]{\\ensuremath{\\left\\langle#1\\right|}}',
+  };
+  /** Whether some \braket in the code is braket's, one group (\braket{a|b}, \braket{A}), not quantikz's \braket{a}{b}. */
+  function braketOneGroup(b: string) {
+    for (const m of b.matchAll(/\\braket(?![A-Za-z])\s*\{/g)) {
+      let k = m.index! + m[0].length, d = 1;
+      for (; k < b.length && d; k++) { if (b[k] === '\\') k++; else if (b[k] === '{') d++; else if (b[k] === '}') d--; }
+      if (d) return true;
+      while (/\s/.test(b[k] || '')) k++;
+      if (b[k] !== '{') return true;
+    }
+    return false;
+  }
   TD.lint = lint;
 })();

@@ -35,6 +35,21 @@
     T.eq(TD.panels.qc.model(old).package, '\\usetikzlibrary{quantikz}', 'the panel names the library');
   });
 
+  T.test('quantikz parity: braket\'s one-group \\braket{a|b} beside a circuit loads braket, and quantikz\'s text-mode \\ket stays', () => {
+    const text = (id, t, x) => ({ id, type: 'text', x, y: 0, text: t, tw: 0, valign: 'top', size: 'normalsize', font: 'default', bold: false, italic: false, color: '#000000', opacity: 1 });
+    const circuit = { ...qc('\\begin{quantikz}\n\\lstick{\\ket{0}} & \\gate{H} & \\meter{}\n\\end{quantikz}'), id: 'q' };
+    const tex = TD.toTikz([circuit, text('t', String.raw`$\braket{a|c}\braket{b|d} = \braket{\mathbf{Z}}$, $\bra{\psi}$`, 300)], { standalone: true });
+    const pre = tex.split('\\begin{document}')[0];
+    T.ok(/\\usepackage\{braket\}/.test(pre), 'braket for \\braket{a|c}:\n' + pre);
+    // (after braket, which replaces them with maths-only ones)
+    const at = (s) => pre.indexOf(s);
+    T.ok(at('\\usepackage{braket}') < at('\\renewcommand{\\ket}') && at('\\usepackage{braket}') < at('\\renewcommand{\\bra}'), 'quantikz\'s \\ket and \\bra after braket:\n' + pre);
+    T.tex('quantikz-parity-braket', tex);
+    // quantikz's own two-group \braket{a}{b}: no package
+    const two = TD.toTikz([circuit, text('t', String.raw`$\braket{a}{b}$ and $\braket{\phi} {\psi}$`, 300)], { standalone: true });
+    T.ok(!/braket\}|renewcommand\{\\ket/.test(two.split('\\begin{document}')[0]), 'no braket for \\braket{a}{b}:\n' + two);
+  });
+
   T.test('quantikz parity: the old library draws a wire only where a command draws one, and sizes controls and swaps as cells', () => {
     const Lo = QC.layout(qc(OLD, 'quantikz')), { cx, cy } = Lo.geo;
     // columns and rows (pdflatex): a swap's 1em circle widens its column by 5pt a side; controls are 4pt cells
