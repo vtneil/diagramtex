@@ -126,12 +126,12 @@ T.test('smart import: dialog updates when optional definitions change', async ()
     document.querySelector('#impHow [data-how="code"]').click();
     input.value = String.raw`\begin{tikzpicture}\node at (\x,0) {A};\end{tikzpicture}`;
     input.dispatchEvent(new Event('input', { bubbles:true }));
-    for (let i=0;i<30 && !msg.textContent.includes('unresolved');i++) await new Promise(r=>setTimeout(r,20));
-    T.ok(msg.textContent.includes('unresolved'), msg.textContent);
+    for (let i=0;i<30 && !/unresolved/i.test(msg.textContent);i++) await new Promise(r=>setTimeout(r,20));
+    T.ok(/unresolved/i.test(msg.textContent), msg.textContent);
     defs.value = String.raw`\def\x{2}`;
     defs.dispatchEvent(new Event('input', { bubbles:true }));
-    for (let i=0;i<30 && msg.textContent.includes('unresolved');i++) await new Promise(r=>setTimeout(r,20));
-    T.ok(!msg.textContent.includes('unresolved') && msg.textContent.includes('1 shape'), msg.textContent);
+    for (let i=0;i<30 && /unresolved/i.test(msg.textContent);i++) await new Promise(r=>setTimeout(r,20));
+    T.ok(!/unresolved/i.test(msg.textContent) && msg.textContent.includes('1 shape'), msg.textContent);
   } finally {
     input.value=''; defs.value='';
     document.querySelector(`#impHow [data-how="${mode}"]`).click();

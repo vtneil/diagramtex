@@ -55,6 +55,9 @@ export interface HistoryStep {
   /** a Whiteboard file's math font (page.mathFont), as JSON */
   fb?: string;
   fa?: string;
+  /** a Classic file's page boundary (page.boundary), as JSON */
+  bb?: string;
+  ba?: string;
   /** when it was done (or redone), and when it was last undone: `stamp()` order across every file */
   t?: number;
   r?: number;

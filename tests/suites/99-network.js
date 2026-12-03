@@ -250,7 +250,7 @@
       const before = ta();
       key({ key: ']', code: 'BracketRight', metaKey: true, ctrlKey: true, shiftKey: true });
       T.eq(ta(), before, 'already in front on its layer: nothing moves');
-      T.ok(/Already in front/.test(root.querySelector('.cz-tip').textContent), 'and it says so: ' + root.querySelector('.cz-tip').textContent);
+      T.ok(/Already at the front/.test(root.querySelector('.cz-tip').textContent), 'and it says so: ' + root.querySelector('.cz-tip').textContent);
       key({ key: '[', code: 'BracketLeft', metaKey: true, ctrlKey: true });
       T.ok(pos('{B}') < pos('{C}'), 'Ctrl+[: one back');
       // the right-click menu has them too

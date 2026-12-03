@@ -235,14 +235,14 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const e = selE();
       if (e) edit(() => setType(e, E.prop));
       buildPalette();
-      setTip(e ? '' : uiText('editor.fy.propTip', '{name}: point at a vertex, then drag its blue handle to another vertex', { name: caption(ITEM[k].name) }));
+      setTip(e ? '' : uiText('editor.fy.propTip', '{name}: drag a vertex\'s blue handle to another', { name: caption(ITEM[k].name) }));
       return;
     }
     const v = selV(), st = k.slice(2);
     if (v && !E.arm && st !== 'particle') { edit(() => setVStyle(v, st)); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? uiText('editor.fy.armTip', '{name}: click the grid to place it. Esc when done.', { name: caption(ITEM[k].name) }) : '');
+    setTip(E.arm ? uiText('editor.fy.armTip', '{name}: click the grid to place · Esc: done', { name: caption(ITEM[k].name) }) : '');
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -512,7 +512,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         field(uiText('editor.fy.name', 'Name'), 'name', v.name, { class: 'mono' }), selectField(uiText('editor.fy.shape', 'Shape'), 'style', Object.entries<any>(STYLE_NAMES).map(([k, m]) => [k, caption(m)]), st),
         field(uiText('editor.fy.label', 'Label'), 'text', mathOf(v.text || ''), { 'data-tx': 'math', placeholder: uiText('editor.commonB.nonePlaceholder', 'none') }),
         numField('x', 'x', x == null ? '' : F.num(x), 'cm', { step: '0.25' }), numField('y', 'y', y == null ? '' : F.num(y), 'cm', { step: '0.25' }),
-        ...(v.x == null ? [note(v.rel ? uiText('editor.fy.placedRel', 'Placed {dir} of {of}. Moving it writes its position.', { dir: v.rel.dir, of: v.rel.of }) : uiText('editor.fy.noPosition', 'No position in the code: moving it writes one.'))] : []),
+        ...(v.x == null ? [note(v.rel ? uiText('editor.fy.placedRel', 'Placed {dir} of {of} · moving sets a position', { dir: v.rel.dir, of: v.rel.of }) : uiText('editor.fy.noPosition', 'No position yet · moving sets one'))] : []),
         field(uiText('editor.commonB.options', 'Options'), 'vopts', rest.join(', '), { class: 'mono', placeholder: uiText('editor.fy.vOptsPlaceholder', 'e.g. {example}', { example: 'label=above:\\(x\\)' }) }), actionRow('fe', 'vdel', uiText('editor.fy.deleteVertex', 'Delete Vertex')),
       ]); return;
     }
@@ -531,7 +531,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.fy.reverse', 'Reverse Direction'), attrs: { 'data-fe': 'rev' } }, { text: uiText('editor.fy.deleteLine', 'Delete Line'), attrs: { class: 'danger', 'data-fe': 'edel' } }] },
       ]); return;
     }
-    show(uiText('editor.fy.diagram', 'Diagram'), uiText('editor.fy.diagramSummary', '{v} vertices · {e} lines', { v: M.vertices.length, e: M.edges.length }), [note(uiText('editor.fy.help1', 'Place vertices from the left on the grid; drag them to move ('), { kbd: '⌥' }, uiText('editor.fy.help2', ' places freely). Select a vertex and drag its blue handle to another vertex to draw a line of the kind chosen on the left. Double-click a vertex or line to label it.'))]);
+    show(uiText('editor.fy.diagram', 'Diagram'), uiText('editor.fy.diagramSummary', '{v} vertices · {e} lines', { v: M.vertices.length, e: M.edges.length }), [note(uiText('editor.fy.help1', 'Place vertices from the left · Drag: move ('), { kbd: '⌥' }, uiText('editor.fy.help2', ' free) · Drag blue handle to a vertex: line · Double-click: label'))]);
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });
   props.addEventListener('focusout', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { if (e.target.dataset.f === 'name') { const v = selV(); if (v && v.name !== e.target.value.trim()) e.target.value = v.name; } commit(); renderProps(); } });

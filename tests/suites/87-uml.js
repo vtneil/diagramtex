@@ -291,7 +291,7 @@ T.test('uml editor: a routed line keeps its route; its ends follow a rename', as
     ED._select({ r: idx });
     await sleep(20);
     const panel = () => document.querySelector('#umlModal .cz-props').textContent;
-    T.ok(/Routed in 3 steps with 1 label/.test(panel()), panel());
+    T.ok(/Routed in 3 steps, 1 label/.test(panel()), panel());
     T.ok(!document.querySelector('#umlModal .cz-props [data-f="op"]'), 'no Route control');
     // rename ProductA2 through its name field
     ED._select({ n: E.M.items.findIndex((it) => it.name === 'ProductA2') });

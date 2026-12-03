@@ -30,7 +30,7 @@ TD.panels.prim3d = {
       else {
         dims = [row(k === 'frustum' ? msg('f3.radiiBase', 'Radii (base, top)') : k === 'tube' ? msg('f3.radiiOuter', 'Radii (outer, inner)') : k === 'prism' || k === 'pyramid' || k === 'hexprism' ? msg('f3.radiusCorner', 'Radius (corner)') : msg('f3.radius', 'Radius'), input('a', s.a), ...(k === 'frustum' || k === 'tube' ? [input('r2', s.r2)] : [])), row(captions["ui.height"], input('c', s.c))];
         if (k === 'prism' || k === 'pyramid') dims.push(row(msg('f3.sides', 'Sides'), input('n', s.n)));
-        if (k === 'prism' || k === 'pyramid' || k === 'hexprism') dims.push(row(msg('f3.sideLengths', 'Side lengths'), captioned(input('sl', s.sl, { placeholder: 'all equal, or 1, 2, 1, …', title: 'One length per side, separated by commas; a blank or missing one takes the regular edge. The base is the polygon inscribed in a circle with those sides.' }), { placeholder: msg('f3.sl.ph', 'all equal, or 1, 2, 1, …'), title: msg('f3.sl.title', 'One length per side, separated by commas; a blank or missing one takes the regular edge. The base is the polygon inscribed in a circle with those sides.') })));
+        if (k === 'prism' || k === 'pyramid' || k === 'hexprism') dims.push(row(msg('f3.sideLengths', 'Side lengths'), captioned(input('sl', s.sl, { placeholder: 'all equal, or 1, 2, 1, …', title: 'Comma-separated lengths; blank = regular edge' }), { placeholder: msg('f3.sl.ph', 'all equal, or 1, 2, 1, …'), title: msg('f3.sl.title', 'One length per side, comma-separated · Blank: regular edge') })));
       }
       const labels = k === 'box' ? [['la', msg('f3.edgeX', 'Edge x')], ['lb', msg('f3.edgeY', 'Edge y')], ['lc', msg('f3.edgeZ', 'Edge z')]] : k === 'cube' || k === 'octa' ? [['la', msg('f3.edge', 'Edge')]] : k === 'sphere' || k === 'hemisphere' ? [['la', msg('f3.radius', 'Radius')]]
         : k === 'swedge' || k === 'axes' ? [] : k === 'ellipsoid' ? [['la', msg('f3.radiusX', 'Radius x')], ['lb', msg('f3.radiusY', 'Radius y')], ['lc', msg('f3.radiusZ', 'Radius z')]] : k === 'cap' ? [['la', msg('f3.baseRadius', 'Base radius')], ['lc', msg('ui.height', 'Height')]]
@@ -44,7 +44,7 @@ TD.panels.prim3d = {
           ...(s.axes ? [row(msg('f3.axisLabels', 'Axis labels'), input('xlabel', s.xlabel, { 'data-tx': 'text' }), input('ylabel', s.ylabel, { 'data-tx': 'text' }), input('zlabel', s.zlabel, { 'data-tx': 'text' }))] : [])], 'sec'),
         section(captions["ui.labels"], [...(labels as [string, Message][]).map(([key, label]) => row(label, input(key, s[key], { 'data-tx': 'text', placeholder: '(none)' }))), row(msg('f3.topLabel', 'Top label'), input('name', s.name, { 'data-tx': 'text', placeholder: '(none)' })), row(msg('f3.bottomLabel', 'Bottom label'), input('nameBelow', s.nameBelow, { 'data-tx': 'text', placeholder: '(none)' })),
           ...(k === 'sphere' ? [row(msg('f3.meridian', 'Meridian'), check('lb', !!s.lb))] : []),
-          help(msg('f3.help.sizes', 'Sizes can be expressions such as '), { code: 'sqrt(2)' }, msg('f3.help.plain', '. Exported as plain TikZ.'))], 'sec'),
+          help(msg('f3.help.sizes', 'Sizes take expressions, e.g. '), { code: 'sqrt(2)' }, msg('f3.help.plain', ''))], 'sec'),
       ] };
     },
     apply(s, t) {
@@ -67,7 +67,7 @@ TD.panels.revolve = {
       return { sections: [
         section(msg('f3.region', 'Region'), [row(msg('f3.upper', 'Upper f(x)'), input('f', s.f)), row(msg('f3.lowerG', 'Lower g(x)'), input('g', s.g, { placeholder: '0' })), row(msg('f3.xRange', 'x from, to'), input('a', s.a), input('b', s.b)),
           row(msg('f3.turnAbout', 'Turn about'), select('axis', [['x', msg('f3.xAxisDisks', 'x-axis (disks, washers)')], ['y', msg('f3.yAxisShells', 'y-axis (shells)')]], s.axis || 'x')),
-          row(msg('f3.sweep', 'Sweep (°)'), captioned(input('sweep', s.sweep, { title: '360 for the whole solid; less to cut it open and show the region' }), { title: msg('f3.sweep.title', '360 for the whole solid; less to cut it open and show the region') })),
+          row(msg('f3.sweep', 'Sweep (°)'), captioned(input('sweep', s.sweep, { title: '360 for the whole solid; less to cut it open and show the region' }), { title: msg('f3.sweep.title', '360: whole solid · Less: cut open') })),
           ...errors(r.error),
           row(captions["ui.colour"], colour(0, s.solidColor)), row(msg('f3.cutColour', 'Cut colour'), colour(1, s.regionColor))]),
         section(msg('f3.slice', 'Slice'), [row(msg('f3.showSlice', 'Show a slice'), check('showSlice', !!s.showSlice)),
@@ -76,7 +76,7 @@ TD.panels.revolve = {
         section(captions["ui.view"], [view(s, [25, 18]), row(msg('f3.hiddenEdges', 'Hidden edges'), check('hiddenEdges', s.hiddenEdges)), row(msg('f3.axes', 'Axes'), check('axes', s.axes)),
           ...(s.axes !== false ? [row(msg('f3.thirdAxis', 'Third axis'), check('zaxis', !!s.zaxis)), row(msg('f3.axisLabels', 'Axis labels'), input('xlabel', s.xlabel, { 'data-tx': 'text' }), input('ylabel', s.ylabel, { 'data-tx': 'text' }), input('zlabel', s.zlabel, { 'data-tx': 'text' }))] : []),
           row(msg('f3.showCurve', 'Show y = f(x)'), check('showCurve', !!s.showCurve)), row(msg('f3.curveLabel', 'Curve label'), input('curveLabel', s.curveLabel, { 'data-tx': 'text', placeholder: '(none)' })),
-          help(msg('plot.help.use', 'Functions use '), { code: 'x' }, ', ', { code: 'pi' }, ', ', { code: '^' }, msg('f3.help.revolve', ', sin, cos, exp, sqrt… (radians). With a slice the solid is drawn as an outline. Exported as plain TikZ.'))], 'sec'),
+          help(msg('plot.help.use', 'Functions use '), { code: 'x' }, ', ', { code: 'pi' }, ', ', { code: '^' }, msg('f3.help.revolve', ', sin, cos, exp, sqrt… (radians)'))], 'sec'),
       ] };
     },
     apply: V3.apply(['axis', 'showSlice', 'axes']),

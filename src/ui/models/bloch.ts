@@ -75,7 +75,7 @@ TD.panels.bloch = {
       }
       if (act !== 'copybloch') return;
       const txt = fullCode(s.src) + '\n';
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.blochsphere.code', 'blochsphere Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.blochsphere.code', 'blochsphere Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
       return t('model.copied.blochsphere.code', 'Copied blochsphere code');
     },
   };

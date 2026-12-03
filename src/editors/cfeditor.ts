@@ -429,7 +429,7 @@ import { keepComments } from './keep-comments';
       const a = String(Math.round(pc.c.angle)), opts = POSITIONS();
       if (!opts.some((o) => o[0] === a)) opts.push([a, `${a}°`]);
       rows.push(selectField(t('editor.cf.position', 'Position'), 'pang', a, opts),
-        chemicalNumber(t('editor.cf.distance', 'Distance'), 'poff', +(pc.c.off / C.PT).toFixed(2), 'pt', { step: '0.5', title: t('editor.cf.distanceTitle', 'From the edge of the atom to the middle of the charge') }));
+        chemicalNumber(t('editor.cf.distance', 'Distance'), 'poff', +(pc.c.off / C.PT).toFixed(2), 'pt', { step: '0.5', title: t('editor.cf.distanceTitle', 'From atom edge to charge centre') }));
     }
     return rows;
   }
@@ -958,7 +958,7 @@ import { keepComments } from './keep-comments';
   }
   function dropTip(k: any, to: any) {
     const name = say(ITEM[k].name);
-    if (!to) return k[0] === 'b' || k[0] === 'r' ? t('editor.cf.tip.dropBond', '{name}: drop it on an atom or a bond', { name }) : t('editor.cf.tip.dropAtom', '{name}: drop it on an atom', { name });
+    if (!to) return k[0] === 'b' || k[0] === 'r' ? t('editor.cf.tip.dropBond', '{name}: drop on an atom or bond', { name }) : t('editor.cf.tip.dropAtom', '{name}: drop it on an atom', { name });
     return '';
   }
   function drop2(k: any, to: any) {
@@ -982,7 +982,7 @@ import { keepComments } from './keep-comments';
     if (kind === 's' && val === 'move') {
       E.arm = E.arm === k ? null : k; E.mvFrom = null;
       buildPalette(); draw();
-      setTip(E.arm ? t('editor.cf.tip.moveFrom', 'Curved arrow: click the atom or bond it starts from. Esc to stop.') : '');
+      setTip(E.arm ? t('editor.cf.tip.moveFrom', 'Curved arrow: click its start atom or bond · Esc to stop') : '');
       return;
     }
     if (kind === 's') { apply(k, null); return; }
@@ -993,9 +993,9 @@ import { keepComments } from './keep-comments';
     buildPalette(); draw();
     const name = say(ITEM[k].name);
     const box = E.arm && ARMS_MOL.test(k) && tails().length;
-    setTip(E.arm ? (kind === 'b' ? t('editor.cf.tip.armBond', '{name}: click an atom or a bond. Esc when done.', { name })
-      : kind === 'r' ? (box ? t('editor.cf.tip.armBondBox', '{name}: click an atom, a bond or the dashed box after an arrow. Esc when done.', { name }) : t('editor.cf.tip.armBond', '{name}: click an atom or a bond. Esc when done.', { name }))
-      : box ? t('editor.cf.tip.armBox', '{name}: click an atom or the dashed box after an arrow. Esc when done.', { name }) : t('editor.cf.tip.arm', '{name}: click an atom. Esc when done.', { name })) : kind === 'b' ? t('editor.cf.tip.newBonds', '{name}: new bonds are of this kind', { name }) : '');
+    setTip(E.arm ? (kind === 'b' ? t('editor.cf.tip.armBond', '{name}: click an atom or bond · Esc when done', { name })
+      : kind === 'r' ? (box ? t('editor.cf.tip.armBondBox', '{name}: click an atom, bond or dashed box · Esc when done', { name }) : t('editor.cf.tip.armBond', '{name}: click an atom or bond · Esc when done', { name }))
+      : box ? t('editor.cf.tip.armBox', '{name}: click an atom or dashed box · Esc when done', { name }) : t('editor.cf.tip.arm', '{name}: click an atom · Esc when done', { name })) : kind === 'b' ? t('editor.cf.tip.newBonds', '{name}: used for new bonds', { name }) : '');
   }
   // what a palette item does to an atom ({ v }), a bond ({ b }) or the drawing (null); false: nothing
   function apply(k: any, on: any) {
@@ -1026,7 +1026,7 @@ import { keepComments } from './keep-comments';
       if (kind === 'b') { if (b.hook) return false; edit(() => { b.item.sym = val; b.item.dirty = true; if (hidden(b.item)) setHidden(b.item, false); touch(b.mol); }); return true; }
       if (kind === 'r') {
         // fused onto this side of a ring: the new ring shares it
-        if (!b.ring || !b.item.parent || b.item.pidx < 1) { setTip(b.ring ? t('editor.cf.tip.fuseOther', 'Fuse a ring onto another side: this one starts its ring') : t('editor.cf.tip.fuse', "Rings fuse onto a ring's side; pick an atom to attach a ring with a bond")); return false; }
+        if (!b.ring || !b.item.parent || b.item.pidx < 1) { setTip(b.ring ? t('editor.cf.tip.fuseOther', 'First side of its ring: pick another side to fuse') : t('editor.cf.tip.fuse', "Pick a ring side to fuse, or an atom to bond a ring")); return false; }
         const n = val === 'benzene' || val === 'arom' ? 6 : +val;
         const sides = val === 'benzene' ? '=-=-=' : '-'.repeat(n - 1);
         edit(() => { b.item.parent.items.splice(b.item.pidx, 0, { t: 'ring', star: val === 'arom' ? '**' : '*', arc: '', n, chain: C.parseChain(sides, () => {}) }); touch(b.mol); });
@@ -1041,7 +1041,7 @@ import { keepComments } from './keep-comments';
     if (kind === 'r') { const a = freeAngle(v); let nb; edit(() => { nb = grow(v, a, E.bond === '-' || !E.bond ? '-' : E.bond, [{ t: 'ring', star: val === 'arom' ? '**' : '*', arc: '', n: val === 'benzene' || val === 'arom' ? 6 : +val, chain: C.parseChain(RINGS[val].replace(/^\*+\d+\(|\)$/g, ''), () => {}) }]); }); E.sel = { b: nb }; draw(); renderProps(); keepInView(); return true; }
     if (kind === 'g') { const a = freeAngle(v); let nb; edit(() => { nb = grow(v, a, '-', C.parseChain(GROUPS[val](a), () => {}).items); }); E.sel = { b: nb }; draw(); renderProps(); keepInView(); return true; }
     if (kind === 'c') {
-      if (!v.g || !atomsOf(v)) { setTip(t('editor.cf.tip.charges', 'Charges go on a labelled atom: give it a label first')); return false; }
+      if (!v.g || !atomsOf(v)) { setTip(t('editor.cf.tip.charges', 'Label the atom first to add charges')); return false; }
       let ok = false;
       edit(() => {
         if (val === 'plus' || val === 'minus') { const s = val === 'plus' ? '+' : '-', cur = signOf((atomsOf(v) || [])[v.k]); ok = setSign(v, cur === s ? '' : s); }
@@ -1176,7 +1176,7 @@ import { keepComments } from './keep-comments';
     if (mf && mf.b) { const fb = Lo.bonds.find((x: any) => x.item === mf.b); if (fb) out += `<g ${tr}><path class="ze-wsel" d="M${r2(fb.X0)},${r2(fb.Y0)}L${r2(fb.X1)},${r2(fb.Y1)}" stroke-width="${r2(10 / k)}"/></g>`; }
     if (E.hover && E.hover.b && (!sb || E.hover.b !== sb.item) && !E.drag) { const hb = Lo.bonds.find((b: any) => b.item === E.hover.b); if (hb) out += `<g ${tr}><path class="cf-bhov" d="M${r2(hb.X0)},${r2(hb.Y0)}L${r2(hb.X1)},${r2(hb.Y1)}" stroke-width="${r2(8 / k)}"/></g>`; }
     if (!Lo.empty) out += `<g ${tr}>${C.draw({ type: 'chemfig', x: Lo.bb.x, y: Lo.bb.y, src: '', color: INK }, { paper: PAPER, export: true }, Lo)}</g>`;
-    else out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2)}">${esc(t('editor.cf.empty', 'Pick an atom, a ring or a group on the left to start'))}</text>`;
+    else out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2)}">${esc(t('editor.cf.empty', 'Pick an atom, ring or group on the left'))}</text>`;
     // names to be: a dashed box where a compound's \chemname would go (not while its name is being typed)
     if (showPhantoms() && !Lo.empty) for (const f of phantoms()) {
       if (Lb && Lb.mol === f.mol) continue;
@@ -1212,7 +1212,7 @@ import { keepComments } from './keep-comments';
     // the selected arrow's head: drag it to turn and stretch the arrow
     if (sa && sa.seg.t === 'arrow' && !isDirect(sa.seg)) {
       const [hx, hy] = S(sa.x2, sa.y2);
-      out += `<g class="ze-knob ze-ahead"><title>${esc(t('editor.cf.knob.arrow', 'Drag to turn and stretch the arrow'))}</title><circle cx="${r2(hx)}" cy="${r2(hy)}" r="5.5"/></g>`;
+      out += `<g class="ze-knob ze-ahead"><title>${esc(t('editor.cf.knob.arrow', 'Drag to turn and stretch'))}</title><circle cx="${r2(hx)}" cy="${r2(hy)}" r="5.5"/></g>`;
     }
     // the selected curved arrow's control points, on lines from the atoms they pull away from
     if (sm) for (const h of mctls(sm)) {
@@ -1226,7 +1226,7 @@ import { keepComments } from './keep-comments';
       const ang = freeAngle(kvx), [X, Y] = S(kvx.X, kvx.Y), off = vRadius(kvx) + 12;
       const kx = r2(X + off * Math.cos((ang * Math.PI) / 180)), ky = r2(Y - off * Math.sin((ang * Math.PI) / 180));
       E.knobPos = { v: vkey(kvx), X, Y, kx, ky, ang };
-      out += `<g class="ze-knob"><title>${esc(t('editor.cf.knob.bond', 'Drag out a {kind} bond; click for one at {deg}°', { kind: bondNames()[E.bond].toLowerCase(), deg: Math.round(ang) }))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6M${kx},${ky - 3}v6"/></g>`;
+      out += `<g class="ze-knob"><title>${esc(t('editor.cf.knob.bond', 'Drag: {kind} bond · Click: at {deg}°', { kind: bondNames()[E.bond].toLowerCase(), deg: Math.round(ang) }))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6M${kx},${ky - 3}v6"/></g>`;
     }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     patchSvg(svg, out);
@@ -1267,8 +1267,8 @@ import { keepComments } from './keep-comments';
     if (E.arm === 's:move') {
       const vb = !mv && v ? v : null, bb = vertexAt(e) ? null : bondAt(e);
       const to = vb && vb.g && (atomsOf(vb) || []).length ? { v: vkey(vb) } : !vb && bb && !bb.hook && bb.item && bb.item.t === 'bond' ? { b: bb.item } : null;
-      if (!to) { setTip(t('editor.cf.tip.moveEnds', 'Curved arrows go from and to a labelled atom or a bond. Esc to stop.')); return; }
-      if (!E.mvFrom) { E.mvFrom = to; setTip(t('editor.cf.tip.moveTo', 'Curved arrow: now click the atom or bond it goes to')); draw(); return; }
+      if (!to) { setTip(t('editor.cf.tip.moveEnds', 'Curved arrow: pick a labelled atom or a bond · Esc to stop')); return; }
+      if (!E.mvFrom) { E.mvFrom = to; setTip(t('editor.cf.tip.moveTo', 'Curved arrow: click its end atom or bond')); draw(); return; }
       if ((to.v && to.v === E.mvFrom.v) || (to.b && to.b === E.mvFrom.b)) return;
       const from = E.mvFrom;
       let seg = null;
@@ -1531,13 +1531,13 @@ import { keepComments } from './keep-comments';
     const rows: any[] = [len(t('editor.cf.bondLength', 'Bond length'), 'atom sep', '3em'), len(t('editor.cf.doubleGap', 'Double gap'), 'double bond sep', '2pt'), len(t('editor.cf.wedgeWidth', 'Wedge width'), 'cram width', '1.5ex'),
       numField(t('editor.cf.angleStep', 'Angle step'), 'cf:angle increment', S0['angle increment'] || '', '°', { step: '15', min: '1', placeholder: '45', title: 'angle increment' }),
       segments(t('editor.cf.fixedLength', 'Fixed length'), 'cf:fixed length', on(S0['fixed length']), offOn()),
-      note(t('editor.cf.help.fixed', 'Fixed length measures bonds between the edges of atoms, not their centres.')),
+      note(t('editor.cf.help.fixed', 'Fixed length: measured between atom edges, not centres')),
       len(t('editor.cf.hashWidth', 'Hash width'), 'cram dash width', '1pt'), len(t('editor.cf.hashGap', 'Hash gap'), 'cram dash sep', '2pt'),
       segments(t('editor.cf.squareWedges', 'Square hashes'), 'cf:cram rectangle', on(S0['cram rectangle']), offOn()),
       numField(t('editor.cf.circleSize', 'Ring circle'), 'cf:cycle radius coeff', S0['cycle radius coeff'] || '', '×', { step: '0.05', min: '0.05', placeholder: '0.75', title: 'cycle radius coeff' }),
-      ...(legacy ? [note(t('editor.cf.help.legacy', 'Some settings use chemfig 1.x commands (such as {cmd}), which current chemfig stops on.', { cmd: '\\setatomsep' })), actionRow('ce', 'cfup', t('editor.cf.useSetchemfig', 'Update to Current chemfig'), false)] : [])];
+      ...(legacy ? [note(t('editor.cf.help.legacy', 'chemfig 1.x commands ({cmd}) fail in current chemfig', { cmd: '\\setatomsep' })), actionRow('ce', 'cfup', t('editor.cf.useSetchemfig', 'Update to Current chemfig'), false)] : [])];
     const bonds = [chemicalNumber(t('editor.cf.lineWidth', 'Line width'), 'cfb:width', widthOf(bs), 'pt', { step: '0.1', min: '0.1', placeholder: t('editor.cf.widthPh', 'default') }), colourRow(t('ui.colour', 'Colour'), 'cfb:colour', colourOf(bs)), segments(t('ui.line', 'Line'), 'cfb:dash', dashOf(bs), lineKinds()),
-      note(t('editor.cf.help.allBonds', 'For every bond (bond style); a bond\'s own options win.'))];
+      note(t('editor.cf.help.allBonds', 'All bonds (bond style) · a bond\'s own options win'))];
     const as = S0['arrow style'] || '';
     const arrows = inScheme() ? [len(t('editor.cf.compoundGap', 'Spacing'), 'compound sep', '5em'), len(t('editor.cf.arrowGap', 'Arrow gap'), 'arrow offset', '1em'),
       selectField(t('editor.cf.arrowHead', 'Arrow head'), 'cf:arrow head', headOf(S0['arrow head']), HEADS()), colourRow(t('editor.cf.arrowColour', 'Arrow colour'), 'cfa:colour', colourOf(as)), segments(t('editor.cf.arrowLine', 'Arrow line'), 'cfa:dash', dashOf(as), lineKinds())] : [];
@@ -1577,7 +1577,7 @@ import { keepComments } from './keep-comments';
     const lenRow = (label: string, key: string, dflt: string) => field(label, 'mw:' + key, kv ? kv[key] || '' : '', { class: 'mono', placeholder: S0[key] || dflt, title: key, ...dis });
     return section(t('editor.cf.wedgesHere', 'Wedges in this molecule'), [lenRow(t('editor.cf.wedgeWidth', 'Wedge width'), 'cram width', '1.5ex'),
       ...(/:/.test(sym) ? [lenRow(t('editor.cf.hashWidth', 'Hash width'), 'cram dash width', '1pt'), lenRow(t('editor.cf.hashGap', 'Hash gap'), 'cram dash sep', '2pt')] : []),
-      note(t('editor.cf.help.wedgeSizes', 'chemfig sizes wedges for a whole molecule ({code}) or drawing, not one bond. Empty: the drawing\'s.', { code: '\\chemfig[cram width=…]' }))], 'sec');
+      note(t('editor.cf.help.wedgeSizes', 'Wedge sizes: per molecule ({code}) or drawing, not per bond · Empty: the drawing\'s', { code: '\\chemfig[cram width=…]' }))], 'sec');
   }
   // a ring's circle (**n): on or off, the arc it spans and its style, written **[start,end,style]n
   const arcOf = (ring: any) => { const f = ring.arc ? C.split(ring.arc.slice(1, -1)).map((x: any) => x.trim()) : []; return { a0: f[0] || '', a1: f[1] || '', st: f.slice(2).filter(Boolean).join(',') }; };
@@ -1596,7 +1596,7 @@ import { keepComments } from './keep-comments';
     const sch = inScheme();
     const lr = lrOf(mol), sub = compOf(mol).sub, bk = lr ? lr.l : '', options = [['', t('ui.none', 'None')], ['[', '[ ]'], ['(', '( )'], ['\\{', '{ }']];
     if (bk && !options.some(o => o[0] === bk)) options.push([bk, `${bk} ${lr.r}`]);
-    const group = !sch ? [] : sub ? [{ text: t('editor.cf.ungroup', 'Ungroup'), attrs: { 'data-ce': 'ungroup', title: t('editor.cf.ungroupTitle', 'Take its {cmd} apart', { cmd: '\\subscheme' }) } }] : nextStep(mol) ? [{ text: t('editor.cf.groupNext', 'Group with Next'), attrs: { 'data-ce': 'group', title: t('editor.cf.groupNextTitle', 'Put it, the next arrow and the compound after it in a {cmd}', { cmd: '\\subscheme' }) } }] : [];
+    const group = !sch ? [] : sub ? [{ text: t('editor.cf.ungroup', 'Ungroup'), attrs: { 'data-ce': 'ungroup', title: t('editor.cf.ungroupTitle', 'Take its {cmd} apart', { cmd: '\\subscheme' }) } }] : nextStep(mol) ? [{ text: t('editor.cf.groupNext', 'Group with Next'), attrs: { 'data-ce': 'group', title: t('editor.cf.groupNextTitle', 'Wrap with the next arrow and compound in {cmd}', { cmd: '\\subscheme' }) } }] : [];
     return [{ ...section(t('editor.cf.compound', 'Compound'), [field(t('ui.name', 'Name'), 'mname', nameOf(mol), { 'data-tx': 'text', placeholder: t('editor.cf.namePh', 'none, shown under it') }), selectField(t('editor.cf.brackets', 'Brackets'), 'brk', bk, options),
       ...(sub ? [field(t('editor.cf.arrowsAt', 'Arrows at'), 'subang', subAngleText(sub), { class: 'mono', placeholder: t('editor.cf.defaultEg', 'default, e.g. {example}', { example: '90' }) })] : []), ...(sch ? [{ kind: 'actions' as const, class: 'row', buttons: [...group, { text: t('editor.cf.deleteMolecule', 'Delete Molecule'), attrs: { class: 'danger', 'data-ce': 'mdel' } }] }] : [])], 'sec'), ...(sub ? { summary: t('editor.cf.inSubscheme', 'in a subscheme') } : {}) }];
   }
@@ -1615,7 +1615,7 @@ import { keepComments } from './keep-comments';
       show(lbl ? t('editor.cf.atom', 'Atom') : t('editor.cf.vertex', 'Vertex'), n === 1 ? t('editor.cf.oneBond', '1 bond') : t('editor.cf.nBonds', '{n} bonds', { n }), [field(t('ui.label', 'Label'), 'label', lbl, { class: 'mono', 'data-tx': 'math', placeholder: t('editor.cf.labelPh', 'none: a carbon vertex') }),
         ...(lbl && atoms && atoms.length ? [colourRow(t('ui.colour', 'Colour'), 'vcol', colourOfAtoms(v))] : []),
         segments(t('editor.cf.charge', 'Charge'), 'sign', sign, [['', t('ui.none', 'None')], ['+', '+', t('editor.cf.superscript', 'A superscript {sign}', { sign: '+' })], ['-', '−', t('editor.cf.superscript', 'A superscript {sign}', { sign: '−' })]], !main), ...partialRows(main), pairRow, styleRow, singleRow,
-        ...(!v.g ? [note(t('editor.cf.help.vertex', 'A vertex with no label is a carbon. Give it a label to put charges and lone pairs on it.'))] : []), delRow('vdel', delVertex(v), v.inRing)], v.mol); return;
+        ...(!v.g ? [note(t('editor.cf.help.vertex', 'No label: carbon · Label it to add charges and lone pairs'))] : []), delRow('vdel', delVertex(v), v.inRing)], v.mol); return;
     }
     if (b) {
       const it = b.item, arg = it.arg || [], inRing = !!b.ring, ang = it.angleUsed != null ? it.angleUsed : b.angle, len = arg[1] ? parseFloat(arg[1]) : 1;
@@ -1625,11 +1625,11 @@ import { keepComments } from './keep-comments';
       const rows: any[] = [selectField(t('ui.type', 'Type'), 'sym', it.sym, Object.entries<any>(bondNames())),
         chemicalNumber(t('ui.angle', 'Angle'), 'angle', inRing ? null : Math.round(ang * 100) / 100, '°', inRing || b.hook ? { disabled: true } : { step: '15' }), chemicalNumber(t('editor.cf.length', 'Length'), 'len', inRing ? null : len, '×', inRing || b.hook ? { disabled: true } : { step: '0.25', min: '0.25' }),
         ...ends(b)];
-      if (!wedge) rows.push(segments(t('ui.line', 'Line'), 'bdash', lineOf(arg[4], all), [...lineKinds(), ['none', t('editor.cf.lineNone', 'None'), t('editor.cf.lineNoneTitle', 'Not drawn: it keeps its place (draw=none)')]], !!b.hook));
+      if (!wedge) rows.push(segments(t('ui.line', 'Line'), 'bdash', lineOf(arg[4], all), [...lineKinds(), ['none', t('editor.cf.lineNone', 'None'), t('editor.cf.lineNoneTitle', 'Not drawn, keeps its place (draw=none)')]], !!b.hook));
       if (!wedge || hollow) rows.push(chemicalNumber(hollow ? t('editor.cf.outline', 'Outline') : t('ui.width', 'Width'), 'bwidth', widthOf(arg[4]), 'pt', { step: '0.1', min: '0.1', placeholder: allW != null ? num(allW) : '0.4', ...off }));
       rows.push({ ...row(t('ui.colour', 'Colour'), texColour(colourOf(arg[4]), { 'data-f': 'bcol' }, { nullable: true, defaultLabel: allC || t('ui.default', 'Default'), defaultSwatch: TD.css(allC && TD.tikzColor(allC) ? TD.tikzColor(allC) : '#000000'), title: t('ui.colour', 'Colour') })), controlClass: 'ctl tc' },
         field(t('ui.options', 'Options'), 'tikz', arg[4] || '', { class: 'mono', placeholder: eg('red, line width=1pt'), ...off }),
-        note(hidden(it) ? t('editor.cf.help.hiddenBond2', 'Not drawn (draw=none): the bond keeps its place in chemfig. Pick a line, or a bond kind, to draw it again.') : inRing ? t('editor.cf.help.ringSides', "A ring's sides follow the ring: they have no angle or length of their own.") : t('editor.cf.help.bondDrag', 'Drag the atom at its end to turn and stretch it.')),
+        note(hidden(it) ? t('editor.cf.help.hiddenBond2', 'Not drawn (draw=none) · Pick a line or bond kind to show it') : inRing ? t('editor.cf.help.ringSides', "Set by the ring: no angle or length of its own") : t('editor.cf.help.bondDrag', 'Drag its end atom to turn and stretch')),
         b.hook ? delRow(null, '', inRing) : delRow(inRing ? null : 'bdel', t('editor.cf.deleteBond', 'Delete Bond'), inRing));
       show(t('editor.cf.bondTitle', '{kind} bond', { kind: bondNames()[it.sym] || t('editor.cf.bond', 'Bond') }), inRing ? t('editor.cf.ringOf', 'ring of {n}', { n: b.ring.n }) : b.hook ? t('editor.cf.ringClosure', 'ring closure') : '', rows, b.mol,
         [...(wedge ? [wedgeSection(b.mol, it.sym)] : []), ...(inRing ? [ringSection(b.ring.item)] : [])]); return;
@@ -1638,7 +1638,7 @@ import { keepComments } from './keep-comments';
       const M = a.seg;
       show(t('editor.cf.mergeArrow', 'Merge arrow'), t('editor.cf.fromN', 'from {n}', { n: M.srcs.length }), [selectField(t('editor.cf.direction', 'Direction'), 'mdir', M.dir, [['>', t('editor.commonA.side.right', 'Right')], ['<', t('editor.commonA.side.left', 'Left')], ['^', t('editor.cf.up', 'Up')], ['v', t('editor.cf.down', 'Down')]]),
         field(t('editor.commonA.side.above', 'Above'), 'above', panelLabel(M.labels[0]), { 'data-tx': 'text', placeholder: 'none' }), field(t('editor.commonA.side.below', 'Below'), 'below', panelLabel(M.labels[1]), { 'data-tx': 'text', placeholder: 'none' }), field(t('editor.cf.from', 'From'), 'msrc', M.srcs.join(', '), { class: 'mono', placeholder: eg('c1, c2') }), field(t('editor.cf.to', 'To'), 'mtgt', M.target, { class: 'mono', placeholder: t('editor.cf.targetPh', 'none, or a name for what follows') }),
-        note(t('editor.cf.help.merge', "From names the compounds whose lines join: c1 is a scheme's first compound, c2 the next, and so on.")), actionRow('ce', 'adel', t('editor.cf.deleteMerge', 'Delete Merge'))]); return;
+        note(t('editor.cf.help.merge', "From: compounds whose lines join (c1 first, c2 next…)")), actionRow('ce', 'adel', t('editor.cf.deleteMerge', 'Delete Merge'))]); return;
     }
     if (a) {
       const A = a.seg, direct = isDirect(A);
@@ -1646,18 +1646,18 @@ import { keepComments } from './keep-comments';
         chemicalNumber(t('ui.angle', 'Angle'), 'aangle', direct ? null : A.opt[0] ? parseFloat(A.opt[0]) : a.ang, '°', { step: '15', ...(direct ? { disabled: true } : {}) }), chemicalNumber(t('editor.cf.length', 'Length'), 'alen', direct ? null : A.opt[1] ? parseFloat(A.opt[1]) : 1, '×', { step: '0.25', min: '0.25', ...(direct ? { disabled: true } : {}) }),
         field(t('editor.cf.ends', 'Ends'), 'aends', A.names ? A.names.slice(1, -1) : '', { class: 'mono', placeholder: t('editor.cf.endsPh', 'none, e.g. {a} or {b}', { a: 'c1--c2', b: '@c1--@c3' }) }), colourRow(t('ui.colour', 'Colour'), 'acol', colourOf(arrowStyle(A))), segments(t('ui.line', 'Line'), 'adash', dashOf(arrowStyle(A)), lineKinds()),
         field(t('ui.style', 'Style'), 'astyle', A.opt.slice(2).filter((x: any) => x && x.trim()).join(', '), { class: 'mono', placeholder: noneEg('red, thick') }),
-        direct ? note(t('editor.cf.help.direct', 'It joins two compounds already placed (@ names), so it has no angle or length of its own.')) : note(t('editor.cf.help.arrowDrag', 'Drag its head to turn and stretch it (15° steps; '), { kbd: '⌥' }, t('editor.cf.help.anyAngle', ' for any angle).')), actionRow('ce', 'adel', t('editor.cf.deleteArrow', 'Delete Arrow'))]); return;
+        direct ? note(t('editor.cf.help.direct', 'Joins two placed compounds (@ names): no angle or length')) : note(t('editor.cf.help.arrowDrag', 'Drag head: turn and stretch (15° steps, '), { kbd: '⌥' }, t('editor.cf.help.anyAngle', ': any angle)')), actionRow('ce', 'adel', t('editor.cf.deleteArrow', 'Delete Arrow'))]); return;
     }
     if (mv) {
       const D0 = drawsOf(mv.seg)[mv.k], q = D0 && simpleOf(D0.path), tips = mv.tipS && mv.tipE ? 'stealth-stealth' : mv.tipS ? 'stealth-' : mv.tipE ? '-stealth' : '-', line = mv.dash === 'dash' ? 'dashed' : mv.dash === 'dot' ? 'dotted' : mv.dash ? 'pattern' : 'solid', lines = [['solid', t('ui.solid', 'Solid')], ['dashed', t('ui.dashed', 'Dashed')], ['dotted', t('ui.dotted', 'Dotted')]];
       if (line === 'pattern') lines.push(['pattern', t('editor.cf.dashPattern', 'Dash pattern')]);
       const colour = D0 ? (D0.opt.split(',').map(o => o.trim()).find(isColour) || '').replace(/^(color|draw)\s*=\s*/, '') : '';
       show(t('editor.cf.curved', 'Curved arrow'), '\\chemmove', [selectField(t('editor.cf.tips', 'Tips'), 'mvtip', tips, [['-stealth', t('editor.cf.atEnd', 'At the end')], ['stealth-', t('editor.cf.atStart', 'At the start')], ['stealth-stealth', t('editor.cf.bothEnds', 'Both ends')], ['-', t('ui.none', 'None')]]), selectField(t('ui.line', 'Line'), 'mvline', line, lines), field(t('ui.colour', 'Colour'), 'mvcol', colour, { class: 'mono', placeholder: noneEg('red') }),
-        ...(q ? [chemicalNumber(t('editor.cf.leavesAt', 'Leaves at'), 'mvout', q.out, '°', { step: '15' }), chemicalNumber(t('editor.cf.pull', 'Pull'), 'mvr1', q.r1, 'cm', { step: '0.05', min: '0' }), chemicalNumber(t('editor.cf.arrivesAt', 'Arrives at'), 'mvin', q.in, '°', { step: '15' }), chemicalNumber(t('editor.cf.pull', 'Pull'), 'mvr2', q.r2, 'cm', { step: '0.05', min: '0' })] : []), field(t('editor.cf.path', 'Path'), 'mvpath', D0 ? D0.path.trim() : '', { class: 'mono' }), note(q ? t('editor.cf.help.bend', 'Drag the blue handles to bend it.') : t('editor.cf.help.pathAsWritten', "Its path isn't a single curve with two controls, so it is edited as written.")), actionRow('ce', 'mvdel', t('editor.cf.deleteCurved', 'Delete Curved Arrow'))]); return;
+        ...(q ? [chemicalNumber(t('editor.cf.leavesAt', 'Leaves at'), 'mvout', q.out, '°', { step: '15' }), chemicalNumber(t('editor.cf.pull', 'Pull'), 'mvr1', q.r1, 'cm', { step: '0.05', min: '0' }), chemicalNumber(t('editor.cf.arrivesAt', 'Arrives at'), 'mvin', q.in, '°', { step: '15' }), chemicalNumber(t('editor.cf.pull', 'Pull'), 'mvr2', q.r2, 'cm', { step: '0.05', min: '0' })] : []), field(t('editor.cf.path', 'Path'), 'mvpath', D0 ? D0.path.trim() : '', { class: 'mono' }), note(q ? t('editor.cf.help.bend', 'Drag blue handles to bend') : t('editor.cf.help.pathAsWritten', "Not a simple curve: edit the path as text")), actionRow('ce', 'mvdel', t('editor.cf.deleteCurved', 'Delete Curved Arrow'))]); return;
     }
-    const help = [note(t('editor.cf.help.main', 'Pick an atom and drag its blue handle to grow a bond (it snaps to 15°; '), { kbd: '⌥' }, t('editor.cf.help.mainRest', ' for any angle). Drag an atom to turn its bond. Type a letter to relabel the picked atom; double-click to edit its label, or a bond to step it single, double, triple. Rings, groups and charges on the left go onto the picked atom or bond; Reactions add an arrow and a copy of the molecule to change, a merge, or a curved arrow from one atom or bond to another.'))];
-    if (!Lo.empty) help.push(note(t('editor.cf.help.names', 'Click the dashed box under a compound to name it; double-click a name to change it.')));
-    if (!Lo.empty && tails().length) help.push(note(t('editor.cf.help.tail', 'An arrow with nothing after it ends in a dashed box: click it to type the next compound in chemfig code, or drop an atom, ring or group in it.')));
+    const help = [note(t('editor.cf.help.main', 'Pick an atom, drag its blue handle: new bond (15° steps, '), { kbd: '⌥' }, t('editor.cf.help.mainRest', ': any angle) · Drag an atom: turn its bond · Type a letter: relabel · Double-click: edit label or bond order · Items on the left go on the picked atom or bond'))];
+    if (!Lo.empty) help.push(note(t('editor.cf.help.names', 'Click the dashed box under a compound: name it · Double-click a name: edit')));
+    if (!Lo.empty && tails().length) help.push(note(t('editor.cf.help.tail', 'Dashed box after an arrow: click to type chemfig, or drop an atom, ring or group')));
     renderView(props, FormPanel, { sections: [{ ...section(t('editor.cf.title', 'Chemistry'), help, 'sec'), summary: countsText(Lo) }, ...settingsSections()] });
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });

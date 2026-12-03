@@ -12,8 +12,8 @@ TD.panels.table = {
     const nr = T.nRows(s.table), nc = T.nCols(s.table);
     const pk = r.packages.map((p: string) => (/\{([^}]*)\}$/.exec(p) || [])[1]).filter((n: string) => n && n !== 'xcolor');
     return { kind: 'source' as const, title: msg('ui.table', 'Table'), summary: `${nr} × ${nc}`, src: bad ? typed!.src : r.code,
-      rows: 10, warnings: bad ? [msg('model.table.bad', 'This doesn’t read as a table yet: the table keeps its last version.')] : [],
-      helpBefore: pk.length ? msg('model.table.helpWith', 'Double-click the table to edit it in the Table workspace. Exported as a tabular in a node with ') : msg('model.table.help', 'Double-click the table to edit it in the Table workspace. Exported as a tabular in a node.'), package: pk.length ? `\\usepackage{${pk.join(', ')}}` : '', helpAfter: pk.length ? '.' : '',
+      rows: 10, warnings: bad ? [msg('model.table.bad', 'Not a valid table yet: keeping the last version')] : [],
+      helpBefore: pk.length ? msg('model.table.helpWith', 'Double-click to edit in the Table workspace · Needs ') : msg('model.table.help', 'Double-click to edit in the Table workspace'), package: pk.length ? `\\usepackage{${pk.join(', ')}}` : '', helpAfter: pk.length ? '.' : '',
       actions: [{ class: 'wide primary', action: 'edittable', label: msg('model.edit.table', 'Edit Table…') }, { class: 'wide', action: 'copytable', label: msg('model.copy.table.code', 'Copy Table Code') }] };
   },
   apply(s: any, t: any) {
@@ -27,7 +27,7 @@ TD.panels.table = {
     if (act !== 'copytable') return;
     const r = TD.tableBlock.blockLatex(s.table);
     const txt = (r.packages.length ? `% Preamble: ${r.packages.join(' ')}\n` : '') + r.code + '\n';
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.table.code', 'Table Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.table.code', 'Table Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
     return t('model.copied.the.table.code', 'Copied the table code');
   },
 };

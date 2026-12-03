@@ -9,7 +9,7 @@
         <Separator />
         <IconButton icon="undo" data-fe="undo" title={t("editor.commonB.undo", "Undo ({key})", { key: "Ctrl+Z" }, $locale)} />
         <IconButton icon="redo" data-fe="redo" title={t("editor.commonB.redo", "Redo ({key})", { key: "Ctrl+Shift+Z" }, $locale)} />
-        <IconButton icon="layoutLayers" data-fe="layout" title={t("ui.auto.layout.place.the.states.in.layers.from.the.initial.state", "Auto layout: place the states in layers from the initial state", {}, $locale)} />
+        <IconButton icon="layoutLayers" data-fe="layout" title={t("ui.auto.layout.place.the.states.in.layers.from.the.initial.state", "Auto layout: layers from the initial state", {}, $locale)} />
         <IconButton icon="fit" data-fe="fit" title={t("ui.fit.the.diagram.in.view.0", "Fit the diagram in view (0)", {}, $locale)} />
   {/snippet}
 </EditorFrame>

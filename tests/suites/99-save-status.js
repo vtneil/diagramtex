@@ -11,12 +11,12 @@
     try {
       T.ok(!document.querySelector('#saveState'), 'nothing beside the file name any more');
       show({ can: true, fileOf: () => null });
-      T.eq(el.dataset.tone, 'warn'); T.eq(text(), `Autosaved in browser only · Save it to disk with ${save}`); T.eq(dot(), pen('--marker'), 'yellow');
+      T.eq(el.dataset.tone, 'warn'); T.eq(text(), `Autosaved in browser only · ${save} to save to disk`); T.eq(dot(), pen('--marker'), 'yellow');
       TD.app.cmd.diskWritten(id); show({ can: true, fileOf: () => file, autoSaving: () => false });
       T.eq(el.dataset.tone, 'ok'); T.eq(text(), 'Changes are saved to notes.diagramtex'); T.eq(dot(), pen('--okpen'), 'green');
       T.ok(el.title.startsWith('Changes are saved to notes.diagramtex\n'), 'the whole line, then what it means: ' + el.title);
       TD.app.cmd.diskChanged(id);
-      T.eq(el.dataset.tone, 'warn', 'an edit: yellow at once'); T.eq(text(), 'Autosaved in browser only · Not saved to notes.diagramtex yet');
+      T.eq(el.dataset.tone, 'warn', 'an edit: yellow at once'); T.eq(text(), 'Autosaved in browser only · Not in notes.diagramtex yet');
       show({ autoSaving: () => true });
       T.eq(el.dataset.tone, 'warn', 'autosave writes the file, but the change is not on disk until its write lands');
       TD.app.cmd.diskWritten(id);
@@ -136,12 +136,12 @@
     try {
       Object.assign(TD.files, { can: true, fileOf: () => ({ name }), autoSaving: () => false });
       TD.app.cmd.diskChanged(TD.app.state.docId);
-      T.ok(document.querySelector('#saveStatus').title.startsWith(`Autosaved in browser only · Not saved to ${name} yet\n`), 'the tooltip has it all');
+      T.ok(document.querySelector('#saveStatus').title.startsWith(`Autosaved in browser only · Not in ${name} yet\n`), 'the tooltip has it all');
       if (innerWidth < 1300) return; // (room for the line, with a name cut in it, at this width)
-      T.ok(/^Autosaved in browser only · Not saved to Lect.*….*\.diagramtex yet$/.test(txt.textContent), 'cut in the middle: ' + txt.textContent);
+      T.ok(/^Autosaved in browser only · Not in Lect.*….*\.diagramtex yet$/.test(txt.textContent), 'cut in the middle: ' + txt.textContent);
       T.ok(txt.scrollWidth <= txt.clientWidth, 'and it fits');
       Object.assign(TD.files, { fileOf: () => ({ name: 'short.diagramtex' }) }); TD.app.cmd.showSaveState();
-      T.eq(txt.textContent, 'Autosaved in browser only · Not saved to short.diagramtex yet', 'a name that fits is whole');
+      T.eq(txt.textContent, 'Autosaved in browser only · Not in short.diagramtex yet', 'a name that fits is whole');
     } finally { TD.app.cmd.diskWritten(TD.app.state.docId); Object.assign(TD.files, keep); TD.app.cmd.showSaveState(); }
   });
 

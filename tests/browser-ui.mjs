@@ -537,7 +537,7 @@ export async function runBrowserUI(page, filter = '') {
       const both = (pg) => pg.waitForFunction(() => TD.state.doc.shapes.map((s) => s.id).sort().join() === 'tab0,tab100', null, { timeout: 4000 });
       await both(other);
       await both(page);
-      assert.match(await other.evaluate(() => document.querySelector('#hint').textContent), /added to yours/);
+      assert.match(await other.evaluate(() => document.querySelector('#hint').textContent), /Merged changes from another tab/);
     } finally {
       await other.close();
     }
@@ -804,8 +804,8 @@ export async function runBrowserUI(page, filter = '') {
       return page.evaluate(() => ({ err: document.querySelector('.exp-note.err')?.textContent || '', off: document.querySelector('[data-ego]').disabled }));
     };
     const big = await state(2400);
-    assert.ok(/Choose (\d+) DPI or less/.test(big.err) && big.off, `warned and the button is off: "${big.err}"`);
-    const max = +/Choose (\d+)/.exec(big.err)[1];
+    assert.ok(/choose (\d+) DPI or less/.test(big.err) && big.off, `warned and the button is off: "${big.err}"`);
+    const max = +/choose (\d+)/.exec(big.err)[1];
     assert.ok(max >= 300 && max < 2400, `the DPI offered (${max}) is one that works`);
     const fits = await state(max);
     assert.deepEqual(fits, { err: '', off: false }, 'at that DPI it exports');
@@ -881,7 +881,7 @@ export async function runBrowserUI(page, filter = '') {
         if (type === 'rect') assert.ok(got.opts.includes('บน (above)'), 'positions keep their TikZ keyword');
         if (type === 'text') assert.ok(got.opts.includes('(แบบอักษรตั้งต้น)'), 'the default font is named');
       }
-      assert.match(await page.evaluate(() => { const v = document.getElementById('appVer'); return v.title || v.dataset.tip; }), /รุ่นนี้/, 'the version tip follows the language');
+      assert.match(await page.evaluate(() => { const v = document.getElementById('appVer'); return v.title || v.dataset.tip; }), /บน GitHub/, 'the version tip follows the language');
       const cz = await page.evaluate(async () => {
         TD.blocks.get('cz').editor.get().open({ id: 'czth', ...TD.TYPES.cz.create({ x: 0, y: 0 }, TD.state.defaults, 'cz') }, () => {});
         await new Promise((r) => setTimeout(r, 300));
@@ -899,9 +899,9 @@ export async function runBrowserUI(page, filter = '') {
     await page.locator('#kindSeg button', { hasText: 'Classic' }).first().click();
     const tip = () => page.evaluate(() => { const b = document.getElementById('btnExport'); return b.title || b.dataset.tip; });
     await page.evaluate(() => { TD.app.newDoc('Tips', null, null, [{ type: 'text', text: 'x' }, { type: 'diagram', shapes: [] }]); TD.app.setMode('document'); });
-    assert.equal(await tip(), 'Export the document as a PDF or a web page');
+    assert.equal(await tip(), 'Export as PDF or web page');
     await page.evaluate(() => TD.app.setMode('diagram'));
-    assert.match(await tip(), /SVG, PDF or a web page/);
+    assert.match(await tip(), /SVG, PDF or web page/);
     await language('th');
     assert.match(await tip(), /หน้าเว็บ/, 'and the language');
     await language('en');
@@ -936,7 +936,7 @@ export async function runBrowserUI(page, filter = '') {
     await page.locator('[data-qe="cancel"]:visible').click();
     const body = await page.locator('.td-dialog').textContent();
     await page.locator('.td-dialog button.danger, .td-dialog [data-act="ok"]').first().click();
-    assert.match(body, /since you last saved/, body);
+    assert.match(body, /since your last save/, body);
     await page.locator('#kindSeg button', { hasText: 'Classic' }).first().click();
     await page.evaluate(() => { TD.app.newDoc('Paste block', []); TD.app.setMode('diagram'); });
     await page.evaluate(() => TD.app.takeIn('\\chemfig{H-O-H}', [], null));
@@ -947,9 +947,9 @@ export async function runBrowserUI(page, filter = '') {
   await test('Opening a file that fails says why: a newer version, objects this version doesn\'t know, or not a drawing', async () => {
     const shape = { id: 'a', type: 'rect', x: 0, y: 0, w: 10, h: 10 };
     for (const [file, want] of [
-      [{ app: 'diagramtex', version: 9, kind: 'classic', name: 'New', blocks: [{ type: 'diagram', shapes: [shape, { id: 'b', type: 'hologram' }] }] }, /newer version of DiagramTeX \(file version 9\)/],
-      [{ app: 'diagramtex', version: 3, kind: 'classic', name: 'Odd', blocks: [{ type: 'diagram', shapes: [shape, { id: 'b', type: 'hologram' }] }] }, /doesn't know: hologram\./],
-      [{ app: 'diagramtex', version: 3, kind: 'classic', name: 'Bad', blocks: 'nothing' }, /isn't a DiagramTeX file, or it is damaged/],
+      [{ app: 'diagramtex', version: 9, kind: 'classic', name: 'New', blocks: [{ type: 'diagram', shapes: [shape, { id: 'b', type: 'hologram' }] }] }, /newer DiagramTeX \(file version 9\)/],
+      [{ app: 'diagramtex', version: 3, kind: 'classic', name: 'Odd', blocks: [{ type: 'diagram', shapes: [shape, { id: 'b', type: 'hologram' }] }] }, /Unknown objects: hologram\./],
+      [{ app: 'diagramtex', version: 3, kind: 'classic', name: 'Bad', blocks: 'nothing' }, /Not a DiagramTeX file, or it’s damaged/],
     ]) {
       await page.locator('#fileInput').setInputFiles({ name: file.name + '.diagramtex', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
       const dlg = page.locator('.td-dialog');

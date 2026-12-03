@@ -79,8 +79,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const shown = (ver: string) => (/^\d+\.\d+\.\d+$/.test(ver) ? 'v' : '') + ver;
   const versionTip = () => {
     const v = document.getElementById('appVer');
-    if (v) v.title = newerVersion ? uiText('app.version.update', 'DiagramTeX {version} is out (this is {current}): click to reload', { version: newerVersion, current: TD.VERSION })
-      : uiText('app.version.title', 'DiagramTeX {version}: this release on GitHub', { version: TD.VERSION });
+    if (v) v.title = newerVersion ? uiText('app.version.update', 'DiagramTeX {version} is out · Click to reload', { version: newerVersion, current: TD.VERSION })
+      : uiText('app.version.title', 'DiagramTeX {version} on GitHub', { version: TD.VERSION });
   };
   { const v = document.getElementById('appVer'); if (v) { v.textContent = shown(TD.VERSION); versionTip(); (v as HTMLAnchorElement).href = release ? `https://github.com/vtneil/diagramtex/releases/tag/v${TD.VERSION}` : `https://github.com/vtneil/diagramtex/commit/${TD.VERSION}`; } }
   onLocale(versionTip);
@@ -122,15 +122,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const DOT = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="1.6" class="f"/>`;
   const DRAW_MODES: Record<string, any[][]> = {
     rect: [
-      ['corner', message('mode.corner', 'Corner to corner'), message('mode.rect.corner.hint', 'Drag from one corner to the other, or click both (Shift keeps it square)'), `<rect x="3" y="5" width="14" height="10"/>${DOT(3, 15)}${DOT(17, 5)}`],
-      ['center', message('mode.center', 'From the centre'), message('mode.rect.center.hint', 'Drag from the centre out to a corner, or click both (Shift keeps it square)'), `<rect x="3" y="5" width="14" height="10"/>${DOT(10, 10)}${DOT(17, 5)}`],
-      ['three', message('mode.three', 'Three points'), message('mode.rect.three.hint', 'Click a corner, the next corner, then how far the other side goes: a turned rectangle'), `<path d="M4.25 9.75L9.75 4.25 15.75 10.25 10.25 15.75z"/>${DOT(4.25, 9.75)}${DOT(9.75, 4.25)}${DOT(15.75, 10.25)}`],
+      ['corner', message('mode.corner', 'Corner to corner'), message('mode.rect.corner.hint', 'Drag or click both corners · Shift: square'), `<rect x="3" y="5" width="14" height="10"/>${DOT(3, 15)}${DOT(17, 5)}`],
+      ['center', message('mode.center', 'From the centre'), message('mode.rect.center.hint', 'Drag or click centre, then corner · Shift: square'), `<rect x="3" y="5" width="14" height="10"/>${DOT(10, 10)}${DOT(17, 5)}`],
+      ['three', message('mode.three', 'Three points'), message('mode.rect.three.hint', 'Click two corners, then the other side'), `<path d="M4.25 9.75L9.75 4.25 15.75 10.25 10.25 15.75z"/>${DOT(4.25, 9.75)}${DOT(9.75, 4.25)}${DOT(15.75, 10.25)}`],
     ],
     ellipse: [
-      ['corner', message('mode.corner', 'Corner to corner'), message('mode.ellipse.corner.hint', 'Drag across the box round the ellipse, or click two opposite corners (Shift makes a circle)'), `<ellipse cx="10" cy="10" rx="7" ry="5"/>${DOT(3, 15)}${DOT(17, 5)}`],
-      ['center', message('mode.center', 'From the centre'), message('mode.ellipse.center.hint', 'Drag from the centre out to a corner of its box, or click both (Shift makes a circle)'), `<ellipse cx="10" cy="10" rx="7" ry="5"/>${DOT(10, 10)}${DOT(17, 5)}`],
-      ['circle', message('mode.circle', 'Circle from the centre'), message('mode.circle.hint', 'Drag from the centre out to the circle, or click both'), `<circle cx="10" cy="10" r="7"/>${DOT(10, 10)}`],
-      ['circle2', message('mode.circle2', 'Circle by 2 points'), message('mode.circle2.hint', 'Drag or click across the circle: the two ends of a diameter'), `<circle cx="10" cy="10" r="7"/><path d="M3 10h14" stroke-dasharray="1.5 2"/>${DOT(3, 10)}${DOT(17, 10)}`],
+      ['corner', message('mode.corner', 'Corner to corner'), message('mode.ellipse.corner.hint', 'Drag or click opposite corners · Shift: circle'), `<ellipse cx="10" cy="10" rx="7" ry="5"/>${DOT(3, 15)}${DOT(17, 5)}`],
+      ['center', message('mode.center', 'From the centre'), message('mode.ellipse.center.hint', 'Drag or click centre, then corner · Shift: circle'), `<ellipse cx="10" cy="10" rx="7" ry="5"/>${DOT(10, 10)}${DOT(17, 5)}`],
+      ['circle', message('mode.circle', 'Circle from the centre'), message('mode.circle.hint', 'Drag or click centre, then edge'), `<circle cx="10" cy="10" r="7"/>${DOT(10, 10)}`],
+      ['circle2', message('mode.circle2', 'Circle by 2 points'), message('mode.circle2.hint', 'Drag or click both ends of a diameter'), `<circle cx="10" cy="10" r="7"/><path d="M3 10h14" stroke-dasharray="1.5 2"/>${DOT(3, 10)}${DOT(17, 10)}`],
       ['circle3', message('mode.circle3', 'Circle by 3 points'), message('mode.circle3.hint', 'Click three points on the circle'), `<circle cx="10" cy="10" r="7"/>${DOT(3, 10)}${DOT(13.5, 3.94)}${DOT(13.5, 16.06)}`],
     ],
   };
@@ -177,7 +177,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const makeDoc = createDocumentFactory({
     uid,
     upgrade: repair,
-    onDropped: (n) => setTimeout(() => showHint(n > 1 ? uiText('hint.droppedShapes.many', 'Left out {n} damaged shapes that could not be drawn', { n }) : uiText('hint.droppedShapes.one', 'Left out 1 damaged shape that could not be drawn'), 5000, 'warn'), 0),
+    onDropped: (n) => setTimeout(() => showHint(n > 1 ? uiText('hint.droppedShapes.many', 'Skipped {n} damaged shapes', { n }) : uiText('hint.droppedShapes.one', 'Skipped 1 damaged shape'), 5000, 'warn'), 0),
     pageDefaults: TD.PAGE_DEFAULT,
   });
 
@@ -257,15 +257,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (!res || !String(res.macros || '').trim()) return;
     const m = mergeMacros(TD.docMacros(), res.macros);
     if (m.added.length) state.doc.page.macros = m.text;
-    if (m.kept.length) showHint(uiText('hint.macros.kept', 'This file already defines {names}: it keeps its own definition.', { names: m.kept.join(', ') }), 4000, 'info');
+    if (m.kept.length) showHint(uiText('hint.macros.kept', 'Kept this file’s own {names}', { names: m.kept.join(', ') }), 4000, 'info');
   }
   async function editMacros() {
     const describe = (v: string) => {
       const p = parseMacros(v), n = p.statements.length;
       const why: Record<string, string> = {
-        optional: uiText('macros.why.optional', 'its optional argument is always its default here'),
-        delimited: uiText('macros.why.delimited', 'its arguments are delimited, which formulas here can’t read'),
-        at: uiText('macros.why.at', 'it uses names with @ (\\makeatletter), which formulas here can’t read; exports still write it'),
+        optional: uiText('macros.why.optional', 'optional argument always takes its default'),
+        delimited: uiText('macros.why.delimited', 'delimited arguments: not read by formulas'),
+        at: uiText('macros.why.at', 'names with @: not read by formulas, still exported'),
         unreadable: uiText('macros.why.unreadable', 'this definition couldn’t be read'),
       };
       const esc = escapeHtml;
@@ -274,7 +274,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     };
     const v = await TD.prompt(uiText('macros.title', 'Macros'), TD.docMacros(), {
       multiline: true, ok: uiText('ui.save', 'Save'), placeholder: '\\newcommand{\\R}{\\mathbb{R}}', preview: describe, notes: true,
-      message: uiText('macros.help', 'This file’s own commands, as a preamble defines them (\\newcommand, \\DeclareMathOperator, \\def). Formulas are drawn with them, and every export writes them into its preamble.'),
+      message: uiText('macros.help', 'This file’s commands (\\newcommand, \\DeclareMathOperator, \\def) · Used in formulas and every export'),
     });
     if (v != null) setMacros(String(v));
   }
@@ -289,9 +289,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (v == null) return null;
       const name = String(v).trim(), problem = nameProblem(name, taken);
       if (!problem) return name;
-      showHint(problem === 'chars' ? uiText('ns.bad.chars', 'A style name uses letters, digits, spaces and hyphens, and starts with a letter.')
-        : problem === 'reserved' ? uiText('ns.bad.reserved', '"{name}" is one of TikZ’s own keys. Choose another name.', { name })
-        : problem === 'taken' ? uiText('ns.bad.taken', 'This file already has a style named "{name}".', { name }) : uiText('ns.bad.empty', 'Type a name for the style.'), 4000, 'error');
+      showHint(problem === 'chars' ? uiText('ns.bad.chars', 'Start with a letter; use letters, digits, spaces, hyphens')
+        : problem === 'reserved' ? uiText('ns.bad.reserved', '"{name}" is a TikZ key: choose another', { name })
+        : problem === 'taken' ? uiText('ns.bad.taken', 'A style "{name}" already exists', { name }) : uiText('ns.bad.empty', 'Type a name for the style.'), 4000, 'error');
       value = String(v);
     }
   }
@@ -306,7 +306,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     setStyles([...namedStyles(), st]);
     for (const q of sel) link(q, st);
     render(); commit(); renderProps();
-    showHint(uiText('hint.ns.made', 'Made the style "{name}". The LaTeX defines it once and names it on each object.', { name }), 3000, 'ok');
+    showHint(uiText('hint.ns.made', 'Made style "{name}"', { name }), 3000, 'ok');
   }
   /** Link the selection to style `id`, or with '' unlink it (it keeps how it looks). */
   function applyNamed(id: string) {
@@ -326,7 +326,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     delete L.q.so;
     syncNamed();
     render(); commit(); renderProps();
-    showHint(uiText('hint.ns.updated', 'Updated the style "{name}". Every object linked to it follows.', { name: L.st.name }), 3000, 'ok');
+    showHint(uiText('hint.ns.updated', 'Updated style "{name}" and its objects', { name: L.st.name }), 3000, 'ok');
   }
   function resetNamed() { begin(); for (const q of styleTargets()) resetStyle(q, namedStyles()); render(); commit(); renderProps(); }
   async function renameNamed() {
@@ -342,16 +342,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (!st) return;
     const n = usersOf(st.id);
     begin(); setStyles(namedStyles().filter((x) => x.id !== st.id)); render(); commit(); renderProps();
-    showHint(n === 1 ? uiText('hint.ns.deleted.one', 'Deleted the style "{name}": the object that used it keeps how it looks. {undo}', { name: st.name, undo: undoHint() })
-      : n ? uiText('hint.ns.deleted.many', 'Deleted the style "{name}": the {n} objects that used it keep how they look. {undo}', { name: st.name, n, undo: undoHint() })
-      : uiText('hint.ns.deleted', 'Deleted the style "{name}". {undo}', { name: st.name, undo: undoHint() }), 2400, 'ok');
+    showHint(n === 1 ? uiText('hint.ns.deleted.one', 'Deleted style "{name}"; its object keeps its look. {undo}', { name: st.name, undo: undoHint() })
+      : n ? uiText('hint.ns.deleted.many', 'Deleted style "{name}"; its {n} objects keep their look. {undo}', { name: st.name, n, undo: undoHint() })
+      : uiText('hint.ns.deleted', 'Deleted style "{name}". {undo}', { name: st.name, undo: undoHint() }), 2400, 'ok');
   }
   function namedMenu(btn: HTMLElement) {
     const L = linkedOf(), over = styleTargets().some((q) => q.style && q.so?.length);
     if (!L || !L.st) return;
     openContextMenu([
-      { act: 'update', label: uiText('ns.update', 'Update "{name}" from This Object', { name: L.st.name }), icon: 'history', title: uiText('ns.update.title', 'The style takes this object’s values; every object linked to it follows') },
-      { act: 'reset', label: uiText('ns.reset', 'Reset to Style'), icon: 'undo', disabled: !over, title: uiText('ns.reset.title', 'Drop what the selection sets differently from its style') },
+      { act: 'update', label: uiText('ns.update', 'Update "{name}" from This Object', { name: L.st.name }), icon: 'history', title: uiText('ns.update.title', 'Linked objects change too') },
+      { act: 'reset', label: uiText('ns.reset', 'Reset to Style'), icon: 'undo', disabled: !over, title: uiText('ns.reset.title', 'Clear values that differ from the style') },
       { act: 'detach', label: uiText('ns.detach', 'Detach from Style'), icon: 'unlink' }, '-',
       { act: 'rename', label: uiText('ns.renameDots', 'Rename Style…'), icon: 'rename' },
       { act: 'delete', label: uiText('ns.delete', 'Delete Style'), icon: 'delete', danger: true },
@@ -373,7 +373,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const st = cur && cur !== '*' ? list.find((x) => x.id === cur) : null, so = [...new Set(targets.flatMap((q) => (q.style && Array.isArray(q.so) ? q.so : [])))];
     if (st && so.length) {
       const names = so.map((k: string) => { const p = PROPS.find((x) => x.key === k || (x.key === 'bold' && k === 'italic')); return p ? caption(p.label) : k; });
-      rows.push({ kind: 'hint', text: [uiText('ns.differs', 'Differs from "{name}" in {fields}. Reset to Style drops that.', { name: st.name, fields: [...new Set(names)].join(', ') })] });
+      rows.push({ kind: 'hint', text: [uiText('ns.differs', 'Differs from "{name}": {fields}', { name: st.name, fields: [...new Set(names)].join(', ') })] });
     }
     return [{ class: 'sec named-row', rows }];
   }
@@ -443,9 +443,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (r === 'saved') diskWritten(id, edit);
       if (r === 'changed') {
         const f = TD.files.fileOf(id);
-        showHint(uiText('hint.fileChangedOnDisk', '{file} changed on disk, so changes are no longer saved to it as you work. {key} lets you choose which to keep.', { file: f?.name || '', key: keyLabel('Ctrl+S') }), 6000, 'warn');
+        showHint(uiText('hint.fileChangedOnDisk', '{file} changed on disk; saving to it paused · {key} to choose which to keep', { file: f?.name || '', key: keyLabel('Ctrl+S') }), 6000, 'warn');
       }
-      if (r === 'missing') showHint(uiText('hint.fileMissing', '{file} was moved or deleted. Changes stay in this browser; {key} asks where to save it.', { file: TD.files.fileOf(id)?.name || '', key: keyLabel('Ctrl+S') }), 6000, 'warn');
+      if (r === 'missing') showHint(uiText('hint.fileMissing', '{file} moved or deleted; changes kept here · {key} to save it', { file: TD.files.fileOf(id)?.name || '', key: keyLabel('Ctrl+S') }), 6000, 'warn');
       if (id === state.docId) showSaveState();
     });
   }
@@ -497,8 +497,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (id !== state.docId) return 'skip: switched';
       if (now.state === 'changed') {
         if (!diskDirty.has(id)) await takeDisk(id, now.text, name);
-        else if (TD.files.hold(id)) showHint(uiText('hint.fileChangedBoth', '{file} changed on disk while it has changes here. {key} lets you choose which to keep.', { file: name, key: keyLabel('Ctrl+S') }), 6000, 'warn');
-      } else if (now.state === 'missing' && !was) showHint(uiText('hint.fileMissing', '{file} was moved or deleted. Changes stay in this browser; {key} asks where to save it.', { file: name, key: keyLabel('Ctrl+S') }), 6000, 'warn');
+        else if (TD.files.hold(id)) showHint(uiText('hint.fileChangedBoth', '{file} changed on disk and here · {key} to choose which to keep', { file: name, key: keyLabel('Ctrl+S') }), 6000, 'warn');
+      } else if (now.state === 'missing' && !was) showHint(uiText('hint.fileMissing', '{file} moved or deleted; changes kept here · {key} to save it', { file: name, key: keyLabel('Ctrl+S') }), 6000, 'warn');
       showSaveState();
       return now.state + (now.state === 'changed' && diskDirty.has(id) ? ': held' : '');
     } finally { diskLook.busy = false; }
@@ -519,8 +519,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const was = !saveOk;
     saveOk = ok; saveFull = full;
     showSaveState();
-    if (!ok && !was) showHint(full ? uiText('hint.autosave.tooLarge', 'Autosave failed: this file is too large for browser storage. Use Save to keep it as a file, or delete files you no longer need.')
-      : uiText('hint.autosave.unavailable', 'Autosave failed: browser storage is unavailable. Use Save to keep a copy as a file.'), 6000, 'error');
+    if (!ok && !was) showHint(full ? uiText('hint.autosave.tooLarge', 'Autosave failed: file too large. Use Save, or delete unused files.')
+      : uiText('hint.autosave.unavailable', 'Autosave failed. Use Save to keep a file.'), 6000, 'error');
   }
   // The status line, its file name cut in the middle where the bar has no room ("Lectur…tes.diagramtex"): the start
   // of the name and its end, with the extension, stay readable. Fitted again when the bar changes width.
@@ -559,17 +559,17 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const ctrlS = keyLabel('Ctrl+S'), saveKey = keyLabel('Ctrl+Shift+S');
     // [dot, the line (given the file name, which may come cut), what it means]
     const [tone, make, tip]: [string, (name: string) => string, string] =
-      mode === 'none' ? ['err', fixed(uiText('save.status.none', 'Autosave unavailable')), uiText('save.autosaveNone.tip', 'This browser can’t keep your work as you go. Save it as a file to keep it.')]
-      : !saveOk ? ['err', fixed(saveFull ? uiText('save.state.full', 'Autosave failed: browser storage is full') : uiText('save.state.unavailable', 'Autosave failed: browser storage unavailable')), '']
-      : f && TD.files.missing(state.docId) ? ['warn', (name) => uiText('save.status.missing', '{file} was moved or deleted · {key} saves it again', { file: name, key: ctrlS }),
-        uiText('save.status.missing.tip', 'Every change is still saved in this browser. {key} asks where to save the file.', { key: ctrlS })]
+      mode === 'none' ? ['err', fixed(uiText('save.status.none', 'Autosave unavailable')), uiText('save.autosaveNone.tip', 'Save as a file to keep your work')]
+      : !saveOk ? ['err', fixed(saveFull ? uiText('save.state.full', 'Autosave failed: browser storage full') : uiText('save.state.unavailable', 'Autosave failed: no browser storage')), '']
+      : f && TD.files.missing(state.docId) ? ['warn', (name) => uiText('save.status.missing', '{file} moved or deleted · {key} to save again', { file: name, key: ctrlS }),
+        uiText('save.status.missing.tip', 'Changes kept in this browser · {key} to choose where to save', { key: ctrlS })]
       : f && TD.files.conflict(state.docId) ? ['warn', (name) => uiText('save.status.conflict', '{file} changed on disk · {key} to choose which to keep', { file: name, key: ctrlS }),
-        uiText('save.status.conflict.tip', 'Something else saved the file while it had changes here. They are kept in this browser; {key} asks whether to save over the file or open its version.', { key: ctrlS })]
+        uiText('save.status.conflict.tip', 'Changed elsewhere; your edits are kept here · {key} to overwrite or open the disk version', { key: ctrlS })]
       : onDisk ? ['ok', (name) => uiText('save.status.saved', 'Changes are saved to {file}', { file: name }),
-        mode === 'file' ? uiText('save.autosaveFile.tip', 'Every change is written to it as you work, and kept in this browser too.') : uiText('save.state.saved', '{key} saves later changes to it.', { key: ctrlS })]
-      : f ? ['warn', (name) => uiText('save.status.notOnDisk', 'Autosaved in browser only · Not saved to {file} yet', { file: name }), uiText('save.state.dirty', '{key} saves them to it.', { key: ctrlS })]
-      : TD.files.can ? ['warn', fixed(uiText('save.status.toDisk', 'Autosaved in browser only · Save it to disk with {key}', { key: saveKey })),
-        uiText('save.status.toDisk.tip', 'Every change is saved in this browser as you work. {key} saves it to a file on your computer, and later changes go to that file.', { key: saveKey })]
+        mode === 'file' ? uiText('save.autosaveFile.tip', 'Every change saves to the file and this browser') : uiText('save.state.saved', '{key} to save new changes', { key: ctrlS })]
+      : f ? ['warn', (name) => uiText('save.status.notOnDisk', 'Autosaved in browser only · Not in {file} yet', { file: name }), uiText('save.state.dirty', '{key} saves them to it.', { key: ctrlS })]
+      : TD.files.can ? ['warn', fixed(uiText('save.status.toDisk', 'Autosaved in browser only · {key} to save to disk', { key: saveKey })),
+        uiText('save.status.toDisk.tip', '{key} to save to a file; later changes go there too', { key: saveKey })]
       : ['info', fixed(uiText('save.status.browser', 'Autosaved in browser only')), caption(captions["ui.every.change.is.saved.in.this.browser.as.you.work"])];
     const text = make(file);
     const el = $('#saveStatus');
@@ -578,7 +578,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     statusLine = { file, make };
     fitStatus();
     const b = $('#topbar [data-cmd="save"]');
-    if (b) b.title = f ? uiText('save.btn.linked', 'Save to {file} (Ctrl+S)', { file: f.name }) : TD.files.can ? uiText('save.btn.files', 'Save to a .diagramtex file on your computer; later saves go to the same file (Ctrl+Shift+S)') : caption(captions["ui.save.to.a.diagramtex.file.that.you.can.open.again.ctrl.shift.s"]);
+    if (b) b.title = f ? uiText('save.btn.linked', 'Save to {file} (Ctrl+S)', { file: f.name }) : TD.files.can ? uiText('save.btn.files', 'Save as a .diagramtex file (Ctrl+Shift+S)') : caption(captions["ui.save.to.a.diagramtex.file.that.you.can.open.again.ctrl.shift.s"]);
   }
   // The properties window folds up to its first heading and back down, its height eased between the two.
   // Each time the panel is drawn, its first heading moves into the window's head, above the scrolling part,
@@ -938,7 +938,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         } else rows.push({ ids: [x.id], ic: KIND_IC[x.kind] || KIND_IC.classic, name: leafOf(x.name), detail: `${KIND_WORD[x.kind]}${inFolder(folderOf(x.name))}`, t: x.deleted });
       }
       renderSvelteView(root, BinDialog, { title: caption(captions["ui.recycle.bin"]),
-        sub: uiText('bin.sub', 'Deleted files and folders stay here for {days} days, then they are removed for good.', { days: BIN_DAYS }),
+        sub: uiText('bin.sub', 'Deleted items are removed for good after {days} days', { days: BIN_DAYS }),
         emptyLabel: uiText('bin.empty', 'Empty Bin…'), canEmpty: rows.length > 0, doneLabel: caption(captions["ui.done"]),
         list: { empty: uiText('bin.isEmpty', 'The Recycle Bin is empty.'),
         rows: rows.map((r) => ({ key: r.ids.join(','), attrs: { 'data-ids': r.ids.join(',') }, svg: r.ic, name: r.name,
@@ -956,14 +956,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       else if ((e.target! as Element).closest('.bin-erase')) {
         const name = (li!.querySelector('b'))!.textContent;
         root.hidden = true;
-        const yes = await TD.confirm(uiText('dlg.eraseBin.title', 'Delete "{name}" for good?', { name: name || '' }), ids.length > 1 ? uiText('dlg.eraseBin.many', "Its {n} files are removed from this browser. This can't be undone.", { n: ids.length }) : uiText('dlg.eraseBin.one', "It is removed from this browser. This can't be undone."), { ok: caption(captions["ui.delete"]), danger: true });
+        const yes = await TD.confirm(uiText('dlg.eraseBin.title', 'Delete "{name}" for good?', { name: name || '' }), ids.length > 1 ? uiText('dlg.eraseBin.many', "Its {n} files will be deleted. Can't be undone.", { n: ids.length }) : uiText('dlg.eraseBin.one', "This can't be undone."), { ok: caption(captions["ui.delete"]), danger: true });
         root.hidden = false;
         if (yes) { eraseFromBin(ids); draw(); }
         (root.querySelector<HTMLElement>('.bin-restore') || root.querySelector<HTMLElement>('.bin-done'))?.focus();
       } else if ((e.target! as Element).closest('.bin-empty')) {
         const n = bin().length;
         root.hidden = true;
-        const yes = await TD.confirm(uiText('dlg.emptyBin.title', 'Empty the Recycle Bin?'), n === 1 ? uiText('dlg.emptyBin.one', "1 file is removed from this browser. This can't be undone.") : uiText('dlg.emptyBin.many', "{n} files are removed from this browser. This can't be undone.", { n }), { ok: uiText('dlg.emptyBin.ok', 'Empty Bin'), danger: true });
+        const yes = await TD.confirm(uiText('dlg.emptyBin.title', 'Empty the Recycle Bin?'), n === 1 ? uiText('dlg.emptyBin.one', "1 file will be deleted. Can't be undone.") : uiText('dlg.emptyBin.many', "{n} files will be deleted. Can't be undone.", { n }), { ok: uiText('dlg.emptyBin.ok', 'Empty Bin'), danger: true });
         root.hidden = false;
         if (yes) { eraseFromBin(bin().map((x) => (x as any).id)); draw(); }
         ((root.querySelector('.bin-done'))! as HTMLElement).focus();
@@ -1017,8 +1017,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (open) { state.docId = null; openDoc(id); if (state.docId === id && TD.files.autoSaving(id)) scheduleSave(); } else renderDocList();
     showHint(restoredHint(copy), 3200, 'ok');
   }
-  const restoredHint = (copy: RecoveryCopy) => copy.name ? uiText('hint.versionRestored', 'Restored the version "{name}". The state before it is kept in the version history.', { name: copy.name })
-    : uiText('hint.recRestored', 'Restored the copy from {when}. The state before it is kept in the version history.', { when: whenOf(copy.at) });
+  const restoredHint = (copy: RecoveryCopy) => copy.name ? uiText('hint.versionRestored', 'Restored "{name}"; the previous state is in Version History', { name: copy.name })
+    : uiText('hint.recRestored', 'Restored the copy from {when}; the previous state is in Version History', { when: whenOf(copy.at) });
   function openRecoveryCopy(id: string, copy: RecoveryCopy) {
     const e: any = docEntry(id);
     if (!e) return;
@@ -1055,7 +1055,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const cur = store.get<Record<string, unknown> | null>(LS_DOC + id, null);
     if (!cur) return null;
     const v = recovery.save(id, cur, docEntry(id)?.updated, String(name).trim() || whenOf(Date.now()));
-    showHint(uiText('hint.versionSaved', 'Saved the version "{name}". It is kept until you delete it.', { name: v.name! }), 3000, 'ok');
+    showHint(uiText('hint.versionSaved', 'Saved version "{name}"', { name: v.name! }), 3000, 'ok');
     return v;
   }
   function openRecovery(id?: string) {
@@ -1071,7 +1071,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     // how much of the browser's storage the app uses, read once (the browser answers later)
     navigator.storage?.estimate?.().then((e) => {
       if (!e.quota) return;
-      usage = uiText('rec.usage', 'DiagramTeX uses {used} of the {quota} this browser allows.', { used: sizeOf(e.usage || 0), quota: sizeOf(e.quota) });
+      usage = uiText('rec.usage', 'Using {used} of {quota} browser storage', { used: sizeOf(e.usage || 0), quota: sizeOf(e.quota) });
       usageHigh = (e.usage || 0) > 0.8 * e.quota;
       if (root.isConnected) draw();
     }).catch(() => {});
@@ -1081,23 +1081,23 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const now: any = store.get(LS_DOC + id!, {}), nowShapes = shapesOf(now);
       const total = copies.reduce((n, c) => n + JSON.stringify(c.doc).length, 0);
       const nm = leafOf(e.name);
-      const sub = !s.every ? uiText('rec.sub.off', 'Copies of "{name}" are no longer kept. Those below stay until the file is deleted for good.', { name: nm })
-        : (s.every > RECOVERY_QUICK ? uiText('rec.sub.everyQuick', 'Earlier states of "{name}", kept on their own while you edit: one {every} at most, the newest {keep}, and one more in between, {quick}.', { name: nm, every: everyWord(s.every), keep: s.keep, quick: everyWord(RECOVERY_QUICK) })
-          : uiText('rec.sub.every', 'Earlier states of "{name}", kept on their own while you edit: one {every} at most, the newest {keep}.', { name: nm, every: everyWord(s.every), keep: s.keep })) +
-          ' ' + uiText('rec.sub.saved', 'Versions you save and name are kept until you delete them.') +
-          (copies.length ? ' ' + uiText('rec.sub.size', 'They take {size} in this browser.', { size: sizeOf(total) }) : '');
+      const sub = !s.every ? uiText('rec.sub.off', 'Copies of "{name}" are off; existing ones are kept.', { name: nm })
+        : (s.every > RECOVERY_QUICK ? uiText('rec.sub.everyQuick', 'Copies of "{name}": one {every}, newest {keep} kept, plus one {quick}.', { name: nm, every: everyWord(s.every), keep: s.keep, quick: everyWord(RECOVERY_QUICK) })
+          : uiText('rec.sub.every', 'Copies of "{name}": one {every}, newest {keep} kept.', { name: nm, every: everyWord(s.every), keep: s.keep })) +
+          ' ' + uiText('rec.sub.saved', 'Named versions stay until you delete them.') +
+          (copies.length ? ' ' + uiText('rec.sub.size', 'They use {size}.', { size: sizeOf(total) }) : '');
       renderSvelteView(root, RecoveryDialog, { title: uiText('rec.title', 'Version History'), sub, doneLabel: caption(captions["ui.done"]),
-        saveLabel: uiText('rec.saveVersion', 'Save Version…'), saveTitle: uiText('rec.saveVersion.title', 'Keep the file as it is now, under a name, until you delete it'),
+        saveLabel: uiText('rec.saveVersion', 'Save Version…'), saveTitle: uiText('rec.saveVersion.title', 'Keep the current state under a name'),
         usage, usageHigh,
         every: { label: uiText('rec.keepCopy', 'Keep a copy'), aria: uiText('rec.keepCopy.aria', 'How often a copy is kept'), value: s.every, options: opts(RECOVERY_EVERY, (v) => v ? everyWord(v) : uiText('rec.never', 'never')) },
         keep: { label: uiText('rec.keepNewest', 'Keep the newest'), aria: uiText('rec.keepNewest.aria', 'How many copies are kept'), value: s.keep, options: opts(RECOVERY_KEEP, (v) => String(v)) },
         list: {
-        empty: s.every ? uiText('rec.none.on', 'No copies yet. The first is kept when the file is next changed.') : uiText('rec.none.off', 'No copies yet. The first is kept when the file is next changed, once copies are turned on.'),
+        empty: s.every ? uiText('rec.none.on', 'No copies yet; one is kept on the next change') : uiText('rec.none.off', 'No copies yet; set Keep a copy to start'),
         rows: copies.map((c, i) => {
           const when = whenOf(c.at), size = sizeOf(JSON.stringify(c.doc).length), diff = differenceOf(c.doc, now, nowShapes);
           return { key: String(c.taken), attrs: { 'data-i': String(i) }, svg: c.name ? VERSION_IC : HIST_IC, name: c.name || when,
             detail: c.name ? `${when} · ${diff} · ${contentsOf(c.doc)} · ${size}` : `${sinceOf(c.at)} · ${diff} · ${contentsOf(c.doc)} · ${size}`,
-            restore: { label: uiText('bin.restore', 'Restore'), title: uiText('rec.restore.title', 'Put this copy in place of the file. Its state now is kept as a copy.') },
+            restore: { label: uiText('bin.restore', 'Restore'), title: uiText('rec.restore.title', 'Replace the file; its current state is kept as a copy') },
             acts: [
               { class: 'rec-act rec-name', icon: 'rename' as const, title: c.name ? uiText('rec.rename', 'Rename Version…') : uiText('rec.name', 'Name and Keep…'),
                 label: c.name ? uiText('rec.rename.aria', 'Rename the version {name}', { name: c.name }) : uiText('rec.name.aria', 'Name the copy from {when} and keep it', { when }) },
@@ -1138,7 +1138,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       });
       else if (c && t.closest('.rec-del')) void over(async () => {
         const yes = await TD.confirm(c.name ? uiText('dlg.deleteVersion.title', 'Delete the version "{name}"?', { name: c.name }) : uiText('dlg.deleteCopy.title', 'Delete the copy from {when}?', { when: whenOf(c.at) }),
-          uiText('dlg.deleteVersion.body', "It is removed from this browser. This can't be undone."), { ok: caption(captions["ui.delete"]), danger: true });
+          uiText('dlg.deleteVersion.body', "This can't be undone."), { ok: caption(captions["ui.delete"]), danger: true });
         if (yes) recovery.remove(id!, c.taken);
       });
     });
@@ -1604,7 +1604,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const value = t.value.trim();
       const invalid = value && (!TD.nodeFeatures.validName(value) || shapes().some(q => q !== s && TD.nodeFeatures.nameOf(q) === value));
       t.classList.toggle('bad', !!invalid);
-      if (invalid) { t.title = uiText('native.invalidName', 'Use a unique name starting with a letter; letters, digits, _ and - are allowed.'); return true; }
+      if (invalid) { t.title = uiText('native.invalidName', 'Use a unique name: a letter first, then letters, digits, _ or -'); return true; }
       t.removeAttribute('title');
     }
     if (key === 'nodePinDistance' && (!t.value.trim() || !Number.isFinite(+t.value) || +t.value < 0)) return true;
@@ -1638,7 +1638,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const end = guide.axis === 'x' ? (panel.width && panel.left > canvas.left+64 ? Math.min(size.w,panel.left-canvas.left-8) : size.w) : size.h-24;
     const lo = v[guide.axis] + 30/v.zoom, hi = Math.max(lo,v[guide.axis] + (end-12)/v.zoom);
     const limits = [lo/PX*sign,hi/PX*sign].sort((a,b)=>a-b);
-    const response = TD.prompt(uiText('assist.editGuide', 'Edit position'),String(r2(guide.position/PX*sign)),{message:uiText('assist.guideRange', 'Position in cm ({min} to {max}). Values are limited to the visible canvas.',{min:r2(limits[0]),max:r2(limits[1])})});
+    const response = TD.prompt(uiText('assist.editGuide', 'Edit position'),String(r2(guide.position/PX*sign)),{message:uiText('assist.guideRange', 'Position in cm ({min} to {max})',{min:r2(limits[0]),max:r2(limits[1])})});
     const input = document.querySelector('.td-dialog .tdd-in') as HTMLInputElement | null;
     if (input) { input.type='number'; input.min=String(limits[0]); input.max=String(limits[1]); input.step='any'; }
     const value = await response;
@@ -1666,7 +1666,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   function updateSnapButton() {
     const mode = snapMode(), button = $('#btnSnap');
-    const label = mode === 'objects' ? uiText('snap.objects','Snap to objects, guides and object anchors only') : mode === 'grid' ? uiText('snap.grid','Snap to grid only') : mode === 'both' ? uiText('snap.both','Snap to both') : uiText('snap.off',"Don't snap");
+    const label = mode === 'objects' ? uiText('snap.objects','Snap to objects and guides only') : mode === 'grid' ? uiText('snap.grid','Snap to grid only') : mode === 'both' ? uiText('snap.both','Snap to both') : uiText('snap.off',"Don't snap");
     button.dataset.snapMode = mode; button.title = label; button.setAttribute('aria-label',label);
     button.setAttribute('aria-pressed',String(mode !== 'off')); button.classList.toggle('on',mode !== 'off');
     const svg = button.querySelector('svg');
@@ -1841,8 +1841,47 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     return out;
   }
   let pageLayerKey = '', pageHoles = '';
-  function renderPageLayer() {
+  // Classic's Diagram view: the Document's page boundary (page.boundary, TD.pageFit), soft. The paper and its text
+  // block are drawn round the drawing, centred on it as the document centres it. A drawing bigger than the text block
+  // makes the page grow round it by as much as the document will shrink the drawing, so the drawing sits on the page
+  // as it will print. The drawing's extent is measured when it changes, not on every pan.
+  let boundExtent: { x: number; y: number; w: number; h: number } | null = null;
+  const boundaryOn = () => state.mode === 'diagram' && !inTool() && state.doc.kind !== 'page' && state.doc.kind !== 'board' && !!state.doc.page && state.doc.page.boundary !== false;
+  function boundaryGeom() {
+    const P = TD.pageSize(state.doc.page), L = shapes();
+    if (!boundExtent) boundExtent = L.length ? TD.bboxOf(L.flatMap((s: any) => { const q = TD.bbox(s); return [{ x: q.x, y: q.y }, { x: q.x + q.w, y: q.y + q.h }]; }), 0) : { x: 0, y: 0, w: 0, h: 0 };
+    const b = boundExtent!, fit = TD.pageFit(P, b.w / PX, b.h / PX), k = PX / fit;
+    const tw = P.textW * k, th = P.textH * k;
+    return { P, fit, x: b.x + b.w / 2 - tw / 2 - P.ml * k, y: b.y + b.h / 2 - th / 2 - P.mt * k, w: P.W * k, h: P.H * k, ml: P.ml * k, mt: P.mt * k, tw, th };
+  }
+  function renderBoundary() {
+    const G = boundaryGeom(), z = state.view.zoom, n = (v: number) => r2(v);
+    const paper = TD.PAPERS[G.P.paper] && G.P.paper !== 'custom' ? TD.PAPERS[G.P.paper].name : uiText('page.paper.custom', 'Custom');
+    const label = G.fit < 1 ? uiText('bound.scaled', '{paper} · scaled to {n}%', { paper, n: Math.floor(G.fit * 100) }) : uiText('bound.true', '{paper} · true size', { paper });
+    const key = 'b' + JSON.stringify([n(G.x), n(G.y), n(G.w), n(G.h), n(G.ml), n(G.mt), n(G.tw), n(G.th), z, label]);
+    // the canvas stays endless; only the view outside the paper is greyed. The page grows round the drawing, so the
+    // grey never covers any of it. The view moves on every pan, so this is redrawn each time
+    const v = state.view, r = stageSize(), W = r.w / z, H = r.h / z, mask = $('#pageMask');
+    mask.classList.add('soft');
+    mask.setAttribute('d', `M${v.x - 10},${v.y - 10}h${W + 20}v${H + 20}h${-(W + 20)}zM${n(G.x)},${n(G.y)}h${n(G.w)}v${n(G.h)}h${n(-G.w)}z`);
+    if (key !== pageLayerKey) {
+      $('#pageLayer').innerHTML = `<rect class="pb-sheet" x="${n(G.x)}" y="${n(G.y)}" width="${n(G.w)}" height="${n(G.h)}" stroke-width="${1 / z}"/>` +
+        `<rect class="pb-text" x="${n(G.x + G.ml)}" y="${n(G.y + G.mt)}" width="${n(G.tw)}" height="${n(G.th)}" stroke-width="${1 / z}" stroke-dasharray="${4 / z} ${3 / z}"/>`;
+      $('#pageLabels').innerHTML = `<text class="pb-num" font-size="${11 / z}">${escapeHtml(label)}</text>`;
+      pageLayerKey = key; pageHoles = '';
+    }
+    // the label sits over the paper's top-left corner, kept inside the visible canvas (clear of the rulers and the
+    // status line) while any of the paper is in view, so it follows a pan
+    const top = v.y + (RULER + 14) / z, bottom = v.y + (r.h - 24 - 6) / z, left = v.x + (RULER + 8) / z;
+    const ly = Math.min(Math.max(G.y - 6 / z, top), bottom, G.y + G.h), lx = Math.min(Math.max(G.x, left), G.x + G.w);
+    const text = $('#pageLabels').firstElementChild;
+    if (text) { text.setAttribute('x', n(lx)); text.setAttribute('y', n(ly)); }
+  }
+  function renderPageLayer(changed = false) {
     const layer = $('#pageLayer'), mask = $('#pageMask');
+    if (changed) boundExtent = null;
+    if (state.mode !== 'page' && boundaryOn()) { renderBoundary(); return; }
+    mask.classList.remove('soft');
     if (state.mode !== 'page') {
       if (pageLayerKey) { layer.innerHTML = ''; mask.setAttribute('d', ''); $('#pageLabels').innerHTML = ''; pageLayerKey = ''; pageHoles = ''; }
       return;
@@ -1899,8 +1938,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       state.doc.sheet.pages = G.n - 1;
     });
     goToPage(Math.min(k, G.n - 2));
-    showHint(lost > 1 ? uiText('hint.pageDeleted.many', 'Deleted page {page} and the {n} objects on it. {undo}', { page: k + 1, n: lost, undo: undoHint() })
-      : lost ? uiText('hint.pageDeleted.one', 'Deleted page {page} and the object on it. {undo}', { page: k + 1, undo: undoHint() })
+    showHint(lost > 1 ? uiText('hint.pageDeleted.many', 'Deleted page {page} and its {n} objects. {undo}', { page: k + 1, n: lost, undo: undoHint() })
+      : lost ? uiText('hint.pageDeleted.one', 'Deleted page {page} and its object. {undo}', { page: k + 1, undo: undoHint() })
       : uiText('hint.pageDeleted', 'Deleted page {page}. {undo}', { page: k + 1, undo: undoHint() }), 2400, 'ok');
   }
   function duplicatePage(k: any) {
@@ -1980,7 +2019,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     // The drawing does not depend on the view (hit outlines take their width from --hitw), so a shape's
     // markup only changes when the shape does, and only changed shapes are put back into the canvas.
     paint();
-    renderPageLayer();
+    renderPageLayer(true);
     $('#emptyHint').hidden = shapes().length > 0 || state.tool !== 'select';
     renderOverlay();
   }
@@ -2289,18 +2328,18 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     snapHint = null;
     const sym = t.startsWith('sym:') && TD.SYMS[t.slice(4)];
     if (pointsKind()) { arcHint(); renderOverlay(); return; }
-    showHint(t === 'magnify' ? uiText('assist.magnifyHelp', 'Move over the canvas to magnify details. Scroll to change magnification; Esc returns to Select.')
-      : t === 'bucket' ? uiText('assist.bucketHelp', 'Choose Fill in Properties, then click a closed shape. Alt-click clears fill; Shift-click applies it to selected shapes.')
+    showHint(t === 'magnify' ? uiText('assist.magnifyHelp', 'Move to magnify · Scroll: magnification · Esc: back to Select')
+      : t === 'bucket' ? uiText('assist.bucketHelp', 'Pick Fill in Properties, then click a closed shape · Alt-click: clear · Shift-click: all selected')
       : t === 'poly' ? uiText('tool.hint.poly', 'Click to add points · double-click / Enter to finish · click first point to close')
-      : t === 'blob' ? uiText('tool.hint.blob', 'Click to add points of a smooth closed curve · double-click / Enter to finish')
-      : t === 'curvpen' ? uiText('tool.hint.curvpen', 'Click to add points the curve bends through · double-click or Alt-click for a corner · click the first point to close · Enter or Esc to finish')
-      : t === 'smoothcurve' ? uiText('tool.hint.smoothcurve', 'Click to add points the curve passes through · double-click / Enter to finish')
-      : t === 'elbow' ? uiText('tool.hint.elbow', 'Drag from start to end; the ends hold on to shapes · drag the middle handle to move the bend')
-      : t === 'curvedconn' ? uiText('tool.hint.connector', 'Drag from start to end; the ends hold on to shapes')
+      : t === 'blob' ? uiText('tool.hint.blob', 'Click to add points · double-click / Enter to finish')
+      : t === 'curvpen' ? uiText('tool.hint.curvpen', 'Click to add points · double-click or Alt-click for a corner · click first point to close · Enter or Esc to finish')
+      : t === 'smoothcurve' ? uiText('tool.hint.smoothcurve', 'Click to add points · double-click / Enter to finish')
+      : t === 'elbow' ? uiText('tool.hint.elbow', 'Drag from shape to shape · drag the middle handle to move the bend')
+      : t === 'curvedconn' ? uiText('tool.hint.connector', 'Drag from shape to shape')
       : t === 'pencil' ? uiText('tool.hint.pencil', 'Draw freehand · end near the start to close · Esc when done')
-      : sym ? uiText('tool.hint.sym', '{name}: click to place, or drag to set the size (Shift keeps it square)', { name: sym.name })
+      : sym ? uiText('tool.hint.sym', '{name}: click to place or drag to size (Shift: square)', { name: sym.name })
       : DRAW_MODES[t] ? modeHint(t)
-      : (TD.blocks.get(toolType(t)) || /^(plot|pie|solid|prim3d|revolve)/.test(t)) ? uiText('tool.hint.place', 'Click to place, or drag to set the size') : '');
+      : (TD.blocks.get(toolType(t)) || /^(plot|pie|solid|prim3d|revolve)/.test(t)) ? uiText('tool.hint.place', 'Click to place or drag to size') : '');
     renderOverlay();
   }
 
@@ -2309,24 +2348,24 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const LINE_TOOLS: any[][] = [
     ['line', message('tool.line', 'Line (L)'), '<path d="M4 12h26"/>'], ['arrow', message('tool.arrow', 'Arrow (A)'), '<path d="M4 12h24M23 7l6 5-6 5"/>'],
     ['darrow', message('tool.darrow', 'Double arrow'), '<path d="M6 12h22M11 7l-6 5 6 5M23 7l6 5-6 5"/>'],
-    ['elbow', message('tool.elbow', 'Elbow connector: right angles; drag its middle handle to move the bend'), '<path d="M4 18h12V6h14"/>'],
+    ['elbow', message('tool.elbow', 'Elbow connector: right-angle bends'), '<path d="M4 18h12V6h14"/>'],
     ['curvedconn', message('tool.curvedconn', 'Curved connector'), '<path d="M4 18C17 18 17 6 30 6"/>'],
     ['curve', message('tool.curve', 'Bézier curve (C)'), '<path d="M4 16C10 2 20 22 30 8"/>'], ['curvearrow', message('tool.curvearrow', 'Curved arrow'), '<path d="M4 16C10 4 18 20 27 9M22 8l6 0-1 6"/>'],
   ];
   const FREE_TOOLS: any[][] = [
-    ['curvpen', message('tool.curvpen', 'Curvature pen: click points the curve bends through; double-click for a corner'), '<path d="M9.4 4.7C14.2 5.1 16 9.5 15.8 15.8"/><circle cx="7.5" cy="4.5" r="1.8"/><g transform="translate(17.5 21.5) rotate(45)"><path d="M0 0L5.8 -9.8L3.7 -14.4H-3.7L-5.8 -9.8Z"/><path d="M0 0V-7"/><circle cx="0" cy="-8.1" r="1.2" class="f"/><path d="M-4.1 -17.6H4.1"/></g>'],
+    ['curvpen', message('tool.curvpen', 'Curvature pen: click points along the curve'), '<path d="M9.4 4.7C14.2 5.1 16 9.5 15.8 15.8"/><circle cx="7.5" cy="4.5" r="1.8"/><g transform="translate(17.5 21.5) rotate(45)"><path d="M0 0L5.8 -9.8L3.7 -14.4H-3.7L-5.8 -9.8Z"/><path d="M0 0V-7"/><circle cx="0" cy="-8.1" r="1.2" class="f"/><path d="M-4.1 -17.6H4.1"/></g>'],
 
     ['smoothcurve', message('tool.smoothcurve', 'Curve through points'), '<path d="M4 18Q9 5 16 11T29 7"/><circle cx="4" cy="18" r="1.6" class="f"/><circle cx="16" cy="11" r="1.6" class="f"/><circle cx="29" cy="7" r="1.6" class="f"/>'],
     ['poly', message('tool.poly', 'Polyline / polygon (P)'), '<path d="M5 19l5-14 9 10 9-11"/>'], ['blob', message('tool.blob', 'Smooth closed curve'), '<path d="M8 6c6-4 18-3 20 4s-4 10-10 9-15 0-14-6 1-5 4-7z"/>'],
-    ['arc', message('tool.arc', 'Arc by centre (O) — click the centre, the start, then the end'), '<path d="M7 18h20M27 18a20 20 0 0 0-6.5-14.8"/><path d="M7 18L20.5 3.2" stroke-dasharray="2 2"/><circle cx="7" cy="18" r="1.8" class="f"/>'],
-    ['arc3', message('tool.arc3', 'Arc through three points — click both ends, then a point on the arc'), '<path d="M5 19A13 13 0 0 1 29 19"/><circle cx="5" cy="19" r="1.8" class="f"/><circle cx="29" cy="19" r="1.8" class="f"/><circle cx="17" cy="11" r="1.8" class="f"/>'], ['spring', message('tool.spring', 'Spring (S)'), '<path d="M2 12h5l2-6 4 12 4-12 4 12 4-12 2 6h5"/>'],
+    ['arc', message('tool.arc', 'Arc by centre (O): click centre, start, end'), '<path d="M7 18h20M27 18a20 20 0 0 0-6.5-14.8"/><path d="M7 18L20.5 3.2" stroke-dasharray="2 2"/><circle cx="7" cy="18" r="1.8" class="f"/>'],
+    ['arc3', message('tool.arc3', 'Arc through three points: click both ends, then one on the arc'), '<path d="M5 19A13 13 0 0 1 29 19"/><circle cx="5" cy="19" r="1.8" class="f"/><circle cx="29" cy="19" r="1.8" class="f"/><circle cx="17" cy="11" r="1.8" class="f"/>'], ['spring', message('tool.spring', 'Spring (S)'), '<path d="M2 12h5l2-6 4 12 4-12 4 12 4-12 2 6h5"/>'],
   ];
   const MISC_EXTRA: any[][] = [
     ['ball', message('tool.ball', 'Shaded ball (B)'), '<circle cx="17" cy="12" r="7" class="ballic"/>'], ['dot', message('tool.dot', 'Dot (D)'), '<circle cx="17" cy="12" r="3" class="f"/>'],
   ];
   // the plain TikZ rectangle and ellipse lead the basic shapes; each has a menu of draw modes
   const PLAIN_SHAPES: any[][] = [
-    ['rect', message('tool.rect', 'Rectangle (R) — plain TikZ rectangle'), '<rect x="6" y="5" width="22" height="14"/>'], ['ellipse', message('tool.ellipse', 'Ellipse (E) — plain TikZ ellipse'), '<ellipse cx="17" cy="12" rx="11" ry="7"/>'],
+    ['rect', message('tool.rect', 'Rectangle (R)'), '<rect x="6" y="5" width="22" height="14"/>'], ['ellipse', message('tool.ellipse', 'Ellipse (E)'), '<ellipse cx="17" cy="12" rx="11" ry="7"/>'],
   ];
   // the flyouts' contents as data (src/ui/ToolPanel.svelte): symbol buttons and picture tiles under small titles
   const sym = (tool: string, title: any, svg: string): ToolSymbol => ({ pick: tool, title: caption(title), svg });
@@ -2336,12 +2375,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const modeBtn = (t: any, n: any): ToolSymbol => ({ ...sym(t, n, `<svg viewBox="-4.2 0 28.4 20">${modeRow(t)[3]}</svg>`), modes: true });
   // Physics: computed figures (the physics block, one entry per domain), then the drawn symbols
   const PHYS_DOMAINS: any[][] = [
-    ['mechanics', message('phys.mechanics', 'Forces on blocks and inclines, pulleys, springs, pendulums, projectiles and linkages'), '<path d="M3 20h25V6z"/><path d="M11 15.5l5.2-2.9-2-3.5L9 12z" class="a1"/>'],
-    ['optics', message('phys.optics', 'Ray optics: lenses, mirrors, prisms, refraction, polarisers and interferometers'), '<path d="M2 12h28"/><path d="M15 3c2 3 2 15 0 18M15 3c-2 3-2 15 0 18"/><path d="M3 7h12l12 10" class="c1"/>'],
-    ['fields', message('phys.fields', 'Electric and magnetic fields: charges, wires, field lines, equipotentials and probes'), '<path d="M9 12h14M9 12c4-7 10-7 14 0M9 12c4 7 10 7 14 0" class="c1"/><circle cx="8" cy="12" r="2.6"/><circle cx="24" cy="12" r="2.6"/>'],
-    ['waves', message('phys.waves', 'Waves: interference, slits and gratings, superposition and standing waves'), '<path d="M2 12h28"/><path d="M3 12c3-8 6-8 8.5 0s6 8 8.5 0 6-8 8.5 0" class="c1"/>'],
-    ['spacetime', message('phys.spacetime', 'Minkowski diagrams: moving frames, events, world lines, light cones and intervals'), '<path d="M6 21V3M6 21h22"/><path d="M6 21L24 3" stroke-dasharray="2 2"/><path d="M6 21l6-15M6 21l15-6" class="c1"/>'],
-    ['levels', message('phys.levels', 'Energy levels: atomic levels, transitions and line spectra'), '<path d="M5 20h22M5 11h22M5 7.5h22M5 5.5h22"/><path d="M15 7.5V19M13 17l2 2 2-2" class="c1"/>'],
+    ['mechanics', message('phys.mechanics', 'Forces, pulleys, springs, pendulums, projectiles'), '<path d="M3 20h25V6z"/><path d="M11 15.5l5.2-2.9-2-3.5L9 12z" class="a1"/>'],
+    ['optics', message('phys.optics', 'Lenses, mirrors, prisms'), '<path d="M2 12h28"/><path d="M15 3c2 3 2 15 0 18M15 3c-2 3-2 15 0 18"/><path d="M3 7h12l12 10" class="c1"/>'],
+    ['fields', message('phys.fields', 'Charges, wires, field lines'), '<path d="M9 12h14M9 12c4-7 10-7 14 0M9 12c4 7 10 7 14 0" class="c1"/><circle cx="8" cy="12" r="2.6"/><circle cx="24" cy="12" r="2.6"/>'],
+    ['waves', message('phys.waves', 'Interference, slits, standing waves'), '<path d="M2 12h28"/><path d="M3 12c3-8 6-8 8.5 0s6 8 8.5 0 6-8 8.5 0" class="c1"/>'],
+    ['spacetime', message('phys.spacetime', 'Minkowski diagrams: world lines, light cones'), '<path d="M6 21V3M6 21h22"/><path d="M6 21L24 3" stroke-dasharray="2 2"/><path d="M6 21l6-15M6 21l15-6" class="c1"/>'],
+    ['levels', message('phys.levels', 'Atomic levels, transitions, spectra'), '<path d="M5 20h22M5 11h22M5 7.5h22M5 5.5h22"/><path d="M15 7.5V19M13 17l2 2 2-2" class="c1"/>'],
   ];
   const physDomains = (): ToolTileSpec[] => PHYS_DOMAINS.map(([k, title, d]) => {
     const D = TD.physics && TD.physics.domains[k];
@@ -2374,7 +2413,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const ic34 = (d: any) => `<svg viewBox="0 0 34 24">${d}</svg>`;
   TD.toolType = toolType;
   TD.drawTools = () => [
-    [uiText('fly.text', 'Text'), [['text', uiText('tool.text', 'Text: click to place, then type. Use $…$ for maths'), railIcon('text')], ['math', uiText('tool.math', 'Maths: a text that starts in $…$'), railIcon('math')]]],
+    [uiText('fly.text', 'Text'), [['text', uiText('tool.text', 'Text: click, then type · $…$ for maths'), railIcon('text')], ['math', uiText('tool.math', 'Maths: text in $…$'), railIcon('math')]]],
     [uiText('fly.lines', 'Lines'), [...capItems([...LINE_TOOLS, ...FREE_TOOLS]), ['pencil', uiText('tool.pencil', 'Pencil: freehand, smoothed'), railIcon('pencil')]]],
     [uiText('fly.shapes', 'Shapes'), symItems('rect')],
     [uiText('fly.basicShapes', 'Basic shapes'), [...capItems(PLAIN_SHAPES), ...symItems('basic')]], [uiText('fly.flowchart', 'Flowchart'), symItems('flow')],
@@ -2393,14 +2432,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       { title: uiText('fly.flowchart', 'Flowchart'), symbols: symBtns('flow') }]);
     panel('fly-misc', [{ title: uiText('fly.misc', 'Misc'), symbols: [...symBtns('misc'), ...lineBtns(MISC_EXTRA)] }]);
     panel('fly-arrows', [{ symbols: symBtns('arrow') }]);
-    panel('fly-phys', [{ title: uiText('fly.physTitle', 'Physics figures (experimental)'), warn: uiText('fly.physWarn', 'Results and drawings might not be correct.'), tiles: physDomains(), columns: 3 },
+    panel('fly-phys', [{ title: uiText('fly.physTitle', 'Physics figures (experimental)'), warn: uiText('fly.physWarn', 'Results and drawings may be wrong'), tiles: physDomains(), columns: 3 },
       { title: uiText('fly.mechSymbols', 'Mechanics symbols'), symbols: symBtns('mech') }, { title: uiText('fly.opticsSymbols', 'Optics symbols'), symbols: symBtns('optics') }]);
     // electrical: the common symbols and waveforms here, the full circuitikz library in the Circuit block
     panel('fly-elec', [{ title: uiText('fly.symbols', 'Symbols'), symbols: symBtns('elec') }, { title: uiText('fly.waveforms', 'Waveforms'), symbols: symBtns('wave') },
-      { entry: { insert: 'cz', title: uiText('fly.cz.title', 'A circuit drawn with circuitikz parts: 415 components, wires that snap to pins'), label: [czLabel[0], 'circuitikz', czLabel[1] ?? ''],
+      { entry: { insert: 'cz', title: uiText('fly.cz.title', '415 circuitikz parts; wires snap to pins'), label: [czLabel[0], 'circuitikz', czLabel[1] ?? ''],
         svg: '<svg viewBox="0 0 32 24"><path d="M4 18V6h7M21 6h7v12H4"/><path d="M11 6l1.2-3 2.4 6 2.4-6 2.4 6 1.6-3" class="c1"/><path d="M14 18v-3M18 18v-3" class="c1"/><path d="M12 15h8M12 21h8" class="c1"/></svg>',
-        help: uiText('fly.cz.help', 'Every circuitikz part, wired on a grid and exported as circuitikz.') } }]);
-    panel('fly-blocks', [{ title: uiText('ui.blocks.experimental', 'Blocks (experimental)'), warn: uiText('ui.some.inputs.might.not.be.rendered.correctly', 'Some inputs might not be rendered correctly.') }, ...blockSections()]);
+        help: uiText('fly.cz.help', 'All circuitikz parts, wired on a grid') } }]);
+    panel('fly-blocks', [{ title: uiText('ui.blocks.experimental', 'Blocks (experimental)'), warn: uiText('ui.some.inputs.might.not.be.rendered.correctly', 'Some inputs may not draw correctly') }, ...blockSections()]);
   }
   let flyBuilt = false;
   onLocale(() => {
@@ -2610,9 +2649,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     return null;
   }
   const POINT_HINTS: Record<string, any[]> = {
-    arc3: [message('pt.arc3.1', 'Click one end of the arc'), message('pt.arc3.2', 'Click the other end'), message('pt.arc3.3', 'Click a point the arc passes through · Esc cancels')],
-    arc: [message('pt.arc.1', 'Click the centre of the arc'), message('pt.arc.2', 'Click where the arc starts (sets the radius) · Shift snaps to 15°'), message('pt.arc.3', 'Turn round the centre and click where the arc ends · Shift snaps to 15° · Esc cancels')],
-    rect3: [message('pt.rect3.1', 'Click one corner of the rectangle'), message('pt.rect3.2', 'Click the next corner (sets one side and the angle) · Shift snaps to 15°'), message('pt.rect3.3', 'Click to set the other side · Esc cancels')],
+    arc3: [message('pt.arc3.1', 'Click one end of the arc'), message('pt.arc3.2', 'Click the other end'), message('pt.arc3.3', 'Click a point on the arc · Esc cancels')],
+    arc: [message('pt.arc.1', 'Click the centre of the arc'), message('pt.arc.2', 'Click the arc\'s start (sets radius) · Shift snaps to 15°'), message('pt.arc.3', 'Click the arc\'s end · Shift snaps to 15° · Esc cancels')],
+    rect3: [message('pt.rect3.1', 'Click one corner of the rectangle'), message('pt.rect3.2', 'Click the next corner · Shift snaps to 15°'), message('pt.rect3.3', 'Click to set the other side · Esc cancels')],
     circle3: [message('hint.second.circle', 'Click a point on the circle'), message('pt.circle3.2', 'Click a second point'), message('pt.circle3.3', 'Click a third point · Esc cancels')],
   };
   function arcHint() {
@@ -2842,7 +2881,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (state.tool === 'magnify') { magnifier.show(e); return; }
     if (state.tool === 'bucket') {
       const hit = [...shapes()].reverse().find(s => canBucketFill(s) && TD.containsClosedShape(s, p));
-      if (!hit) { showHint(uiText('assist.bucketClosed', 'Choose a closed, unlocked shape.'), 1200, 'warn'); return; }
+      if (!hit) { showHint(uiText('assist.bucketClosed', 'Pick a closed, unlocked shape'), 1200, 'warn'); return; }
       const targets = e.shiftKey && state.sel.has(hit.id) ? selected().filter(canBucketFill) : [hit];
       fillShapes(targets,e.altKey); renderProps(); return;
     }
@@ -3452,8 +3491,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         text, title: field === 'label' ? uiText('ctx.editLabel', 'Edit Label') : uiText('ctx.editText', 'Edit Text'),
         // (Enter is a new line there, in every text)
         placeholder: field === 'label' ? uiText('dock.ph.label', 'Label, e.g. $r$ — {mod}Enter or Esc to finish', { mod })
-          : para ? uiText('ed.para', 'Paragraph, $math$ — Enter for a new line, {mod}Enter or Esc to finish', { mod })
-          : uiText('dock.ph.text', 'Text, $math$ — Enter for a new line, {mod}Enter or Esc to finish', { mod }),
+          : para ? uiText('ed.para', 'Paragraph, $math$ — Enter: new line · {mod}Enter or Esc: done', { mod })
+          : uiText('dock.ph.text', 'Text, $math$ — Enter: new line · {mod}Enter or Esc: done', { mod }),
         caret: init != null && text === init ? 1 : undefined,
         look: () => { const t = byId(id), st = TD.textStyle(t || s); return { px: st.px, css: st.css, align: (t || s).align, para }; },
         onInput: editInput,
@@ -3465,15 +3504,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     textPop = openTextPopup($('#stage'), {
       text, kind: code ? 'code' : para ? 'para' : 'line', roomy: true,
       placeholder: field === 'label' ? uiText('ed.label', 'Label, e.g. $r$ — Enter to finish')
-        : code ? uiText('ed.code', 'quantikz code — Enter for a new line, {mod}Enter or Esc to finish', { mod })
-        : para ? uiText('ed.para', 'Paragraph, $math$ — Enter for a new line, {mod}Enter or Esc to finish', { mod }) : caption(captions["ui.text.math.enter.to.finish.shift.enter.newline"]),
+        : code ? uiText('ed.code', 'quantikz code — Enter: new line · {mod}Enter or Esc: done', { mod })
+        : para ? uiText('ed.para', 'Paragraph, $math$ — Enter: new line · {mod}Enter or Esc: done', { mod }) : caption(captions["ui.text.math.enter.to.finish.shift.enter.newline"]),
       caret: init != null && text === init ? 1 : undefined,
       // MathLive: a text box's new lines are prose; a label, or the maths tool's text, starts in maths
       prose: field === 'text' && init == null, start: init != null || field === 'label' ? 'math' : 'text',
       width: editWidth, at: editAt,
       onInput: editInput,
       onDone: () => { if (editing === me) finishEdit(); },
-      onFallback: () => showHint(uiText('hint.mathliveFailed', "MathLive couldn't load, so this edit uses LaTeX"), 2500, 'warn'),
+      onFallback: () => showHint(uiText('hint.mathliveFailed', "MathLive didn't load: editing as LaTeX"), 2500, 'warn'),
     });
   }
   function finishEdit() {
@@ -3562,7 +3601,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     { key: 'valign', label: message('prop.valign', 'Vertical'), type: 'valign' },
     { key: 'color', label: message('prop.color', 'Text colour'), type: 'color' },
     { key: 'ballColor', label: message('prop.ballColor', 'Ball colour'), type: 'color' },
-    { key: 'border', label: message('prop.border', 'Border'), type: 'number', min: 0, step: 1, unit: 'px', hint: message('prop.border.hint', 'Space round the picture, like the white edge of a photo print') },
+    { key: 'border', label: message('prop.border', 'Border'), type: 'number', min: 0, step: 1, unit: 'px', hint: message('prop.border.hint', 'Blank space round the picture') },
     { key: 'borderColor', label: message('prop.borderColor', 'Border colour'), type: 'color', needs: 'border' },
     { key: 'stroke', label: message('prop.stroke', 'Stroke'), type: 'color', nullable: true },
     { key: 'fill', label: message('prop.fill', 'Fill'), type: 'color', nullable: true, fills: true },
@@ -3577,12 +3616,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     { key: 'shaft', label: message('prop.shaft', 'Shaft'), type: 'shaft' },
     { key: 'cross', label: message('prop.cross', 'Crossings'), type: 'select', options: TD.CROSSES },
     { key: 'closed', label: message('prop.closed', 'Closed'), type: 'checkbox' },
-    { key: 'tension', label: message('prop.tension', 'Tension'), type: 'number', min: 0, step: 0.05, hint: message('prop.tension.hint', 'TikZ’s plot tension: 0 is straight lines, 0.5 is TikZ’s default, higher is rounder') },
+    { key: 'tension', label: message('prop.tension', 'Tension'), type: 'number', min: 0, step: 0.05, hint: message('prop.tension.hint', '0 = straight, 0.5 = default, higher = rounder') },
     { key: 'boxed', label: message('prop.boxed', 'Boxed'), type: 'checkbox' },
     { key: 'radius', label: message('prop.radius', 'Corner radius'), type: 'number', min: 0, step: 1, unit: 'px' },
     { key: 'coils', label: message('prop.coils', 'Coils'), type: 'number', min: 1, step: 1 },
     { key: 'amplitude', label: message('prop.amplitude', 'Amplitude'), type: 'number', min: 1, step: 1, unit: 'px' },
-    { key: 'pitch', label: message('prop.pitch', 'Pitch'), type: 'number', min: 0, step: 1, unit: 'px', hint: message('prop.pitch.hint', 'Length of one coil; resizing adds coils. 0 = use a fixed coil count') },
+    { key: 'pitch', label: message('prop.pitch', 'Pitch'), type: 'number', min: 0, step: 1, unit: 'px', hint: message('prop.pitch.hint', 'Length of one coil · 0 = fixed coil count') },
     { key: 'loop', label: message('prop.loop', 'Loop size'), type: 'number', min: 0, step: 1, unit: 'px' },
     { key: 'wl', label: message('prop.wl', 'Wave length'), type: 'number', min: 4, step: 1, unit: 'px' },
     { key: 'phase', label: message('prop.phase', 'Start position'), type: 'range', min: 0, max: 100, step: 1 },
@@ -3600,13 +3639,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     ...['Top', 'Right', 'Bottom', 'Left'].map(side => ({ key: 'hatch' + side, label: message('prop.hatch' + side, side + ' edge'), type: 'checkbox' })),
     { key: 'mount', label: message('prop.mount', 'Mount'), type: 'checkbox' },
     { key: 'mark', label: message('prop.mark', 'Angle mark'), type: 'checkbox' },
-    { key: 'lbl', label: message('prop.lbl', 'Angle label'), type: 'text', hint: message('prop.lbl.hint', 'Maths without $, e.g. \\theta or 30^\\circ; leave empty for none') },
+    { key: 'lbl', label: message('prop.lbl', 'Angle label'), type: 'text', hint: message('prop.lbl.hint', 'Maths without $, e.g. \\theta · empty for none') },
     { key: 'slits', label: message('prop.slits', 'Slits'), type: 'number', min: 1, step: 1 },
     { key: 'angle', label: message('prop.angle', 'Rotation'), type: 'number', step: 1, unit: '°' },
     { key: 'skew', label: message('prop.skew', 'Skew X'), type: 'number', min: -75, step: 1, unit: '°' },
     { key: 'opacity', label: message('prop.opacity', 'Opacity'), type: 'range', min: 0.05, max: 1, step: 0.05 },
     { key: 'shadow', label: message('prop.shadow', 'Shadow'), type: 'checkbox' },
-    { key: 'shadowOffset', label: message('prop.shadowOffset', 'Shadow offset'), type: 'number', step: 1, unit: 'px', needs: 'shadow', hint: message('prop.shadowOffset.hint', 'How far right and down the shadow falls; below 0 it falls up and left') },
+    { key: 'shadowOffset', label: message('prop.shadowOffset', 'Shadow offset'), type: 'number', step: 1, unit: 'px', needs: 'shadow', hint: message('prop.shadowOffset.hint', 'Shift right and down; negative goes left and up') },
     { key: 'shadowOpacity', label: message('prop.shadowOpacity', 'Shadow alpha'), type: 'range', min: 0.05, max: 1, step: 0.05, needs: 'shadow' },
   ];
   const GEOM: Record<string, any> = {
@@ -3639,9 +3678,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const ALIGNS: any[][] = [['left', message('align.left', 'Align Left'), 'alignLeft'], ['center', message('align.center', 'Align Centre'), 'alignCentre'],
     ['right', message('align.right', 'Align Right'), 'alignRight'], ['justify', message('align.justify', 'Justify'), 'alignJustify']];
   // A rule for the edge the text holds to, with an arrow towards it (both arrows for middle)
-  const VALIGNS: any[][] = [['top', message('valign.top', 'Align Top: new lines grow the box downward'), 'valignTop'],
-    ['middle', message('valign.middle', 'Align Middle: new lines grow the box both ways'), 'valignMiddle'],
-    ['bottom', message('valign.bottom', 'Align Bottom: new lines grow the box upward'), 'valignBottom']];
+  const VALIGNS: any[][] = [['top', message('valign.top', 'Align Top: grows downward'), 'valignTop'],
+    ['middle', message('valign.middle', 'Align Middle: grows both ways'), 'valignMiddle'],
+    ['bottom', message('valign.bottom', 'Align Bottom: grows upward'), 'valignBottom']];
   // the value a field shows for a shape, as fieldModel reads it (no tips, a single shaft and a solid line are unset)
   const shownVal = (p: any, v: any) => p.type === 'tip' ? v || 'none' : p.type === 'shaft' ? v || 'single' : p.type === 'dash' ? v || 'solid' : typeof v === 'number' ? +v.toFixed(3) : v ?? null;
   const MIXABLE = new Set(['color', 'width', 'number', 'select', 'size', 'tip', 'shaft', 'dash']);
@@ -3801,16 +3840,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
 
     if (sel.length === 1 && sel[0].type === 'poly') {
       const s = sel[0], vi = state.vertex && state.vertex.id === s.id ? state.vertex.i : -1;
-      before.push({ ...section(captions["ui.points"], [{ kind: 'actions', class: 'btns', buttons: [{ text: uiText('pt.add', 'Add Point'), attrs: { 'data-act': 'pt:add', title: uiText('pt.add.title', 'Add a point after the chosen one (or on the longest segment). You can also drag a + on the shape.') } }, { text: vi >= 0 ? uiText('pt.removeN', 'Remove Point {n}', { n: vi + 1 }) : uiText('pt.remove', 'Remove Point'), attrs: { 'data-act': 'pt:rm', title: s.curv ? uiText('pt.remove.title.curv', 'Remove the chosen point. You can also press Delete.') : uiText('pt.remove.title', 'Remove the chosen point. You can also double-click a point.'), ...(vi < 0 ? { disabled: true } : {}) } },
-        ...(s.curv ? [{ text: vi >= 0 && s.corner && s.corner[vi] ? uiText('pt.smooth', 'Make Smooth') : uiText('pt.corner', 'Make Corner'), attrs: { 'data-act': 'pt:corner', title: uiText('pt.corner.title', 'Turn the chosen point between smooth and corner. You can also double-click a point.'), ...(vi < 0 ? { disabled: true } : {}) } }] : [])] },
-        { kind: 'hint', text: [s.curv ? uiText('pt.help.curv', 'Click a point to choose it, Delete removes it. Drag a + to add a point there; double-click a point to turn it between smooth and corner.')
-          : uiText('pt.help', 'Click a point to choose it. Drag a + to add a point there; double-click a point to remove it.')] }], 'sec'), summary: String(s.pts.length) });
+      before.push({ ...section(captions["ui.points"], [{ kind: 'actions', class: 'btns', buttons: [{ text: uiText('pt.add', 'Add Point'), attrs: { 'data-act': 'pt:add', title: uiText('pt.add.title', 'Add after the chosen point · or drag a +') } }, { text: vi >= 0 ? uiText('pt.removeN', 'Remove Point {n}', { n: vi + 1 }) : uiText('pt.remove', 'Remove Point'), attrs: { 'data-act': 'pt:rm', title: s.curv ? uiText('pt.remove.title.curv', 'Remove the chosen point (Delete)') : uiText('pt.remove.title', 'Remove the chosen point · or double-click it'), ...(vi < 0 ? { disabled: true } : {}) } },
+        ...(s.curv ? [{ text: vi >= 0 && s.corner && s.corner[vi] ? uiText('pt.smooth', 'Make Smooth') : uiText('pt.corner', 'Make Corner'), attrs: { 'data-act': 'pt:corner', title: uiText('pt.corner.title', 'Toggle smooth/corner · or double-click a point'), ...(vi < 0 ? { disabled: true } : {}) } }] : [])] },
+        { kind: 'hint', text: [s.curv ? uiText('pt.help.curv', 'Click: choose point · Delete: remove · Drag a +: add · Double-click: smooth/corner')
+          : uiText('pt.help', 'Click: choose point · Drag a +: add · Double-click: remove')] }], 'sec'), summary: String(s.pts.length) });
     }
     if (units().length > 1) after.push(section(captions["ui.align"], [{ kind: 'controls', class: 'align-row', controls: ([
       ['left', 'alignLefts', uiText('arr.left', 'Align left')], ['center', 'alignCentres', uiText('arr.centres', 'Align centres')], ['right', 'alignRights', uiText('arr.right', 'Align right')],
       ['top', 'alignTops', uiText('arr.top', 'Align top')], ['middle', 'alignMiddles', uiText('arr.middles', 'Align middles')], ['bottom', 'alignBottoms', uiText('arr.bottom', 'Align bottom')],
     ] as [string, IconName, string][]).map(([key, icon, title]) => ({ kind: 'button', text: '', icon, attrs: { class: 'icon', 'data-act': 'l:' + key, title } })) }], 'sec'));
-    if (combinable()) after.push(section(uiText('combine.title', 'Combine'), [{ kind: 'controls', class: 'align-row', controls: COMBINE.map(([key]) => ({ kind: 'button', text: '', icon: COMBINE_ICON[key], attrs: { class: 'icon', 'data-act': 'cb:' + key, title: key === 'subtract' ? uiText('combine.subtract.title', '{name}: cut the shapes above out of the bottom one', { name: combineName(key) }) : key === 'divide' ? uiText('combine.divide.title', '{name}: split into every overlap piece', { name: combineName(key) }) : combineName(key) } })) }], 'sec'));
+    if (combinable()) after.push(section(uiText('combine.title', 'Combine'), [{ kind: 'controls', class: 'align-row', controls: COMBINE.map(([key]) => ({ kind: 'button', text: '', icon: COMBINE_ICON[key], attrs: { class: 'icon', 'data-act': 'cb:' + key, title: key === 'subtract' ? uiText('combine.subtract.title', '{name}: cut top shapes out of the bottom one', { name: combineName(key) }) : key === 'divide' ? uiText('combine.divide.title', '{name}: split at every overlap', { name: combineName(key) }) : combineName(key) } })) }], 'sec'));
     if (units().length >= 3) after.push(section(uiText('ctx.distribute', 'Distribute'), [{ kind: 'actions', class: 'btns', buttons: [
       { text: uiText('ctx.horizontally', 'Horizontally'), attrs: { 'data-act': 'd:h' } },
       { text: uiText('ctx.vertically', 'Vertically'), attrs: { 'data-act': 'd:v' } },
@@ -3819,11 +3858,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     after.push(...componentSections(sel));
     const buttons = [
       ...(canGroup() ? [{ text: caption(captions["ui.group"]), attrs: { 'data-act': 'group', title: 'Ctrl+G' } }] : []),
-      ...(sel.length > 1 && !sel.some(q => q.cpart) ? [{ text: uiText('comp.make', 'Make Component'), attrs: { 'data-act': 'comp:make', title: uiText('comp.make.title', 'Save these as one reusable part: copies stay linked') } }] : []),
+      ...(sel.length > 1 && !sel.some(q => q.cpart) ? [{ text: uiText('comp.make', 'Make Component'), attrs: { 'data-act': 'comp:make', title: uiText('comp.make.title', 'Make a reusable part with linked copies') } }] : []),
       ...(canUngroup() ? [{ text: caption(captions["ui.ungroup"]), attrs: { 'data-act': 'ungroup', title: 'Ctrl+Shift+G' } }] : []),
       ...[['front', caption(captions["ui.bring.to.front"])], ['back', caption(captions["ui.send.to.back"])], ['dup', caption(captions["ui.duplicate"])], ['del', caption(captions["ui.delete"])]].map(([key, text]) => ({ text, attrs: { 'data-act': key } })),
     ];
-    after.push({ class: 'sec', rows: [{ kind: 'actions', class: 'btns', buttons }, { kind: 'hint', text: [turnable(sel) ? uiText('props.more.turn', 'Right-click for more: rotate, flip, arrange, distribute.') : rotatable(sel) ? uiText('props.more.flip', 'Right-click for more: flip, arrange, distribute.') : uiText('props.more', 'Right-click for more: arrange, distribute.')] }] });
+    after.push({ class: 'sec', rows: [{ kind: 'actions', class: 'btns', buttons }, { kind: 'hint', text: [turnable(sel) ? uiText('props.more.turn', 'Right-click: rotate, flip, arrange, distribute') : rotatable(sel) ? uiText('props.more.flip', 'Right-click: flip, arrange, distribute') : uiText('props.more', 'Right-click: arrange, distribute')] }] });
     const panel = sel.length === 1 && TD.panels[sel[0].type];
     propertyAfter = after;
     propertiesView = mountFrame(el, MainProperties, { defaults: false, title, fields, ...(named ? { named } : {}), before, after, ...(panel ? { panel: sel[0].type } : {}), geometry: sel.length === 1 && !!GEOM[sel[0].type] });
@@ -3862,7 +3901,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const pg = { ...state.doc.page };
     if (k === 'paper') { if (v === 'custom') { const G = pageGeom(); pg.w = G.W; pg.h = G.H; } pg.paper = v; }
     else { v = parseFloat(v); if (!isFinite(v) || v < 0) { renderProps(); return; } if (k === 'mt') pg.mt = pg.mb = v; else if (k === 'ml') pg.ml = pg.mr = v; else pg[k] = Math.max(1, v); }
-    if (!TD.pageFits(pg)) { showHint(uiText('page.noRoom', 'That leaves no room for text: keep at least 1 cm between the margins'), 2400, 'warn'); renderProps(); return; }
+    if (!TD.pageFits(pg)) { showHint(uiText('page.noRoom', 'Margins too wide: leave at least 1 cm for text'), 2400, 'warn'); renderProps(); return; }
     setSheetPage(pg);
   });
   propsEl0().addEventListener('click', (e: any) => {
@@ -3884,7 +3923,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     propertiesView.updateGeometry({ title: GEOM[s.type].some((g: any) => g[1] === 'deg') ? uiText('geom.title.deg', 'Geometry (TikZ cm / °)') : uiText('geom.title', 'Geometry (TikZ cm)'), rows: GEOM[s.type].map(([k, kind]: string[]) => {
       const e = ex[k] != null ? paramErr.get(s.id + ':' + k) : null;
       const gv = (s.type === 'arc' && k === 'ry' ? s.ry || s.r : s[k]) ?? 0;
-      const tip = ex[k] != null ? (e || `= ${toUnit(gv, kind)}${kind === 'deg' ? '°' : ' cm'}`) : k === 'tw' ? uiText('geom.tw.tip', 'Wrap width in cm (0 = no wrapping)') : k === 'th' ? uiText('geom.th.tip', 'Paragraph box height in cm (0 = grows with the text). Needs a wrap width.') : '';
+      const tip = ex[k] != null ? (e || `= ${toUnit(gv, kind)}${kind === 'deg' ? '°' : ' cm'}`) : k === 'tw' ? uiText('geom.tw.tip', 'Wrap width in cm (0 = no wrapping)') : k === 'th' ? uiText('geom.th.tip', 'Box height in cm (0 = fits the text) · needs a wrap width') : '';
       return row(k === 'tw' ? uiText('geom.tw', 'wrap width') : k === 'th' ? uiText('geom.th', 'box height') : s.type === 'arc' && k === 'r' ? 'rx' : k, { kind: 'input', value: ex[k] != null ? ex[k] : String(toUnit(gv, kind)), attrs: { type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', 'data-geom': k, 'data-kind': kind, 'data-step': kind === 'deg' ? 5 : 0.05, class: 'geomin' + (ex[k] != null ? ' ex' : '') + (e ? ' bad' : ''), ...(tip ? { title: tip } : {}) } });
     }) });
   }
@@ -4040,7 +4079,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (t.dataset.vname != null) {
       const from = t.dataset.vname, to = t.value.trim();
       if (to === from) return;
-      if (!TD.params.okName(to) || (home().vars && to in home().vars!)) { showHint(!TD.params.okName(to) ? uiText('hint.varName.bad', 'A name is letters, digits and _, starting with a letter (and not a function such as sin)') : uiText('hint.varName.taken', 'There is already a variable called {name}', { name: to }), 2400, 'error'); t.value = from; return; }
+      if (!TD.params.okName(to) || (home().vars && to in home().vars!)) { showHint(!TD.params.okName(to) ? uiText('hint.varName.bad', 'Use letters, digits, _ · start with a letter · not a function like sin') : uiText('hint.varName.taken', '{name} already exists', { name: to }), 2400, 'error'); t.value = from; return; }
       begin(); renameVar(from, to); render(); commit(); renderProps(); return;
     }
     if (t.dataset.geom) {
@@ -4277,7 +4316,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const t = Date.now();
     clipboard = { shapes: clone(list), n: 0, t };
     store.set(LS_CLIP, { shapes: clipboard.shapes, t, code });
-    navigator.clipboard.writeText(code).then(() => { codeFailed = 0; if (!state.sel.size) showHint(uiText('hint.copiedDiagramTikz', 'Copied the TikZ code of this diagram'), 1500, 'ok'); }, () => { codeFailed = t; });
+    navigator.clipboard.writeText(code).then(() => { codeFailed = 0; if (!state.sel.size) showHint(uiText('hint.copiedDiagramTikz', 'Copied the diagram’s TikZ'), 1500, 'ok'); }, () => { codeFailed = t; });
   }
   // ⌘V: what the system clipboard holds decides. A copy made in this app (in any of its windows) pastes its
   // shapes; anything else comes in through takeIn below. A browser that sends no paste event gets the shapes.
@@ -4321,14 +4360,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         return;
       }
       const tb = files.every(PIC_FILE) && tableFrom(html, text); // a spreadsheet's copy may carry a picture of the cells too
-      if (tb) { placeTable(tb, at, uiText('hint.pastedTable', 'Pasted as a table · double-click to edit it')); return; }
+      if (tb) { placeTable(tb, at, uiText('hint.pastedTable', 'Pasted as a table · double-click to edit')); return; }
     }
     // a picture copied from a file manager or a web page carries its file name or address as text too
     const nameOnly = !t || (!t.includes('\n') && (/^https?:\/\/\S+$/.test(t) || /^[^\s\\$]+\.\w{2,5}$/.test(t) || pics.some((f) => f.name === t)));
     if (pics.length && nameOnly) return takePictures(pics.map((f) => ({ blob: f, name: f.name })), at, docAt, place);
     if (t) return takeText(text, at, docAt, place);
     if (texts.length) { try { return takeText(await texts[0].text(), at, docAt, place); } catch (err: any) { showHint(uiText('hint.couldntReadFile', "Couldn't read {name}", { name: texts[0].name }), 2000, 'error'); return; } }
-    if (files.length) showHint(uiText('hint.cantUse', "Can't use {name}: drop a picture (PNG, JPEG, SVG, GIF, WebP) or a .tex file", { name: files[0].name }), 2600, 'error');
+    if (files.length) showHint(uiText('hint.cantUse', "Can’t use {name}: drop a PNG, JPEG, SVG, GIF, WebP or .tex", { name: files[0].name }), 2600, 'error');
   }
   const TABLE_FILE = (f: File) => /\.(csv|tsv|tab|xlsx|xlsm)$/i.test(f.name);
   /** cells copied from a spreadsheet or the Table workspace (HTML with tab-separated text), or a Markdown table: a table model */
@@ -4370,7 +4409,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const c = at || viewCentre(), G = TD.GRID;
     got.forEach((g, k) => state.sel.add(placeImage(g.pic, stemOf(g.name) || 'image', { x: c.x + k * G * 2, y: c.y + k * G * 2 }).id));
     commit(); render(); renderProps();
-    showHint(got.length > 1 ? uiText('hint.insertedPictures', 'Inserted {n} pictures', { n: got.length }) : uiText('hint.insertedPicture', 'Inserted the picture · the LaTeX names it {file}', { file: TYPES.image.fileName(selected()[0]) }), 2000, 'ok');
+    showHint(got.length > 1 ? uiText('hint.insertedPictures', 'Inserted {n} pictures', { n: got.length }) : uiText('hint.insertedPicture', 'Picture inserted · LaTeX name: {file}', { file: TYPES.image.fileName(selected()[0]) }), 2000, 'ok');
   }
   async function takeText(text: string, at: any, docAt?: number, place = placeOf()) {
     const P = TD.pasteIn, k = P.kind(text);
@@ -4463,7 +4502,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       fetch(uri).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((blob) => {
         if (!/^image\//.test(blob.type)) throw new Error('not a picture');
         takePictures([{ blob, name: decodeURIComponent((uri.split(/[?#]/)[0].split('/').pop() || 'image')) }], at, docAt, place);
-      }).catch(() => showHint(uiText('hint.siteBlocksCopy', "That site doesn't let its pictures be copied: save the picture, then drop the file"), 3000, 'error'));
+      }).catch(() => showHint(uiText('hint.siteBlocksCopy', "Site blocks copying: save the picture, then drop it"), 3000, 'error'));
       return;
     }
     takeIn(text, files, at, docAt, dt.getData('text/html') || '');
@@ -4509,8 +4548,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const combinable = () => { const sel = selected(); return sel.length > 1 && sel.every((s: any) => TD.canCombine && TD.canCombine(s)); };
   function combineSel(op: any) {
     const sel = selected();
-    if (sel.length < 2) return showHint(uiText('hint.combine.selectTwo', 'Select two or more closed shapes to combine'), 1500, 'warn');
-    if (!combinable()) return showHint(uiText('hint.combine.closedOnly', 'Combine works on closed shapes: rectangles, ellipses, closed polylines, filled symbols, regions'), 2200, 'warn');
+    if (sel.length < 2) return showHint(uiText('hint.combine.selectTwo', 'Select 2+ closed shapes'), 1500, 'warn');
+    if (!combinable()) return showHint(uiText('hint.combine.closedOnly', 'Closed shapes only: rectangles, ellipses, closed polylines, filled symbols, regions'), 2200, 'warn');
     const all = shapes(), list = sel.slice().sort((a: any, b: any) => all.indexOf(a) - all.indexOf(b));
     let res;
     try { res = TD.combineGeom(list, op); } catch (e: any) { console.error(e); res = null; }
@@ -4522,7 +4561,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     state.doc.shapes = [...rest.slice(0, pos), ...made, ...rest.slice(pos)];
     state.sel = new Set(made.map((s: any) => s.id));
     commit(); render(); renderProps();
-    showHint(made.length ? (made.length > 1 ? uiText('hint.combine.many', '{name}: {n} shapes', { name: combineName(op), n: made.length }) : uiText('hint.combine.one', '{name}: 1 shape', { name: combineName(op) })) : uiText('hint.combine.nothing', 'Nothing left: the shapes do not overlap that way'), 1500, made.length ? 'ok' : 'warn');
+    showHint(made.length ? (made.length > 1 ? uiText('hint.combine.many', '{name}: {n} shapes', { name: combineName(op), n: made.length }) : uiText('hint.combine.one', '{name}: 1 shape', { name: combineName(op) })) : uiText('hint.combine.nothing', 'Nothing left: the shapes don’t overlap that way'), 1500, made.length ? 'ok' : 'warn');
   }
   // ---------- groups ----------
   function groupIds(id: any) {
@@ -4591,7 +4630,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   function makeComponent() {
     const all = shapes(), list = selected().slice().sort((a: any, b: any) => all.indexOf(a) - all.indexOf(b));
-    if (list.length < 2) return showHint(uiText('hint.comp.selectTwo', 'Select two or more objects (or a group) to make a component'), 1800, 'warn');
+    if (list.length < 2) return showHint(uiText('hint.comp.selectTwo', 'Select 2+ objects or a group'), 1800, 'warn');
     const b = unionBox(list), G = TD.GRID, ox = Math.round((b.x + b.w / 2) / G) * G, oy = Math.round((b.y + b.h / 2) / G) * G;
     const used = new Set(all.filter((q: any) => q.type === 'comp').map((q: any) => q.cname));
     let k = 1; while (used.has('part' + k)) k++;
@@ -4599,7 +4638,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const inst = { id: uid(), type: 'comp', x: ox, y: oy, ref: uid(), cname: 'part' + k, def: TD.comp.defOf(list, ox, oy) };
     replaceWith(list, [inst]);
     commit(); render(); renderProps();
-    showHint(uiText('hint.comp.made', 'Made component {name}: duplicate it for linked copies, exported as a TikZ pic', { name: 'part' + k }), 2400, 'ok');
+    showHint(uiText('hint.comp.made', 'Made {name} · duplicate it for linked copies', { name: 'part' + k }), 2400, 'ok');
   }
   function openParts(inst: any, mark: any) {
     const P = TD.comp.placed(inst), idmap = new Map(), g = uid();
@@ -4613,12 +4652,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   function editComponent(inst: any) {
     if (!inst || inst.type !== 'comp') return;
     begin(); replaceWith([inst], openParts(inst, true)); commit(); render(); renderProps();
-    showHint(uiText('hint.comp.editing', 'Editing {name}: change its parts, then Save Component to update every copy', { name: inst.cname }), 2600, 'info');
+    showHint(uiText('hint.comp.editing', 'Editing {name} · Save Component updates every copy', { name: inst.cname }), 2600, 'info');
   }
   function detachComponent(inst: any) {
     if (!inst || inst.type !== 'comp') return;
     begin(); replaceWith([inst], openParts(inst, false)); commit(); render(); renderProps();
-    showHint(uiText('hint.comp.detached', 'Detached: plain shapes, no longer linked'), 1500, 'ok');
+    showHint(uiText('hint.comp.detached', 'Detached: now plain shapes'), 1500, 'ok');
   }
   function saveComponent(ref: any) {
     const list = shapes().filter((q: any) => q.cpart && q.cpart.ref === ref);
@@ -4636,11 +4675,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (one) {
       const n = shapes().filter((q: Shape) => q.type === 'comp' && q.ref === one.ref).length;
       return [section(uiText('comp.section', 'Component'), [{ ...row(captions["ui.name"], { kind: 'input', value: one.cname || '', attrs: { type: 'text', id: 'pCname', 'data-cname': '', spellcheck: 'false', autocomplete: 'off' } }), labelFor: 'pCname' },
-        { kind: 'actions', class: 'btns', buttons: [{ text: uiText('comp.editParts', 'Edit Parts'), attrs: { 'data-act': 'comp:edit', title: uiText('comp.editParts.title', 'Open the parts to change them; Save Component then updates every copy') } }, { text: uiText('comp.detach', 'Detach'), attrs: { 'data-act': 'comp:detach', title: uiText('comp.detach.title', 'Turn this copy into plain shapes, no longer linked') } }] },
-        { kind: 'hint', text: [uiText('comp.exportPic', '{lead} The export defines it once as a TikZ pic, ', { lead: n > 1 ? uiText('comp.linkedCopies', '{n} linked copies in this diagram.', { n }) : uiText('comp.dupForCopies', 'Duplicate it for linked copies.') }), { code: `\\pic at (x,y) {${TD.comp.picBase(one.cname)}}` }, '.'] }], 'sec')];
+        { kind: 'actions', class: 'btns', buttons: [{ text: uiText('comp.editParts', 'Edit Parts'), attrs: { 'data-act': 'comp:edit', title: uiText('comp.editParts.title', 'Edit the parts · Save Component updates every copy') } }, { text: uiText('comp.detach', 'Detach'), attrs: { 'data-act': 'comp:detach', title: uiText('comp.detach.title', 'Make this copy plain, unlinked shapes') } }] },
+        { kind: 'hint', text: [uiText('comp.exportPic', '{lead} · Exported as ', { lead: n > 1 ? uiText('comp.linkedCopies', '{n} linked copies', { n }) : uiText('comp.dupForCopies', 'Duplicate it for linked copies') }), { code: `\\pic at (x,y) {${TD.comp.picBase(one.cname)}}` }, '.'] }], 'sec')];
     }
     const c = sel.find(q => q.cpart);
-    return c ? [section(uiText('comp.section', 'Component'), [{ kind: 'actions', class: 'btns', buttons: [{ text: uiText('comp.save', 'Save Component'), attrs: { 'data-act': 'comp:save', title: uiText('comp.save.title', 'Write these parts back to {name} and every linked copy', { name: c.cpart.name }) } }] }, { kind: 'hint', text: [uiText('comp.editingHint', 'Editing {name}. Save writes every shape of this group back to the component.', { name: c.cpart.name })] }], 'sec')] : [];
+    return c ? [section(uiText('comp.section', 'Component'), [{ kind: 'actions', class: 'btns', buttons: [{ text: uiText('comp.save', 'Save Component'), attrs: { 'data-act': 'comp:save', title: uiText('comp.save.title', 'Update {name} and every linked copy', { name: c.cpart.name }) } }] }, { kind: 'hint', text: [uiText('comp.editingHint', 'Editing {name} · Save updates the component', { name: c.cpart.name })] }], 'sec')] : [];
   }
   function compLibrary(): FormSection[] {
     const seen = new Map<string, { name: string; n: number }>();
@@ -4732,7 +4771,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     groupIndex = n ? groupsOf() : null;
     rowCaptions = { eyeT: caption(captions["ui.show"]), eyeF: caption(captions["ui.hide"]), lockT: caption(captions["ui.unlock"]), lockF: caption(captions["ui.lock"]) };
     try {
-      renderSvelteView(layersEl, LayerList, { rows: n ? layerRows().map(layerRow) : [], empty: uiText('layers.empty', 'Shapes you draw are listed here, the top one first.'),
+      renderSvelteView(layersEl, LayerList, { rows: n ? layerRows().map(layerRow) : [], empty: uiText('layers.empty', 'Shapes appear here, top first'),
         renaming: layerRenaming, nameLabel: uiText('layers.name', 'Layer name'), rename: layerRename,
         renameEnd: () => { layerRenameHeld = false; layerRenaming = null; layersKey = ''; render(); renderProps(); } } satisfies LayerListModel);
     } finally { groupIndex = null; rowCaptions = null; }
@@ -5036,7 +5075,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     }
     commit(); render(); renderGeom();
   }
-  const outputWait = () => uiText('output.waitForRendering', 'Rendering is still in progress. Wait until it finishes before printing or exporting.');
+  const outputWait = () => uiText('output.waitForRendering', 'Still rendering: wait, then print or export');
   // Probe only the selected objects, including nested labels. Force deferred
   // compilation so checking an offscreen/cold object cannot block the UI.
   function outputReady(list?: any[]): boolean {
@@ -5242,10 +5281,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const p = JSON.parse(json); p.name = leafOf(p.name);
     const url = shareBase() + '#' + SHARE_KEY + (await packShare(JSON.stringify(p, shareNum)));
     if (url.length > SHARE_MAX) {
-      TD.alert(uiText('dlg.shareTooLarge.title', 'Too large to share as a link'), uiText('dlg.shareTooLarge.body', '"{name}" needs a link of {k}k characters; links are kept under {max}k so browsers, chat apps and firewalls don\'t cut them off. Save it to a .diagramtex file and send the file instead.', { name: leafOf(it.name), k: Math.ceil(url.length / 1000), max: SHARE_MAX / 1000 }));
+      TD.alert(uiText('dlg.shareTooLarge.title', 'Too large to share as a link'), uiText('dlg.shareTooLarge.body', '"{name}" needs a {k}k-character link (limit {max}k). Send the .diagramtex file instead.', { name: leafOf(it.name), k: Math.ceil(url.length / 1000), max: SHARE_MAX / 1000 }));
       return;
     }
-    try { await navigator.clipboard.writeText(url); showHint(uiText('hint.shareCopied', 'Share link copied ({n} characters). Whoever opens it gets their own copy of "{name}".', { n: url.length.toLocaleString(), name: leafOf(it.name) }), 3200, 'ok'); }
+    try { await navigator.clipboard.writeText(url); showHint(uiText('hint.shareCopied', 'Link copied ({n} characters) · opens as their own copy of "{name}"', { n: url.length.toLocaleString(), name: leafOf(it.name) }), 3200, 'ok'); }
     catch (e: any) { TD.prompt(uiText('dlg.shareLink.title', 'Share Link'), url, { ok: caption(captions["ui.done"]), cancel: null }); }
   }
   // Open the file in a share link as a new file. The same link opened again opens the copy made the
@@ -5259,7 +5298,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const text = await unpackShare(h.slice(SHARE_KEY.length));
       p = parseProject(text, 'Shared');
       if (!p) throw new Error('it holds no DiagramTeX file');
-    } catch (e: any) { TD.alert(uiText('dlg.sharedFailed.title', "Couldn't open the shared file"), uiText('dlg.sharedFailed.body', 'This share link is damaged or cut short ({error}). Ask for the link again, or for the .diagramtex file.', { error: e.message })); return true; }
+    } catch (e: any) { TD.alert(uiText('dlg.sharedFailed.title', "Couldn't open the shared file"), uiText('dlg.sharedFailed.body', 'Link damaged or cut short ({error}). Ask for it again, or for the .diagramtex file.', { error: e.message })); return true; }
     const same = projectJson(p);
     for (const x of index()) {
       if (leafOf((x as any).name) !== p.name) continue;
@@ -5270,7 +5309,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const name = index().some((x) => (x as any).name === p.name) ? copyName(p.name) : p.name;
     if (p.kind === 'page') newDoc(name, null, null, null, p.page, 'page', p.sheet);
     else { newDoc(name, null, null, p.blocks, p.page, p.kind); zoomFit(); }
-    showHint(uiText('hint.openedShared', 'Opened the shared file "{name}". It is now saved in this browser.', { name }), 3000, 'ok');
+    showHint(uiText('hint.openedShared', 'Opened "{name}" · saved in this browser', { name }), 3000, 'ok');
     return true;
   }
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#' + SHARE_KEY)) { setQuick(false); setTable(false); openShared(); } });
@@ -5473,7 +5512,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       case 'copy': {
         docClip = docJson(id);
         if (!docClip) break;
-        navigator.clipboard.writeText(docClip).then(() => showHint(uiText('hint.copiedFile', 'Copied "{name}"', { name: it.name }), 1000, 'ok'), () => showHint(uiText('hint.copiedFileTab', 'Copied "{name}" (in this tab only)', { name: it.name }), 1400, 'ok'));
+        navigator.clipboard.writeText(docClip).then(() => showHint(uiText('hint.copiedFile', 'Copied "{name}"', { name: it.name }), 1000, 'ok'), () => showHint(uiText('hint.copiedFileTab', 'Copied "{name}" (this tab only)', { name: it.name }), 1400, 'ok'));
         break;
       }
       case 'paste': pasteDoc(); break;
@@ -5484,7 +5523,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       case 'latex': case 'tikz': case 'html': case 'print': openFirst(); runCmd(a); break;
       case 'image': {
         openFirst();
-        if (state.mode === 'document') { showHint(uiText('hint.imageNeedsDiagram', 'Image export works on a diagram: switch to Diagram view first'), 2000, 'warn'); break; }
+        if (state.mode === 'document') { showHint(uiText('hint.imageNeedsDiagram', 'Switch to Diagram view to export an image'), 2000, 'warn'); break; }
         if (expOpts.fmt === 'html') expOpts.fmt = 'png'; // "Image…" opens on a picture format
         requestAnimationFrame(() => openExport($('#btnExport')));
         break;
@@ -5636,10 +5675,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
           saveNow();
           // without the File System Access API there is no file to keep in step, so remind people to keep one
           const key = isMac ? '⇧⌘S' : 'Ctrl+Shift+S';
-          if (!DS?.active) { showHint(uiText('hint.autosaveNone', 'This browser can’t autosave — {key} saves to a file', { key }), 3000, 'warn'); return; }
-          const msg = uiText('hint.autosaved', 'Autosaved in this browser — {key} saves to a file', { key });
+          if (!DS?.active) { showHint(uiText('hint.autosaveNone', 'Can’t autosave here — {key} saves to a file', { key }), 3000, 'warn'); return; }
+          const msg = uiText('hint.autosaved', 'Autosaved in browser — {key} saves to a file', { key });
           if (TD.files.can) showHint(msg, 1500, 'ok');
-          else showHint(uiText('hint.autosaved.remind', '{msg}\nRemember to occasionally save to file to prevent accidental losses.', { msg }), 4000, 'ok');
+          else showHint(uiText('hint.autosaved.remind', '{msg}\nSave to a file now and then', { msg }), 4000, 'ok');
         }
         return;
       }
@@ -5756,8 +5795,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     updateBlockNav();
     const board = state.mode === 'board';
     // what the Export panel offers in this view (expFmts)
-    $('#btnExport').title = state.mode === 'document' ? uiText('top.export.document', 'Export the document as a PDF or a web page') : state.mode === 'page' ? uiText('top.export.page', 'Export the page as PNG (choose DPI), SVG, PDF or a web page') : board ? uiText('top.export.board', 'Export this whiteboard as PNG (choose DPI), SVG, PDF or a web page') : uiText('top.export.diagram', 'Export this diagram as PNG (choose DPI), SVG, PDF or a web page');
-    $('#btnTikz').title = state.mode === 'page' ? uiText('top.tikz.page', 'LaTeX for this page, to copy or download (Ctrl+E)') : board ? uiText('top.tikz.board', 'LaTeX code for this whiteboard or the whole document, to copy or download (Ctrl+E)') : caption(captions["ui.latex.code.for.this.diagram.or.the.whole.document.to.copy.or.download.ctrl.e"]);
+    $('#btnExport').title = state.mode === 'document' ? uiText('top.export.document', 'Export as PDF or web page') : state.mode === 'page' ? uiText('top.export.page', 'Export page as PNG, SVG, PDF or web page') : board ? uiText('top.export.board', 'Export board as PNG, SVG, PDF or web page') : uiText('top.export.diagram', 'Export diagram as PNG, SVG, PDF or web page');
+    $('#btnTikz').title = state.mode === 'page' ? uiText('top.tikz.page', 'LaTeX for this page (Ctrl+E)') : board ? uiText('top.tikz.board', 'LaTeX for this board or document (Ctrl+E)') : caption(captions["ui.latex.code.for.this.diagram.or.the.whole.document.to.copy.or.download.ctrl.e"]);
     undoButtons();
     updateSnapButton();
     $('#stage').classList.toggle('hide-grid', !state.grid);
@@ -5766,6 +5805,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     updateStatus();
   }
   function toggleGrid() { state.grid = !state.grid; savePrefs(); updateTopbar(); }
+  // the Document's page boundary (page.boundary), on or off from either view of a Classic file (⌘K); one undo step
+  function togglePageBoundary() {
+    if (state.doc.kind === 'page' || state.doc.kind === 'board' || inTool()) return;
+    const on = state.doc.page.boundary === false;
+    if (state.mode === 'document') TD.docview?.setPage({ boundary: on });
+    else { begin(); if (on) delete state.doc.page.boundary; else state.doc.page.boundary = false; commit(); render(); scheduleSave(); }
+    showHint(on ? uiText('hint.boundaryOn', 'Page boundary on: big diagrams shrink to fit the margins') : uiText('hint.boundaryOff', 'Page boundary off: diagrams keep their true size'), 2400, 'ok');
+  }
   // In Document view the buttons work on the page's own steps (src/application/doc-history.ts).
   function undoButtons() {
     const doc = state.mode === 'document';
@@ -5790,7 +5837,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     });
     f.addEventListener('change', () => {
       const n = parseFloat(f.value.replace(/[°\s]|deg/g, '').replace(',', '.')), ax = [...state.gridAxes];
-      if (Number.isFinite(n)) { ax[i] = n; if (!setGridAxes(ax[0], ax[1])) showHint(uiText('ui.gridAxes.same', 'The two axes must point different ways'), 2000, 'warn'); }
+      if (Number.isFinite(n)) { ax[i] = n; if (!setGridAxes(ax[0], ax[1])) showHint(uiText('ui.gridAxes.same', 'Axes must point different ways'), 2000, 'warn'); }
       f.value = fmtAngle(state.gridAxes[i]);
     });
     f.addEventListener('blur', () => { f.value = fmtAngle(state.gridAxes[i]); });
@@ -5961,7 +6008,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     ];
     const dirLabel = (by: SortBy, d: 'asc' | 'desc') => caption(by === 'name' ? (d === 'asc' ? captions["ui.a.to.z"] : captions["ui.z.to.a"])
       : by === 'custom' ? (d === 'asc' ? captions["ui.ascending"] : captions["ui.descending"]) : (d === 'asc' ? captions["ui.oldest.first"] : captions["ui.newest.first"]));
-    const sortTitle = () => fileSort.by === 'custom' ? uiText('files.sortTitle.custom', 'Sort: custom order (drag to rearrange)')
+    const sortTitle = () => fileSort.by === 'custom' ? uiText('files.sortTitle.custom', 'Sort: custom (drag to reorder)')
       : uiText('files.sortTitle', 'Sort: {by}, {dir}', { by: caption(BY.find((b) => b[0] === fileSort.by)![1]).toLowerCase(), dir: dirLabel(fileSort.by, fileSort.dir).toLowerCase() });
     const fill = () => { btn.title = sortTitle(); btn.classList.toggle('on', fileSort.by !== 'custom'); };
     let timer = 0, pinned = false, open = false;
@@ -6030,13 +6077,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (name) diskWritten(id, edit);
       if (name) showHint(uiText('hint.savedTo', 'Saved to {file}', { file: name }), 1200, 'ok');
     } catch (e: any) {
-      showHint(uiText('hint.saveFailed', "Couldn't save the file ({error}). Downloaded a copy instead.", { error: e.message }), 3500, 'error');
+      showHint(uiText('hint.saveFailed', "Couldn’t save ({error}) · downloaded a copy", { error: e.message }), 3500, 'error');
       download(fileName(), text, FILE_TYPE);
     }
     if (id === state.docId) showSaveState();
   }
   const { validShapes, dropRetired, dropRetiredDoc } = TD.projectFiles;
-  const retiredHint = (n: any) => n && showHint(n > 1 ? uiText('hint.retired.many', 'Removed {n} 3D sketches: no longer supported. Use 3D Geometry instead.', { n }) : uiText('hint.retired.one', 'Removed 1 3D sketch: no longer supported. Use 3D Geometry instead.'), 5000, 'warn');
+  const retiredHint = (n: any) => n && showHint(n > 1 ? uiText('hint.retired.many', 'Removed {n} old 3D sketches · use 3D Geometry', { n }) : uiText('hint.retired.one', 'Removed an old 3D sketch · use 3D Geometry'), 5000, 'warn');
   const baseName = (n: any) => n.replace(/(\.diagramtex|(\.page|\.board)?\.json)$/i, '');
   // Open a file from disk: a project file opens as a file of the app (linked to the file on disk when the
   // browser hands over a handle), anything else goes to the LaTeX import.
@@ -6054,9 +6101,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       return true;
     } catch (err: any) {
       // what went wrong, not only that it did
-      const why = err.code === 'newer' ? uiText('dlg.openFailed.newer', 'It was saved by a newer version of DiagramTeX (file version {version}). Reload the app to get the latest version, then open it again.', { version: err.version })
-        : err.code === 'unknown' ? uiText('dlg.openFailed.unknown', "It holds objects this version of DiagramTeX doesn't know: {types}. If it comes from a newer version, reload the app to get the latest one, then open it again.", { types: err.types.join(', ') })
-        : uiText('dlg.openFailed.invalid', "It isn't a DiagramTeX file, or it is damaged: its contents aren't a drawing DiagramTeX can read.");
+      const why = err.code === 'newer' ? uiText('dlg.openFailed.newer', 'Saved by a newer DiagramTeX (file version {version}). Reload the app, then open it again.', { version: err.version })
+        : err.code === 'unknown' ? uiText('dlg.openFailed.unknown', "Unknown objects: {types}. If it’s from a newer version, reload the app and open it again.", { types: err.types.join(', ') })
+        : uiText('dlg.openFailed.invalid', "Not a DiagramTeX file, or it’s damaged");
       await TD.alert(uiText('dlg.openFailed.title', 'Couldn\'t open "{name}"', { name }), why); return false;
     }
   }
@@ -6069,7 +6116,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (id !== state.docId) openDoc(id);
       if (!fresh) { showHint(uiText('hint.isOpen', '"{name}" is open', { name }), 1200, 'info'); return; }
       if (diskDirty.has(id) &&
-        !(await TD.confirm(uiText('dlg.changedOnDisk.title', '"{name}" changed on disk', { name }), uiText('dlg.changedOnDisk.body', 'This file also has changes that are not saved to it. Replace them with the version on disk?'), { ok: uiText('dlg.changedOnDisk.ok', 'Use the Version on Disk') }))) return;
+        !(await TD.confirm(uiText('dlg.changedOnDisk.title', '"{name}" changed on disk', { name }), uiText('dlg.changedOnDisk.body', 'Discard unsaved changes and use the version on disk?'), { ok: uiText('dlg.changedOnDisk.ok', 'Use the Version on Disk') }))) return;
       await takeDisk(id, text, name);
     } finally { diskLook.busy = false; }
   }
@@ -6088,7 +6135,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   async function diskConflict(id: any, disk: string): Promise<'overwrite' | 'cancel'> {
     const file = TD.files.fileOf(id)?.name || fileName();
     const a = await TD.ask(uiText('dlg.diskConflict.title', '"{file}" changed on disk', { file }),
-      uiText('dlg.diskConflict.body', 'Something else saved it after it was last saved here. Save over it, or open the version on disk? The one replaced is kept in this file’s version history.'),
+      uiText('dlg.diskConflict.body', 'Saved elsewhere since your last save. Save over it, or open the disk version? The replaced one stays in version history.'),
       { ok: uiText('dlg.diskConflict.over', 'Save Over It'), alt: uiText('dlg.diskConflict.open', 'Open Disk Version') });
     if (a === 'ok') {
       const p = parseProject(disk, baseName(file));
@@ -6184,7 +6231,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const html = await TD.docToHtml(body);
       job.done(); // the file's landing says the rest
       await out(slug() + '.html', html, 'text/html');
-      if (TD.mathFontsLinked) showHint(uiText('hint.htmlFontsOnline', 'Saved. Maths fonts could not be embedded, so the file loads them online.'), 3200, 'warn');
+      if (TD.mathFontsLinked) showHint(uiText('hint.htmlFontsOnline', 'Saved · maths fonts load online'), 3200, 'warn');
     }
     catch (e: any) { job.fail(uiText('hint.htmlFailed', 'Could not build the HTML file: {error}', { error: e.message }), 3000); }
   }
@@ -6278,7 +6325,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const doc = state.doc, block = doc.blocks[doc.active];
     if (doc.kind !== 'classic' || block?.type !== 'diagram') return;
     const name = await TD.prompt(uiText('ui.renameDiagram', 'Rename diagram'), block.name || '', {
-      ok: caption(captions["ui.save"]), placeholder: uiText('diagram.name.placeholder', 'Diagram name (empty for automatic numbering)'),
+      ok: caption(captions["ui.save"]), placeholder: uiText('diagram.name.placeholder', 'Diagram name (empty: auto number)'),
     });
     if (name === null || state.doc !== doc || home() !== block) return;
     begin();
@@ -6435,8 +6482,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const out = createExportWriter(TD.files, () => state.docId, (o) => {
     if (o.kind === 'saved') showHint(uiText('hint.savedIn', 'Saved {file} to {folder}', { file: o.name, folder: o.folder }), 1800, 'ok');
     else if (o.kind === 'downloaded') showHint(uiText('hint.downloaded', 'Downloaded {file}', { file: o.name }), 1800, 'ok');
-    else if (o.kind === 'folderFailed') showHint(uiText('hint.folderSaveFailed', "Couldn't save to {folder} ({error}). Downloaded instead.", { folder: o.folder, error: o.error }), 3500, 'error');
-    else showHint(uiText('hint.noFolderAccess', 'No access to {folder}. Downloaded instead.', { folder: o.folder }), 3000, 'warn');
+    else if (o.kind === 'folderFailed') showHint(uiText('hint.folderSaveFailed', "Couldn’t save to {folder} ({error}) · downloaded instead", { folder: o.folder, error: o.error }), 3500, 'error');
+    else showHint(uiText('hint.noFolderAccess', 'No access to {folder} · downloaded instead', { folder: o.folder }), 3000, 'warn');
   });
   // Ask for the export folder's access while the click is fresh, before slow work.
   const askDir = () => (TD.files.dirOf(state.docId) ? TD.files.exportDir(state.docId) : null);
@@ -6482,23 +6529,23 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const go = (label: string): ExportAction => ({ label, primary: true, attrs: { 'data-ego': '' }, onclick: () => { closeExport(); if (expFmt() === 'html') exportHtml(); else if (expFmt() === 'pdf' && expRender !== 'shown') void exportTexPdf(expRender); else if (state.mode === 'document') printShown(); else runExport(); } });
     // a PDF made by LaTeX in this browser, where an engine runs: the choice, and what it makes
     const renderRow = (): ExportRow[] => expEngines.length ? [{ kind: 'select', id: 'expRender', label: uiText('exp.render', 'Render'),
-      title: uiText('exp.render.title', 'As shown: the PDF of what you see here. pdfLaTeX or XeLaTeX: the file’s LaTeX compiled in this browser'),
+      title: uiText('exp.render.title', 'As shown: what you see · pdfLaTeX/XeLaTeX: compile the LaTeX here'),
       value: expRender, options: [{ value: 'shown', label: uiText('print.asShown', 'As shown') }, ...expEngines.map((e) => ({ value: e, label: ENGINE_NAME[e] }))],
       onchange: (v) => { expRender = v as typeof expRender; renderExpPop(); } }] : [];
-    const texRows = (): ExportRow[] => [{ kind: 'note', text: uiText('exp.texNote', 'The file’s LaTeX compiled with {engine} here, in this browser, as the PDF LaTeX makes it.', { engine: ENGINE_NAME[expRender as TexEngine] }) },
+    const texRows = (): ExportRow[] => [{ kind: 'note', text: uiText('exp.texNote', 'Compiles the LaTeX with {engine} in this browser', { engine: ENGINE_NAME[expRender as TexEngine] }) },
       // pdfLaTeX for a Thai file: it sets the Thai, but XeLaTeX sets it best
-      ...(expRender === 'pdflatex' && expEngines.includes('xelatex') && thaiFile(state.doc) ? [{ kind: 'note', warn: true, text: uiText('tex.thaiBest', 'This file has Thai: XeLaTeX sets it best, its Latin letters in the Thai font too.') } as ExportRow] : []), ...dirRow()];
+      ...(expRender === 'pdflatex' && expEngines.includes('xelatex') && thaiFile(state.doc) ? [{ kind: 'note', warn: true, text: uiText('tex.thaiBest', 'Thai text: XeLaTeX sets it best') } as ExportRow] : []), ...dirRow()];
     const texGo = () => go(TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: 'PDF' }) : uiText('exp.download', 'Download {fmt}', { fmt: 'PDF' }));
     const formats = expFmts().map(([value, label]) => ({ value, label }));
     let model: ExportPanelModel;
     if (fmt === 'html') {
       model = { head: state.doc.kind === 'classic' ? uiText('exp.h.document', 'Export document') : uiText('exp.h.file', 'Export file'), formats, format: fmt, onformat: setFmt,
-        rows: [{ kind: 'note', text: uiText('exp.htmlNote', 'The whole file as one self-contained page (.html), with fonts and pictures embedded. Opens in any browser, even offline.') }, ...dirRow()],
+        rows: [{ kind: 'note', text: uiText('exp.htmlNote', 'One self-contained .html page · opens in any browser, even offline') }, ...dirRow()],
         actions: [go(TD.files.dirOf(state.docId) ? uiText('exp.saveWeb', 'Save web page') : uiText('exp.downloadWeb', 'Download web page'))] };
     } else if (state.mode === 'document') {
       // the document's PDF is the print of its pages: vector, selectable text, no flattening
       model = { head: uiText('exp.h.document', 'Export document'), formats, format: fmt, onformat: setFmt,
-        rows: [...renderRow(), ...(expRender !== 'shown' ? texRows() : [{ kind: 'note', bold: uiText('exp.saveAsPdf', 'Save as PDF'), text: uiText('exp.pdfNote', 'Vector PDF with selectable text. In the print window, choose {b} as the destination.', { b: '\u0000' }) } as ExportRow])],
+        rows: [...renderRow(), ...(expRender !== 'shown' ? texRows() : [{ kind: 'note', bold: uiText('exp.saveAsPdf', 'Save as PDF'), text: uiText('exp.pdfNote', 'Vector PDF, selectable text · in the print window, choose {b}', { b: '\u0000' }) } as ExportRow])],
         actions: [expRender !== 'shown' ? texGo() : go(uiText('exp.savePdf', 'Save PDF…'))] };
     } else if (o.fmt === 'pdf' && expRender !== 'shown') {
       model = { head: state.mode === 'page' ? uiText('exp.h.page', 'Export page') : state.mode === 'board' ? uiText('exp.h.board', 'Export whiteboard') : uiText('exp.h.diagram', 'Export diagram'),
@@ -6513,18 +6560,18 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const B = '\u0000';
       const rows: ExportRow[] = [];
       if (o.fmt === 'pdf') rows.push(...renderRow());
-      if (o.fmt === 'pdf') rows.push({ kind: 'switch', id: 'expFlat', label: uiText('exp.flatten', 'Flatten'), title: uiText('exp.flatten.title', 'Pages as images at a set DPI, instead of vector with selectable text'), checked: flat,
+      if (o.fmt === 'pdf') rows.push({ kind: 'switch', id: 'expFlat', label: uiText('exp.flatten', 'Flatten'), title: uiText('exp.flatten.title', 'Pages as images at the set DPI'), checked: flat,
         onchange: (on) => { expOpts.flat = on; saveExpOpts(); setTimeout(renderExpPop, 220); } }); // after the knob slides
       if (raster) rows.push({ kind: 'dpi', label: uiText('exp.resolution', 'Resolution'), value: dpi, presets: DPIS, onchange: (v) => { expOpts[expOpts.fmt === 'pdf' ? 'flatDpi' : 'dpi'] = v; saveExpOpts(); renderExpPop(); } },
         { kind: 'meta', text: dim + (srcs.length > 1 ? ' ' + (o.fmt === 'pdf' ? uiText('exp.perPage.pages', 'per page · {n} pages', { n: srcs.length }) : uiText('exp.perPage.files', 'per page · {n} files', { n: srcs.length })) : ''), aside: cm });
       else rows.push({ kind: 'meta', text: uiText('exp.vector', 'Vector, scales to any size'), aside: cm });
       // said here, before the export, not after it fails: the largest DPI that works instead
       const tooBig = raster && srcs.length > 0 && srcs.some((s: any) => !rasterFits(Math.round(s.vb[2] * sc), Math.round(s.vb[3] * sc)));
-      if (tooBig) rows.push({ kind: 'error', text: uiText('exp.tooLarge', 'Too large for the browser to draw at {dpi} DPI. Choose {max} DPI or less.', { dpi, max: Math.max(1, maxDpi(srcs)) }) });
+      if (tooBig) rows.push({ kind: 'error', text: uiText('exp.tooLarge', 'Too large at {dpi} DPI · choose {max} DPI or less', { dpi, max: Math.max(1, maxDpi(srcs)) }) });
       if (o.fmt === 'png' && state.mode !== 'page') rows.push({ kind: 'check', id: 'expTr', label: uiText('exp.transparent', 'Transparent background'), checked: o.transparent, onchange: (on) => { expOpts.transparent = on; saveExpOpts(); } });
-      if (flat) rows.push({ kind: 'note', text: srcs.length > 1 ? uiText('exp.flatNote.page', "Each page becomes one image; text can't be selected.") : uiText('exp.flatNote.sheet', "Each sheet becomes one image; text can't be selected.") });
+      if (flat) rows.push({ kind: 'note', text: srcs.length > 1 ? uiText('exp.flatNote.page', "Each page becomes an image; no selectable text") : uiText('exp.flatNote.sheet', "The sheet becomes an image; no selectable text") });
       if (o.fmt === 'pdf' && !flat) rows.push({ kind: 'note', bold: uiText('exp.saveAsPdf', 'Save as PDF'),
-        text: srcs.length > 1 ? uiText('exp.pdfNote.pages', 'Vector PDF with selectable text, {n} pages. In the print window, choose {b} as the destination.', { n: srcs.length, b: B }) : uiText('exp.pdfNote', 'Vector PDF with selectable text. In the print window, choose {b} as the destination.', { b: B }) });
+        text: srcs.length > 1 ? uiText('exp.pdfNote.pages', 'Vector PDF, {n} pages, selectable text · in the print window, choose {b}', { n: srcs.length, b: B }) : uiText('exp.pdfNote', 'Vector PDF, selectable text · in the print window, choose {b}', { b: B }) });
       else rows.push(...dirRow());
       model = { head, formats, format: o.fmt, onformat: setFmt, rows,
         actions: [{ ...go(o.fmt === 'pdf' && !flat ? uiText('exp.savePdf', 'Save PDF…') : TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: o.fmt.toUpperCase() }) : uiText('exp.download', 'Download {fmt}', { fmt: o.fmt.toUpperCase() })), disabled: tooBig }] };
@@ -6536,7 +6583,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (!TD.files.can) return [];
     const f = TD.files.dirOf(state.docId);
     return [{ kind: 'dir', label: uiText('exp.saveTo', 'Save to'), folder: f ? f.name : uiText('exp.downloads', 'Downloads'),
-      title: f ? uiText('exp.dir.title', 'Exports of this file go to the folder {folder}, replacing files of the same name. Click to pick another folder.', { folder: f.name }) : uiText('exp.dir.none', 'Exports are downloaded. Click to pick a folder for this file’s exports instead.'),
+      title: f ? uiText('exp.dir.title', 'Exports go to {folder}, replacing same-named files · click to change', { folder: f.name }) : uiText('exp.dir.none', 'Exports download · click to pick a folder'),
       onpick: () => { TD.files.pickDir(state.docId).then(renderExpPop, (err: any) => showHint(uiText('hint.folderFailed', "Couldn't use that folder ({error})", { error: err.message }), 2500, 'error')); },
       clear: f ? { title: uiText('exp.dirClear', 'Download exports instead'), onclick: () => { TD.files.clearDir(state.docId).then(renderExpPop); } } : undefined }];
   }
@@ -6583,8 +6630,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const engines = await texEnginesHere();
     if (engines.length) {
       // pdfLaTeX for a Thai file: said while it is the one chosen
-      const thai = thaiFile(state.doc) && engines.includes('xelatex') ? uiText('tex.thaiBest', 'This file has Thai: XeLaTeX sets it best, its Latin letters in the Thai font too.') : null;
-      const pick = await TD.choose(uiText('print.title', 'Print'), uiText('print.how.msg', 'As shown prints what you see here. pdfLaTeX and XeLaTeX compile the file’s LaTeX in this browser and print that PDF.'),
+      const thai = thaiFile(state.doc) && engines.includes('xelatex') ? uiText('tex.thaiBest', 'Thai text: XeLaTeX sets it best') : null;
+      const pick = await TD.choose(uiText('print.title', 'Print'), uiText('print.how.msg', 'As shown: prints what you see · pdfLaTeX/XeLaTeX: compiles the LaTeX here, then prints'),
         [uiText('print.asShown', 'As shown'), ...engines.map((e) => ENGINE_NAME[e])], { ok: uiText('print.go', 'Print'), choiceLabel: uiText('print.renderWith', 'Render with'),
           choiceNotes: [null, ...engines.map((e) => (e === 'pdflatex' ? thai : null))] });
       if (pick == null) return;
@@ -6651,10 +6698,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const first = (c: any) => { const l = String(c).split('\n').find((x) => x.trim() && !/^\s*%/.test(x)) || ''; return l.trim().length > 60 ? l.trim().slice(0, 59) + '…' : l.trim(); };
     msg.classList.add('report');
     renderSvelteView(msg, ImportReport, {
-      unresolved: unresolved ? (unresolved === 1 ? uiText('imp.unresolved.one', '1 section has unresolved layout or no preview. Its source is preserved; it is not converted to shapes.') : uiText('imp.unresolved.many', '{n} sections have unresolved layout or no preview. Their source is preserved; they are not converted to shapes.', { n: unresolved })) : undefined,
+      unresolved: unresolved ? (unresolved === 1 ? uiText('imp.unresolved.one', '1 section has no layout or preview · kept as code') : uiText('imp.unresolved.many', '{n} sections have no layout or preview · kept as code', { n: unresolved })) : undefined,
       lint: TD.lint ? TD.lint(lintSource) : [],
       summary: [n === 1 ? uiText('imp.shapes.one', '1 shape') : uiText('imp.shapes.many', '{n} shapes', { n }),
-        nConv ? (nConv === 1 ? uiText('imp.conv.one', "1 statement converted to shapes as drawn: what isn't read below is left out") : uiText('imp.conv.many', "{n} statements converted to shapes as drawn: what isn't read below is left out", { n: nConv })) : '',
+        nConv ? (nConv === 1 ? uiText('imp.conv.one', "1 statement converted to shapes · unread parts below are dropped") : uiText('imp.conv.many', "{n} statements converted to shapes · unread parts below are dropped", { n: nConv })) : '',
         nCode ? (nCode === 1 ? uiText('imp.preserved.one', '1 statement preserved as TikZ code') : uiText('imp.preserved.many', '{n} statements preserved as TikZ code', { n: nCode })) : ''].filter(Boolean).join(' · '),
       rows: kept.slice(0, 40).map((k) => ({ line: k.line ? uiText('imp.line', 'line {n}', { n: k.line }) : '', code: first(k.code), why: k.issues.join('; ') })),
       more: kept.length > 40 ? uiText('imp.more', '… {n} more', { n: kept.length - 40 }) : undefined,
@@ -6783,7 +6830,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   function restorable(tex: string) {
     try { return TD.importLatex(tex).blocks.every((b: any) => b.type !== 'diagram' || (b.shapes || []).every((s: any) => s.type !== 'tikz' || s.kind === 'defs')); } catch { return false; }
   }
-  const noRestore = () => uiText('hint.noRestore', 'DiagramTeX can\'t restore this LaTeX exactly: importing it again brings back lines, shapes and text, but plots, most blocks and library symbols come back as TikZ code. To keep editing, save the .diagramtex file.');
+  const noRestore = () => uiText('hint.noRestore', 'Re-import is partial: plots, most blocks and symbols return as TikZ code · save the .diagramtex file to keep editing');
   // the engine the dialog's code is for (its menu): pdfLaTeX, or XeLaTeX for the document's font or Thai text
   const tikzEngine = (): TexEngine => ($('#tikzEngine').value === 'xelatex' ? 'xelatex' : 'pdflatex');
   /** The engine a file's LaTeX starts with: XeLaTeX when its font or its text is Thai. */
@@ -6811,7 +6858,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     closeZipMenu();
     if (n) {
       const what = n === 1 ? uiText('tikz.zip.one', 'The .tex and the picture it uses') : uiText('tikz.zip.many', 'The .tex and the {n} pictures it uses', { n });
-      $('#tikzZip').title = svgs ? uiText('tikz.zip.svg', '{files}. SVGs are converted by Inkscape when the LaTeX compiles (shell escape; Overleaf has both)', { files: what }) : what;
+      $('#tikzZip').title = svgs ? uiText('tikz.zip.svg', '{files} · SVGs need Inkscape and shell escape (Overleaf has both)', { files: what }) : what;
     }
     const m = TD.srcMap(raw);
     tikzText = m.text; tikzSpans = m.spans;
@@ -6896,19 +6943,19 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   let compiledUrl = '', compiledPdf: Uint8Array | null = null, compileRun = 0;
   const ENGINE_NAME: Record<TexEngine, string> = { pdflatex: 'pdfLaTeX', xelatex: 'XeLaTeX' };
   const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
-  const texWhyNot = (s: Extract<TexSupport, { ok: false }>) => s.reason === 'wasm' ? uiText('tex.no.wasm', 'This browser can’t run WebAssembly, which the LaTeX engine needs.')
-    : s.reason === 'worker' || s.reason === 'stream' ? uiText('tex.no.browser', 'This browser is too old to run the LaTeX engine.')
-    : s.reason === 'memory' ? uiText('tex.no.memory', 'This browser won’t give the LaTeX engine the memory it needs.')
-    : s.reason === 'space' ? uiText('tex.no.space', 'There isn’t room in this browser’s storage for the LaTeX engine.')
-    : uiText('tex.no.bundle', 'The LaTeX engine isn’t available on this site.');
+  const texWhyNot = (s: Extract<TexSupport, { ok: false }>) => s.reason === 'wasm' ? uiText('tex.no.wasm', 'No WebAssembly in this browser: LaTeX can’t run')
+    : s.reason === 'worker' || s.reason === 'stream' ? uiText('tex.no.browser', 'Browser too old for the LaTeX engine')
+    : s.reason === 'memory' ? uiText('tex.no.memory', 'Not enough browser memory for the LaTeX engine')
+    : s.reason === 'space' ? uiText('tex.no.space', 'Not enough browser storage for the LaTeX engine')
+    : uiText('tex.no.bundle', 'LaTeX engine not available on this site');
   // the button says what a first compile downloads, or why this browser can't
   async function offerCompile() {
     const engine = tikzEngine(), b = $('#tikzCompile'), s = await texEngine.support(engine);
     if (engine !== tikzEngine()) return; // the menu changed meanwhile
     b.hidden = !s.ok && s.reason === 'bundle'; // a site without the engine doesn't offer it (the buttons beside it stay put)
     b.disabled = !s.ok;
-    b.title = !s.ok ? texWhyNot(s) : s.cached ? uiText('tex.compile.title', 'Compile with {engine} here, in this browser, and see the PDF', { engine: ENGINE_NAME[engine] })
-      : uiText('tex.compile.first', 'Compile with {engine} here, in this browser, and see the PDF. The first time downloads the LaTeX engine ({size}), kept for offline use.', { size: mb(s.size), engine: ENGINE_NAME[engine] });
+    b.title = !s.ok ? texWhyNot(s) : s.cached ? uiText('tex.compile.title', 'Compile with {engine} in this browser', { engine: ENGINE_NAME[engine] })
+      : uiText('tex.compile.first', 'Compile with {engine} in this browser · first use downloads {size}, kept for offline', { size: mb(s.size), engine: ENGINE_NAME[engine] });
   }
   function clearCompiled() {
     compileRun++;
@@ -6953,10 +7000,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         const inPage = (navigator as any).pdfViewerEnabled !== false;
         $('#tikzPdfNone').hidden = inPage;
         if (inPage) $('#tikzPdf').src = compiledUrl + '#navpanes=0&view=FitH'; // (the viewer's thumbnails take room the page needs)
-        say(uiText('tex.done', 'Compiled with {engine} (TeX Live {year}) in {s} s.', { engine: ENGINE_NAME[engine], year: s.texlive, s: (r.ms / 1000).toFixed(1) }), 'ok');
+        say(uiText('tex.done', 'Compiled with {engine} (TeX Live {year}) in {s} s', { engine: ENGINE_NAME[engine], year: s.texlive, s: (r.ms / 1000).toFixed(1) }), 'ok');
         return;
       }
-      if (r.timedOut) { say(uiText('tex.timeout', '{engine} took too long and was stopped. A very large plot or a loop that never ends can do this.', { engine: ENGINE_NAME[engine] }), 'error'); return; }
+      if (r.timedOut) { say(uiText('tex.timeout', '{engine} timed out: a huge plot or endless loop?', { engine: ENGINE_NAME[engine] }), 'error'); return; }
       // TeX's errors on their lines (those outside the code shown, in the standalone document's own lines, as they are)
       const n = tikzText.split('\n').length, errs = r.errors.map((e) => ({ ...e, at: e.line != null && e.line - shift >= 1 && e.line - shift <= n ? e.line - shift : null }));
       tikzErr = new Map(tikzErr);
@@ -6965,9 +7012,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       paintTikz();
       // a file TeX said it couldn't find (packages probe for files they can do without; those aren't counted)
       const lost = r.missing.filter((f) => /\.(sty|cls|tex)$/.test(f) && errs.some((e) => e.message.includes('`' + f + "'")));
-      say(lost.length ? uiText('tex.missing', '{engine} stopped: {files} isn’t among the packages this LaTeX engine has.', { files: lost.join(', '), engine: ENGINE_NAME[engine] })
-        : errs.length ? (errs.length === 1 ? (errs[0].at != null ? uiText('tex.error.at', '{engine} stopped on line {n}.', { n: errs[0].at, engine: ENGINE_NAME[engine] }) : uiText('tex.error.one', '{engine} stopped: {msg}', { msg: errs[0].message, engine: ENGINE_NAME[engine] })) : uiText('tex.error.many', '{engine} stopped with {n} errors, marked on their lines.', { n: errs.length, engine: ENGINE_NAME[engine] }))
-        : uiText('tex.error.none', '{engine} could not make a PDF of this.', { engine: ENGINE_NAME[engine] }), 'error');
+      say(lost.length ? uiText('tex.missing', '{engine} stopped: missing package {files}', { files: lost.join(', '), engine: ENGINE_NAME[engine] })
+        : errs.length ? (errs.length === 1 ? (errs[0].at != null ? uiText('tex.error.at', '{engine} stopped on line {n}.', { n: errs[0].at, engine: ENGINE_NAME[engine] }) : uiText('tex.error.one', '{engine} stopped: {msg}', { msg: errs[0].message, engine: ENGINE_NAME[engine] })) : uiText('tex.error.many', '{engine}: {n} errors, marked on their lines', { n: errs.length, engine: ENGINE_NAME[engine] }))
+        : uiText('tex.error.none', '{engine} couldn’t make a PDF', { engine: ENGINE_NAME[engine] }), 'error');
       const lv = $('#tikzOut .cl.err'); if (lv) view.scrollTop = Math.max(0, lv.offsetTop - 48);
     } catch (e: any) {
       if (run !== compileRun) return;
@@ -6999,9 +7046,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       });
       if (r.ok && r.pdf) { job.done(); return r.pdf; } // what is done with the PDF says how it went
       const e = r.errors[0];
-      job.fail(r.timedOut ? uiText('tex.timeout', '{engine} took too long and was stopped. A very large plot or a loop that never ends can do this.', { engine: name })
-        : e ? uiText('tex.stoppedOpen', '{engine} stopped: {msg} The LaTeX window (Ctrl+E) shows where.', { engine: name, msg: e.message })
-        : uiText('tex.error.none', '{engine} could not make a PDF of this.', { engine: name }), 7000);
+      job.fail(r.timedOut ? uiText('tex.timeout', '{engine} timed out: a huge plot or endless loop?', { engine: name })
+        : e ? uiText('tex.stoppedOpen', '{engine} stopped: {msg} See the LaTeX window (Ctrl+E)', { engine: name, msg: e.message })
+        : uiText('tex.error.none', '{engine} couldn’t make a PDF', { engine: name }), 7000);
       return null;
     } catch (err: any) {
       job.fail(uiText('tex.failed', 'The LaTeX engine could not start: {error}', { error: err?.message || String(err) }), 5000);
@@ -7042,8 +7089,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     zipMenuOpen = true;
     more.setAttribute('aria-expanded', 'true');
     openContextMenu([
-      { act: 'ink', label: uiText('tikz.zip.ink', 'Download .zip: SVG through Inkscape'), title: uiText('tikz.zip.ink.title', 'The SVGs as they are: the svg package has Inkscape convert them when the LaTeX compiles. Needs shell escape and Inkscape; Overleaf has both.') },
-      { act: 'pdf', label: uiText('tikz.zip.pdf', 'Download .zip: SVG as PDF, no Inkscape'), title: uiText('tikz.zip.pdf.title', 'Each SVG also comes as a vector PDF made here, and the LaTeX tells the svg package to use it instead of calling Inkscape. Compiles with plain pdflatex.') },
+      { act: 'ink', label: uiText('tikz.zip.ink', 'Download .zip: SVG through Inkscape'), title: uiText('tikz.zip.ink.title', 'SVGs as they are · needs Inkscape and shell escape (Overleaf has both)') },
+      { act: 'pdf', label: uiText('tikz.zip.pdf', 'Download .zip: SVG as PDF, no Inkscape'), title: uiText('tikz.zip.pdf.title', 'Each SVG also as a vector PDF · compiles with plain pdflatex') },
     ], 0, 0, async (act) => { await downloadLatex(tikzText, tikzFiles, true, act === 'pdf'); taken(); },
     { below: $('#tikzZipWrap').getBoundingClientRect(), owner: more, class: 'zip-menu', onclose: () => { zipMenuOpen = false; more.setAttribute('aria-expanded', 'false'); } });
   };
@@ -7263,11 +7310,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         $('#docName').value = state.doc.name;
         render(); renderProps(); renderDocList(); updateTopbar();
         if (state.mode === 'document' && TD.docview) TD.docview.render();
-        showHint(m.clash ? uiText('hint.mergedClash', 'This file was also changed in another tab: its changes are added to yours, and where both tabs changed the same thing, yours are kept.')
-          : uiText('hint.merged', 'This file was also changed in another tab: its changes are added to yours.'), 5000, 'info');
+        showHint(m.clash ? uiText('hint.mergedClash', 'Merged changes from another tab · yours kept where both changed')
+          : uiText('hint.merged', 'Merged changes from another tab'), 5000, 'info');
         return;
       }
-      if (warnedConflict !== id) { warnedConflict = id; showHint(uiText('hint.conflict', 'This file was also changed in another tab. Your changes here will replace those when saved.'), 6000, 'warn'); }
+      if (warnedConflict !== id) { warnedConflict = id; showHint(uiText('hint.conflict', 'Also changed in another tab · saving here replaces those changes'), 6000, 'warn'); }
       return;
     }
     const kind = normKind(d.kind);
@@ -7297,7 +7344,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
           if (k === LS_DOC + state.docId) reloadFromOtherTab();
         },
         // a tab still running an older version: this one keeps its changes for it, but it should be reloaded
-        older: () => showHint(uiText('hint.olderTab', 'DiagramTeX is open in another tab running an older version. Reload that tab to keep working there.'), 8000, 'warn'),
+        older: () => showHint(uiText('hint.olderTab', 'Another tab runs an older version · reload it to keep working there'), 8000, 'warn'),
       });
     }
     const prefs: any = store.get(LS_PREFS, null);
@@ -7480,11 +7527,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const name = TD.math.ENGINES[TD.math.engine].name, rendered = () => uiText('hint.mathEngine', 'Maths now rendered with {name}', { name });
     if (!TD.math.pending) { showHint(rendered(), 1600, 'ok'); return; }
     // still rendering: a live note until it is done, then "rendered" stacks over it (a later switch takes over the note)
-    const job = hintTask('math', uiText('engine.loading', 'Rendering {name}… You can keep editing.', { name })), turn = ++mathTurn;
+    const job = hintTask('math', uiText('engine.loading', 'Rendering {name}… keep editing', { name })), turn = ++mathTurn;
     void TD.math.whenReady().then(() => { if (turn === mathTurn) job.done(rendered()); });
   });
   TD.math.onFontLoad((failed: boolean) => {
-    if (failed) { showHint(uiText('hint.mathFont.failed', 'The math font couldn’t be loaded: formulas are drawn in Computer Modern. LaTeX still uses it.'), 4000, 'warn'); return; }
+    if (failed) { showHint(uiText('hint.mathFont.failed', 'Math font didn’t load: preview uses Computer Modern, LaTeX unaffected'), 4000, 'warn'); return; }
     thumbs.clear(); sidebarPending.clear();
     if (inTool()) return;
     if (state.mode === 'document') TD.docview?.render(); else { render(); renderProps(); }
@@ -7525,7 +7572,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     svgWithFonts, // a standalone SVG with the maths fonts embedded (Table's SVG download)
     // for the command search (src/ui/services/palette.svelte.ts)
     cmd: {
-      runCmd, setMode, setQuick, inQuick, leaveEmbed, placeOnCanvas, openMenu, ctxAct, fileMode: () => state.mode, setTable, inTable, inTool, setTool, undo, redo, toggleGrid, zoomFit, zoomFitWidth, zoomTo,
+      runCmd, setMode, setQuick, inQuick, leaveEmbed, placeOnCanvas, openMenu, ctxAct, fileMode: () => state.mode, setTable, inTable, inTool, setTool, undo, redo, toggleGrid, togglePageBoundary, pageBoundary: () => state.doc.page?.boundary !== false, zoomFit, zoomFitWidth, zoomTo,
       toggleSnap: cycleSnapMode, setGridAxes, unsavedToDisk, showSaveState, diskChanged, diskWritten, saveFile, lookAtDisk, writeLinked,
       addPage: () => insertPage(currentPage() + 1), goToPage, currentPage, pageCount: () => pageGeom().n,
       docAction, shareLink, newFolder, openBin, openRecovery, binCount: () => bin().length, openDoc, files: () => index(), leafOf, folderOf, kb, isMac, editMacros,

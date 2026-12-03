@@ -7,7 +7,7 @@ TD.panels.tikz = {
     model(s) {
       const count = prevOf(s).length;
       return { count, code: s.code || '', lint: TD.lint ? TD.lint(s.code || '', { preview: false }) : [], issues: s.issues || [],
-        description: s.kind === 'defs' ? msg('raw.defs', 'Definitions, exported where they were written.') : s.ctx && s.ctx.length ? msg('raw.keptScoped', 'Kept exactly as written and exported unchanged, inside the scopes it was in. Dragging it adds a shift.') : msg('raw.kept', 'Kept exactly as written and exported unchanged. Dragging it adds a shift.'),
+        description: s.kind === 'defs' ? msg('raw.defs', 'Definitions, exported in place') : s.ctx && s.ctx.length ? msg('raw.keptScoped', 'Kept as written, inside its scopes · dragging adds a shift') : msg('raw.kept', 'Kept as written · dragging adds a shift'),
         scopes: s.ctx || [], convert: !!count && s.kind !== 'defs',
         // drawn by pdfLaTeX, or why not (src/application/kept-preview.ts)
         drawn: TD.keptPreview ? TD.keptPreview.status(s) : { kind: 'none' } };

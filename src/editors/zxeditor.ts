@@ -330,7 +330,7 @@ import { keepComments } from './keep-comments';
     if (!nR(E.M) && !E.arm) { put(k, 0, 0, k !== 'loop'); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? uiText('editor.zx.armTip', '{name}: click a cell to place it. Esc when done.', { name: caption(ITEM[k].name) }) : '');
+    setTip(E.arm ? uiText('editor.zx.armTip', '{name}: click a cell · Esc: done', { name: caption(ITEM[k].name) }) : '');
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -449,7 +449,7 @@ import { keepComments } from './keep-comments';
       const n = L.nodes.find((x: any) => x.cell && x.cell[0] === knobCell.r && x.cell[1] === knobCell.c);
       if (n) {
         const kx = r2(X(n.x + Math.max(n.w, 2 * MM) / 2) + 9), ky = r2(Y(n.y));
-        out += `<g class="ze-knob" data-r="${knobCell.r}" data-c="${knobCell.c}"><title>${esc(uiText('editor.zx.knobTitle', 'Drag to another cell to draw a wire'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
+        out += `<g class="ze-knob" data-r="${knobCell.r}" data-c="${knobCell.c}"><title>${esc(uiText('editor.zx.knobTitle', 'Drag to a cell: wire'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
       }
     }
     // the delete gutters left of the rows and above the columns
@@ -523,13 +523,13 @@ import { keepComments } from './keep-comments';
     if (d.mode === 'wire') {
       d.e = [sx, sy]; E.hover = cellAt(e);
       const h = E.hover;
-      setTip(h && (h.r !== d.r || h.c !== d.c) ? (h.r >= nR(E.M) || h.c >= nC(E.M) || isEmpty(at(h.r, h.c)) ? uiText('editor.zx.wireToPoint', 'Wire to row {row}, column {col} (a point is added there)', { row: h.r + 1, col: h.c + 1 }) : uiText('editor.zx.wireTo', 'Wire to row {row}, column {col}', { row: h.r + 1, col: h.c + 1 })) : uiText('editor.zx.dropOnOther', 'Drop on another cell'));
+      setTip(h && (h.r !== d.r || h.c !== d.c) ? (h.r >= nR(E.M) || h.c >= nC(E.M) || isEmpty(at(h.r, h.c)) ? uiText('editor.zx.wireToPoint', 'Wire to row {row}, col {col} (adds a point)', { row: h.r + 1, col: h.c + 1 }) : uiText('editor.zx.wireTo', 'Wire to row {row}, column {col}', { row: h.r + 1, col: h.c + 1 })) : uiText('editor.zx.dropOnOther', 'Drop on another cell'));
       draw(); return;
     }
     if (d.mode === 'move') {
       if (!d.moved && Math.hypot(sx - d.sx, sy - d.sy) < 4) return;
       d.moved = true; d.e = [sx, sy]; E.hover = cellAt(e);
-      setTip(e.altKey ? uiText('editor.zx.copyHere', 'Copy to this cell') : uiText('editor.zx.moveHere', 'Move here; a full cell swaps places. ⌥ copies.'));
+      setTip(e.altKey ? uiText('editor.zx.copyHere', 'Copy to this cell') : uiText('editor.zx.moveHere', 'Move here (swaps if full) · ⌥: copy'));
       draw(); return;
     }
     if (d.mode === 'range') { const h = cellAt(e); if (h && h.r < nR(E.M) && h.c < nC(E.M)) { E.sel.r2 = h.r; E.sel.c2 = h.c; draw(); renderProps(); } }
@@ -541,7 +541,7 @@ import { keepComments } from './keep-comments';
       setTip('');
       const h = cellAt(e);
       if (h && (h.r !== d.r || h.c !== d.c)) addWire(d.r, d.c, h.r, h.c);
-      else if (h && E.tool === 'wire') { E.wireStart = { r: d.r, c: d.c }; setTip(uiText('editor.zx.chooseWireEnd', 'Click another cell to connect. Esc cancels.')); }
+      else if (h && E.tool === 'wire') { E.wireStart = { r: d.r, c: d.c }; setTip(uiText('editor.zx.chooseWireEnd', 'Click a cell to connect · Esc: cancel')); }
       E.hover = null; draw(); return;
     }
     if (d.mode === 'move' && d.moved) {
@@ -693,11 +693,11 @@ import { keepComments } from './keep-comments';
     }
     const b = selBox();
     if (!b) {
-      show(uiText('editor.zx.diagram', 'Diagram'), `${nR(M)} × ${nC(M)}`, [...['row', 'column'].map(axis => { const v = spacing(axis); return numField(axis === 'row' ? uiText('editor.zx.rowGap', 'Row gap') : uiText('editor.zx.columnGap', 'Column gap'), `spacing-${axis}`, v.value, 'mm', { min: '0', step: '0.5', placeholder: v.placeholder }); }), field(uiText('editor.commonB.options', 'Options'), 'env', M.env, { class: 'mono', placeholder: uiText('editor.zx.envPlaceholder', 'e.g. row sep=3mm') }), note(uiText('editor.zx.help1', 'Drop spiders from the left into cells. Select a node and drag its blue handle to another cell to draw a wire; click a wire to shape it. Type '), { kbd: 'Z' }, ' ', { kbd: 'X' }, ' ', { kbd: 'H' }, ' ', { kbd: 'N' }, uiText('editor.zx.help2', ' on a cell; '), { kbd: 'Enter' }, uiText('editor.zx.help3', ' edits a phase.'))]); return;
+      show(uiText('editor.zx.diagram', 'Diagram'), `${nR(M)} × ${nC(M)}`, [...['row', 'column'].map(axis => { const v = spacing(axis); return numField(axis === 'row' ? uiText('editor.zx.rowGap', 'Row gap') : uiText('editor.zx.columnGap', 'Column gap'), `spacing-${axis}`, v.value, 'mm', { min: '0', step: '0.5', placeholder: v.placeholder }); }), field(uiText('editor.commonB.options', 'Options'), 'env', M.env, { class: 'mono', placeholder: uiText('editor.zx.envPlaceholder', 'e.g. row sep=3mm') }), note(uiText('editor.zx.help1', 'Drop spiders from the left · Drag blue handle to a cell: wire · Click a wire: shape it · Type '), { kbd: 'Z' }, ' ', { kbd: 'X' }, ' ', { kbd: 'H' }, ' ', { kbd: 'N' }, uiText('editor.zx.help2', ' on a cell · '), { kbd: 'Enter' }, uiText('editor.zx.help3', ': edit phase'))]); return;
     }
     if (!single()) {
       const count = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);
-      renderView(props, FormPanel, { sections: [section(uiText('editor.commonB.nCells', '{n} cells', { n: count }), [note(uiText('editor.zx.rangeNote', 'Rows {r1}–{r2}, columns {c1}–{c2}. Right-click for rows and columns.', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 }))], 'sec')] }); return;
+      renderView(props, FormPanel, { sections: [section(uiText('editor.commonB.nCells', '{n} cells', { n: count }), [note(uiText('editor.zx.rangeNote', 'Rows {r1}–{r2}, columns {c1}–{c2} · Right-click: rows and columns', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 }))], 'sec')] }); return;
     }
     const cell = at(b.r1, b.c1), n = !cell.opaque && cell.node, rows = [];
     if (n && (n.k === 'Z' || n.k === 'X')) {
@@ -708,12 +708,12 @@ import { keepComments } from './keep-comments';
       rows.push(zs(uiText('editor.zx.sign', 'Sign'), 'minus', n.minus ? '1' : '0', [['0', '+'], ['1', '−']]), zs(uiText('editor.zx.phaseAt', 'Phase at'), 'label', labelOf(n), LABELS()));
     } else if (n && n.k === 'N') rows.push(zs(uiText('editor.zx.size', 'Size'), 'nv', n.v || '', [['', uiText('editor.zx.point', 'Point')], ['+', uiText('editor.zx.square', 'Square'), uiText('editor.zx.squareTitle', '{cmd}: 2mm both ways', { cmd: '\\zxN+' })], ['-', uiText('editor.zx.wide', 'Wide'), uiText('editor.zx.wideTitle', '{cmd}: 2mm wide', { cmd: '\\zxN-' })], ['|', uiText('editor.zx.tall', 'Tall'), uiText('editor.zx.tallTitle', '{cmd}: 2mm tall', { cmd: '\\zxN|' })]]));
     else if (n && n.k === 'T') rows.push(field(uiText('editor.zx.text', 'Text'), 't', n.t, { 'data-tx': 'math' }));
-    else if (!n && !cell.opaque) rows.push(note(uiText('editor.zx.pickHelp', 'Pick an element on the left, or type '), { kbd: 'Z' }, ' ', { kbd: 'X' }, ' ', { kbd: 'H' }, ' ', { kbd: 'N' }, uiText('editor.zx.pickHelpEnd', '.')));
+    else if (!n && !cell.opaque) rows.push(note(uiText('editor.zx.pickHelp', 'Pick from the left or type '), { kbd: 'Z' }, ' ', { kbd: 'X' }, ' ', { kbd: 'H' }, ' ', { kbd: 'N' }, uiText('editor.zx.pickHelpEnd', '.')));
     if (n && n.k !== 'E') rows.push({ ...row(uiText('editor.zx.changeTo', 'Change to'), ...[['Z', 'Z'], ['X', 'X'], ['H', 'H'], ['N', uiText('editor.zx.point', 'Point')]].filter(([key]) => key !== n.k || n.frac).map(([key, text]) => ({ kind: 'button' as const, text, attrs: { 'data-zs': 'conv', 'data-v': key } }))), controlClass: 'ctl ze-conv' });
     if (b.c1 > 0) { const gaps = GAPS(); rows.push(selectField(uiText('editor.zx.gapBefore', 'Gap before'), 'gap', cell.sep || gaps[0][0], [...gaps, ...(cell.sep && !gaps.some(([v]) => v === cell.sep) ? [[cell.sep, cell.sep]] : [])])); }
     const sections: FormSection[] = [{ ...section(cell.opaque ? uiText('editor.zx.customCell', 'Custom cell') : n ? (n.frac ? uiText('editor.zx.kSpider', '{k} spider', { k: n.k }) : KIND(n.k)) : uiText('editor.zx.emptyCell', 'Empty cell'), rows, 'sec'), summary: uiText('editor.commonB.rowColumn', 'row {row} · column {col}', { row: b.r1 + 1, col: b.c1 + 1 }) }];
     if (n && cell.edges.length) sections.push(section(uiText('editor.zx.wiresFromHere', 'Wires from here'), [{ kind: 'codeButtons' as const, class: 'ze-wires', items: cell.edges.map((edge: any, index: any) => { const [dr, dc] = delta(edge.dirs); return { attrs: { 'data-ze': 'pickwire', 'data-i': index }, label: edge.loop ? uiText('editor.zx.loop', 'Loop') : uiText('editor.zx.wireToShort', '→ row {row}, col {col}', { row: b.r1 + dr + 1, col: b.c1 + dc + 1 }), code: edgeCode(edge) }; }) }], 'sec'));
-    sections.push({ class: 'sec', rows: [field(uiText('editor.commonB.code', 'Code'), 'code', cellText(cell), { class: 'mono' }), ...(cell.opaque ? [note(uiText('editor.zx.opaqueNote', 'This cell has commands the editor doesn’t draw; they are kept as written.'))] : [])] });
+    sections.push({ class: 'sec', rows: [field(uiText('editor.commonB.code', 'Code'), 'code', cellText(cell), { class: 'mono' }), ...(cell.opaque ? [note(uiText('editor.zx.opaqueNote', 'Has commands the editor can\'t draw'))] : [])] });
     renderView(props, FormPanel, { sections });
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });
@@ -804,7 +804,7 @@ import { keepComments } from './keep-comments';
     if (a === 'select' || a === 'wire') {
       closeLabel(); E.tool = a; E.arm = null; E.wireStart = null; E.drag = null; E.hover = null;
       buildPalette(); updateTools(); draw();
-      setTip(a === 'wire' ? uiText('editor.zx.wireToolTip', 'Drag between cells, or click a start cell and an end cell to connect.') : '');
+      setTip(a === 'wire' ? uiText('editor.zx.wireToolTip', 'Drag between cells, or click start then end') : '');
     }
     else if (a === 'diagram') { act('select'); E.sel = null; E.wire = null; renderProps(); draw(); }
     else if (a === 'editphase' && single()) { if (!editPhase(s.r1, s.c1)) focusField(); }

@@ -49,14 +49,14 @@
 <div class={['tbw', m.session && 'tb-in-block']}>
   {#if m.session}
     <div class="tb-session" role="region" aria-label={t('table.session.aria', 'Editing a table from the diagram', {}, $locale)}>
-      <span>{t('table.session.editing', 'Editing a table from the diagram.', {}, $locale)} <b>{t('ui.done', 'Done', {}, $locale)}</b> {t('table.session.back', "puts it back; the Table workspace's own table is left as it was.", {}, $locale)}</span>
+      <span>{t('table.session.editing', 'Table from the diagram:', {}, $locale)} <b>{t('ui.done', 'Done', {}, $locale)}</b> {t('table.session.back', "puts it back · your own table is unchanged", {}, $locale)}</span>
       <Spacer />
       <Button data-ses="cancel">{t('ui.cancel', 'Cancel', {}, $locale)}</Button>
-      <Button variant="primary" data-ses="done" title={t('table.session.doneTip', 'Put the table back in the diagram ({key} keeps editing)', { key: m.mod + 'S' }, $locale)}>{t('ui.done', 'Done', {}, $locale)}</Button>
+      <Button variant="primary" data-ses="done" title={t('table.session.doneTip', 'Put back in diagram · {key}: save, keep editing', { key: m.mod + 'S' }, $locale)}>{t('ui.done', 'Done', {}, $locale)}</Button>
     </div>
   {/if}
   <Toolbar label={t('ui.table', 'Table', {}, $locale)} class="tb-bar">
-    <ToolbarGroup><Button data-t="import" class="tb-imp" aria-haspopup="menu" title={t('table.importTip', 'Import a table: paste or open CSV, TSV, Excel (.xlsx), Markdown, HTML or LaTeX', {}, $locale)}><Icon name="importFile" />{t('table.import', 'Import', {}, $locale)}</Button></ToolbarGroup>
+    <ToolbarGroup><Button data-t="import" class="tb-imp" aria-haspopup="menu" title={t('table.importTip', 'Import: CSV, TSV, Excel, Markdown, HTML, LaTeX', {}, $locale)}><Icon name="importFile" />{t('table.import', 'Import', {}, $locale)}</Button></ToolbarGroup>
     <ToolbarGroup>
       <IconButton variant="default" icon="undo" data-t="undo" disabled={!m.can.undo} title={t('table.undoTip', 'Undo ({key})', { key: m.mod + 'Z' }, $locale)} />
       <IconButton variant="default" icon="redo" data-t="redo" disabled={!m.can.redo} title={t('table.redoTip', 'Redo ({key})', { key: m.shift + m.mod + 'Z' }, $locale)} />
@@ -70,15 +70,15 @@
     </ToolbarGroup>
     <ToolbarGroup>
       <SplitButton toolbar popup="dialog" icon="textColour" swatch={m.colours.fg} mainClass="tb-col" mainAttrs={{ 'data-t': 'fg' }} moreAttrs={{ 'data-t': 'fgmore' }}
-        title={t('ui.colour.applyLast', '{name}: the last colour picked', { name: t('table.textColour', 'Text colour', {}, $locale) }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: t('table.textColour', 'Text colour', {}, $locale) }, $locale)} />
+        title={t('ui.colour.applyLast', '{name}: last colour', { name: t('table.textColour', 'Text colour', {}, $locale) }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: t('table.textColour', 'Text colour', {}, $locale) }, $locale)} />
       <SplitButton toolbar popup="dialog" icon="fillColour" swatch={m.colours.bg} mainClass="tb-col" mainAttrs={{ 'data-t': 'bg' }} moreAttrs={{ 'data-t': 'bgmore' }}
-        title={t('ui.colour.applyLast', '{name}: the last colour picked', { name: t('table.cellFill', 'Cell fill', {}, $locale) }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: t('table.cellFill', 'Cell fill', {}, $locale) }, $locale)} />
+        title={t('ui.colour.applyLast', '{name}: last colour', { name: t('table.cellFill', 'Cell fill', {}, $locale) }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: t('table.cellFill', 'Cell fill', {}, $locale) }, $locale)} />
     </ToolbarGroup>
     <Segmented class="seg-align tb-grp tb-seg" label={t('ui.alignment', 'Alignment', {}, $locale)}
       options={ALIGN.map((a) => ({ icon: ALIGN_ICON[a], on: m.align === a, title: alignTips[a], name: alignTips[a], attrs: { 'data-t': 'al', 'data-v': a } }))} />
     <ToolbarGroup>
       <SplitButton toolbar icon={m.icons.border} mainAttrs={{ 'data-t': 'border' }} moreAttrs={{ 'data-t': 'borders' }}
-        title={m.borderName ? t('table.border.last', '{name} (the last one picked)', { name: m.borderName }, $locale) : t('table.bordersLast', 'Borders: the last one picked', {}, $locale)} moreTitle={t('table.borders', 'Borders', {}, $locale)} />
+        title={m.borderName ? t('table.border.last', '{name} (the last one picked)', { name: m.borderName }, $locale) : t('table.bordersLast', 'Borders: last used', {}, $locale)} moreTitle={t('table.borders', 'Borders', {}, $locale)} />
     </ToolbarGroup>
     <ToolbarGroup>
       <IconButton variant="default" icon="mergeCells" data-t="merge" disabled={!m.can.merge} title={t('table.mergeTip', 'Merge cells (\\multicolumn, \\multirow)', {}, $locale)} />
@@ -86,7 +86,7 @@
     </ToolbarGroup>
     <ToolbarGroup>
       <SplitButton toolbar svg={m.icons.num} on={m.on.num} mainAttrs={{ 'data-t': 'num' }} moreAttrs={{ 'data-t': 'numfmt' }}
-        title={t('table.numTip', 'Numbers: align on the decimal point (siunitx), round, scientific notation', {}, $locale)} moreTitle={t('table.numFormat', 'Number format: grouping and decimal marker', {}, $locale)} />
+        title={t('table.numTip', 'Numbers: decimal align, rounding, scientific', {}, $locale)} moreTitle={t('table.numFormat', 'Number format: grouping and decimal marker', {}, $locale)} />
     </ToolbarGroup>
   </Toolbar>
   <div class="tb-fx">
@@ -103,14 +103,14 @@
       <span class="tb-pk" title={m.packages.title || t('table.packagesShort', 'Packages the LaTeX needs', {}, $locale)}>{m.packages.text}</span>
       <Spacer />
       <Button variant="primary" data-o="copy" title={t('table.copyLatexTip', 'Copy the LaTeX ({key})', { key: m.shift + m.mod + 'C' }, $locale)}>{m.copied === 'copy' ? t('ui.copied', 'Copied', {}, $locale) : t('table.copyLatex', 'Copy LaTeX', {}, $locale)}</Button>
-      <Button data-o="copy-png" data-render="" title={t('table.copyPngTip', 'Copy the table as a PNG picture', {}, $locale)}>{m.copied === 'copy-png' ? t('ui.copied', 'Copied', {}, $locale) : t('table.copyPng', 'Copy PNG', {}, $locale)}</Button>
+      <Button data-o="copy-png" data-render="" title={t('table.copyPngTip', 'Copy as PNG', {}, $locale)}>{m.copied === 'copy-png' ? t('ui.copied', 'Copied', {}, $locale) : t('table.copyPng', 'Copy PNG', {}, $locale)}</Button>
       <span class="tb-join" role="group" aria-label={t('ui.download', 'Download', {}, $locale)}>
-        <Button data-o="dl-tex" title={t('table.dlTexTip', 'Download the LaTeX: a document that compiles on its own', {}, $locale)}><Icon name="download" />.tex</Button>
-        <Button data-o="dl-svg" data-render="" title={t('table.dlSvgTip', 'Download a vector SVG (maths fonts embedded)', {}, $locale)}>SVG</Button>
-        <Button data-o="dl-png" data-render="" title={t('table.dlPngTip', 'Download a PNG at the resolution on the right', {}, $locale)}>PNG</Button>
+        <Button data-o="dl-tex" title={t('table.dlTexTip', 'Download LaTeX, ready to compile', {}, $locale)}><Icon name="download" />.tex</Button>
+        <Button data-o="dl-svg" data-render="" title={t('table.dlSvgTip', 'Download SVG (fonts embedded)', {}, $locale)}>SVG</Button>
+        <Button data-o="dl-png" data-render="" title={t('table.dlPngTip', 'Download PNG (resolution on right)', {}, $locale)}>PNG</Button>
       </span>
       <Select data-o="dpi" options={DPI} value={String(m.dpi)} aria-label={t('table.pngRes', 'PNG resolution', {}, $locale)} title={t('table.pngRes', 'PNG resolution', {}, $locale)} />
-      <IconButton variant="default" icon="print" data-o="print" data-render="" aria-label={t('table.print', 'Print', {}, $locale)} title={t('table.printTip', 'Print the table or save it as a PDF ({key})', { key: m.mod + 'P' }, $locale)} />
+      <IconButton variant="default" icon="print" data-o="print" data-render="" aria-label={t('table.print', 'Print', {}, $locale)} title={t('table.printTip', 'Print or save as PDF ({key})', { key: m.mod + 'P' }, $locale)} />
     </div>
     <!-- the preview and the LaTeX are drawn here by the controller -->
     <div class="tb-prev" data-pane="preview" hidden={m.tab !== 'preview'}></div>
@@ -120,7 +120,7 @@
     {#if m.fresh}
       <div class="tb-drop">
         <div class="tb-drop-t">{t('table.start.title', 'Make a table', {}, $locale)}</div>
-        <p>{t('table.start.body', 'Paste cells from Excel or Google Sheets ({key}), drop a file here, or paste CSV, Markdown, HTML or a LaTeX', { key: m.mod + 'V' }, $locale)} <code>tabular</code> {t('table.start.below', 'below.', {}, $locale)}</p>
+        <p>{t('table.start.body', 'Paste from Excel or Sheets ({key}), drop a file, or paste CSV, Markdown, HTML or a LaTeX', { key: m.mod + 'V' }, $locale)} <code>tabular</code> {t('table.start.below', 'below.', {}, $locale)}</p>
         <textarea class="tb-paste" spellcheck="false" placeholder={'Name, Mass, Speed\nBall, 0.45, 12.3\n…'} aria-label={t('table.start.pasteAria', 'Table text to import', {}, $locale)} {@attach focusSoon}></textarea>
         <div class="tb-drop-acts">
           <Button data-t="file">{t('ui.choose.file', 'Choose File…', {}, $locale)}</Button>

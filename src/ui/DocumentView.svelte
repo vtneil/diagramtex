@@ -46,7 +46,7 @@
   <Toolbar class="tb-bar" label={t('doc.fmt.aria', 'Text formatting', {}, $locale)}>
     <ToolbarGroup>
       <Select data-fmt="head" class="doc-fmt-head" title={t('doc.fmt.style', 'Paragraph style', {}, $locale)} options={heads} value={b.head} />
-      <Select data-fmt="size" class="doc-fmt-size" title={t('doc.fmt.size', 'Font size of this block ({cmd})', { cmd: '\\' + b.size }, $locale)} options={b.sizes} value={b.size} />
+      <Select data-fmt="size" class="doc-fmt-size" title={t('doc.fmt.size', 'Font size ({cmd})', { cmd: '\\' + b.size }, $locale)} options={b.sizes} value={b.size} />
     </ToolbarGroup>
     <ToolbarGroup>
       <IconButton variant="default" svg={b.glyphs.b} data-fmt="b" on={b.active.b} aria-pressed={b.active.b} title={t('doc.fmt.bold', 'Bold (⌘B) — \\textbf', {}, $locale)} />
@@ -56,9 +56,9 @@
     </ToolbarGroup>
     <ToolbarGroup>
       <SplitButton toolbar popup="dialog" icon="textColour" swatch={b.colour} mainClass="tb-col" mainAttrs={{ 'data-fapply': 'color' }} moreAttrs={{ 'data-fpick': 'color' }}
-        title={t('ui.colour.applyLast', '{name}: the last colour picked', { name: colourName }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: colourName }, $locale)} />
+        title={t('ui.colour.applyLast', '{name}: last colour', { name: colourName }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: colourName }, $locale)} />
       <SplitButton toolbar popup="dialog" icon="fillColour" swatch={b.highlight} mainClass="tb-col" mainAttrs={{ 'data-fapply': 'hl' }} moreAttrs={{ 'data-fpick': 'hl' }}
-        title={t('ui.colour.applyLast', '{name}: the last colour picked', { name: highlightName }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: highlightName }, $locale)} />
+        title={t('ui.colour.applyLast', '{name}: last colour', { name: highlightName }, $locale)} moreTitle={t('ui.colour.pick', '{name}: pick a colour', { name: highlightName }, $locale)} />
     </ToolbarGroup>
     <ToolbarGroup>
       <IconButton variant="default" icon="link" data-fmt="link" title={t('doc.fmt.link', 'Link — \\href', {}, $locale)} />
@@ -82,6 +82,6 @@
   <span class="pg-info">{m.info}</span>
   <Button data-zoom="out" title={t('doc.zoom.outTip', 'Zoom out (Ctrl/⌘ −)', {}, $locale)} aria-label={t('doc.zoom.out', 'Zoom out', {}, $locale)}>−</Button>
   <Button data-zoom="in" title={t('doc.zoom.inTip', 'Zoom in (Ctrl/⌘ +)', {}, $locale)} aria-label={t('doc.zoom.in', 'Zoom in', {}, $locale)}>+</Button>
-  <Button data-zoom="fit" class={m.zoom === 'fit' ? 'on' : undefined} title={t('doc.zoom.fitTip', "Fit the page's width to the view", {}, $locale)}>{t('ui.fit.width', 'Fit Width', {}, $locale)}</Button>
+  <Button data-zoom="fit" class={m.zoom === 'fit' ? 'on' : undefined} title={t('doc.zoom.fitTip', "Fit page width", {}, $locale)}>{t('ui.fit.width', 'Fit Width', {}, $locale)}</Button>
   <Button data-zoom="1" class={m.zoom === '1' ? 'on' : undefined} title={t('doc.zoom.actualTip', 'Actual size (Ctrl/⌘ 0)', {}, $locale)}>100%</Button>
 </div>

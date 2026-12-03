@@ -16,11 +16,11 @@ TD.panels.geo2d = {
         value: x.v, numericValue: fmt(x.v, 3), unit: '',
         attrs: { 'data-slider-default': defaults.get(x.name), 'data-g2': x.name, min: x.lo, max: x.hi, step: x.step, 'aria-label': x.name } }] }));
       rows.push(row(captions["ui.scale"], { kind: 'input' as const, value: fmt(L.scale, 2), attrs: { type: 'number', 'data-g2': 'scale', step: '0.25', min: '0.1' } }));
-      rows.push({ kind: 'help' as const, text: [...(S.length ? [msg('geo2d.help.sliders', 'Each value set to a number in the code gets a slider. ')] : []), msg('geo2d.help.edit', 'Double-click the figure to edit it: drag points, add vectors, projections, angle marks, plots and measures.')] });
+      rows.push({ kind: 'help' as const, text: [...(S.length ? [msg('geo2d.help.sliders', 'Numbers in the code get sliders · ')] : []), msg('geo2d.help.edit', 'Double-click to edit: points, vectors, projections, angles, plots, measures')] });
       return { sections: [section(msg('geo2d.title', '2D geometry'), rows, 'sec'),
         section('TikZ', [{ kind: 'column' as const, value: s.src, attrs: { class: 'code', 'data-p': 'src', spellcheck: 'false', rows: '12' } },
           ...L.warnings.map((text: any) => ({ kind: 'error' as const, text })),
-          { kind: 'help' as const, text: [msg('geo2d.help.plain', 'Plain TikZ; angle marks add '), { code: '\\usetikzlibrary{angles, quotes}' }, msg('geo2d.help.scope', ". The picture's options go on a scope.")] }], 'sec'),
+          { kind: 'help' as const, text: [msg('geo2d.help.plain', 'Plain TikZ · angle marks need '), { code: '\\usetikzlibrary{angles, quotes}' }, msg('geo2d.help.scope', "")] }], 'sec'),
         { class: 'sec', rows: [{ kind: 'button' as const, class: 'wide primary', action: 'editgeo2d', label: msg('model.edit.2d.geometry', 'Edit 2D Geometry…') }, { kind: 'button' as const, class: 'wide', action: 'copygeo2d', label: msg('ui.copy.tikz.code', 'Copy TikZ Code') }] }]
         .map((sec, i) => i === 0 ? { ...sec, summary: 'TikZ' } : sec) };
     },
@@ -40,7 +40,7 @@ TD.panels.geo2d = {
       if (act === 'editgeo2d') { if (TD.geo2dOpen) TD.geo2dOpen(s.id); return; }
       if (act !== 'copygeo2d') return;
       const txt = fullCode(s.src) + '\n';
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('ui.tikz.code', 'TikZ Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('ui.tikz.code', 'TikZ Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
       return t('model.copied.tikz.code', 'Copied TikZ code');
     },
   };

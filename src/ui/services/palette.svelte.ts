@@ -20,7 +20,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
   const IC = {
     newdoc: 'newFile', open: 'open', save: 'download', exp: 'export', tex: 'source', imp: 'importFile', print: 'print', link: 'link', page: 'addPage',
     undo: 'undo', redo: 'redo', grid: 'grid', snap: 'snap', fit: 'fit', zoom: 'search', rename: 'rename', dup: 'duplicate', folder: 'folder', del: 'delete',
-    side: 'sidebar', all: 'exportAll',
+    side: 'sidebar', all: 'exportAll', bound: 'portrait',
   } as const;
   const modeIcon = (sel: any) => { const b = one(sel); const s = b && b.querySelector('svg'); return s ? s.outerHTML : ''; };
   const onCanvas = () => !C.inTool() && st.mode !== 'document';
@@ -54,6 +54,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
       { label: msg('pal.undo', 'Undo'), words: 'back revert', key: 'Ctrl+Z', icon: IC.undo, when: () => onCanvas() && C.canUndo(), run: () => C.undo() },
       { label: msg('pal.redo', 'Redo'), words: 'again forward', key: 'Ctrl+Shift+Z', icon: IC.redo, when: () => onCanvas() && C.canRedo(), run: () => C.redo() },
       { label: st.grid ? msg('pal.hideGrid', 'Hide Grid') : msg('pal.showGrid', 'Show Grid'), words: 'grid lines toggle', key: 'G', icon: IC.grid, when: onCanvas, run: () => C.toggleGrid() },
+      { label: C.pageBoundary() ? msg('pal.hideBoundary', 'Turn Off Page Boundary') : msg('pal.showBoundary', 'Turn On Page Boundary'), words: 'page boundary paper margins fit scale size text area document', icon: IC.bound, when: () => kind !== 'page' && kind !== 'board' && !C.inTool(), run: () => C.togglePageBoundary() },
       { label: msg('pal.snapCycle', 'Cycle snapping mode'), words: 'snap grid objects guides anchors points magnet mode cycle', icon: IC.snap, when: onCanvas, run: () => C.toggleSnap() },
       { label: msg('pal.zoomFit', 'Zoom to Fit'), words: 'fit view whole everything', icon: IC.fit, when: onCanvas, run: () => C.zoomFit() },
       { label: msg('pal.zoomFitWidth', 'Zoom to Fit Width'), words: 'fit width view', icon: IC.fit, when: onCanvas, run: () => C.zoomFitWidth() },

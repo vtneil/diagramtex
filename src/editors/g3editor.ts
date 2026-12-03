@@ -365,7 +365,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
   function endPick() { if (!E.pick) return; E.pick = null; E.pickAt = null; svg.style.cursor = ''; setTip(''); draw(); }
   function markCorner(sx: any, sy: any) {
     const Lx = L(), k = cornerAt(sx, sy, Lx), p = E.pick;
-    if (!k) { flashTip(t('editor.g3.tip.nearer', 'Click nearer a corner where two lines meet')); return; }
+    if (!k) { flashTip(t('editor.g3.tip.nearer', 'Click nearer a corner')); return; }
     const pre: any[] = [], taken: any[] = [];
     const nameOf = (m: any) => {
       let nm = null;
@@ -388,8 +388,8 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     const selName = (() => { const st = selSt(); return st && (st.k === 'coordinate' || st.k === 'setcoord') ? st.name : null; })();
     // an item's code: text to add, or { edits made first, code, atEnd: added at the end of the picture }
     const r = forced || it.code(nm, key === 'vector' && !FLAT ? selName : E.sel, Lx);
-    if (r && r.pick) { E.pick = { key, pic: r.pic }; svg.style.cursor = 'crosshair'; setTip(t('editor.g3.tip.pick', '{name}: click inside a corner where two lines meet  ·  Esc cancels', { name: say(it.name) })); return; }
-    if (r == null) { const msg = it.need ? t('editor.g3.needPair', 'Select a segment or vector between two named points first') : t('editor.g3.needSel', 'Select what this applies to first'); stageNote.flash(msg, 2400); return; }
+    if (r && r.pick) { E.pick = { key, pic: r.pic }; svg.style.cursor = 'crosshair'; setTip(t('editor.g3.tip.pick', '{name}: click inside a corner · Esc: cancel', { name: say(it.name) })); return; }
+    if (r == null) { const msg = it.need ? t('editor.g3.needPair', 'Select a segment or vector between named points first') : t('editor.g3.needSel', 'Select a target first'); stageNote.flash(msg, 2400); return; }
     const code = typeof r === 'string' ? r : r.code, pre = typeof r === 'string' ? [] : r.edits || [];
     const pos = insertAt(Lx, typeof r === 'object' && r.atEnd), ind = pos.ind ?? (pos.lead.replace('\n', '') || '  ');
     const lines = code.split('\n').map((l: any) => ind + l).join('\n');
@@ -744,7 +744,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     if (h) {
       E.sel = h.si;
       E.drag = h.writable ? { mode: 'move', h, sx, sy, m0: h.at.m.slice(), m: null, moved: false, si: h.si } : null;
-      if (!h.writable) setTip(t('editor.g3.tip.pointComputed', 'This point is computed in the code: change it there'));
+      if (!h.writable) setTip(t('editor.g3.tip.pointComputed', 'Computed point: edit in code'));
       draw(); renderProps(); return;
     }
     const rg = ringAt(e);
@@ -754,7 +754,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
       const mv = ringMoves(L(), rg);
       E.drag = mv ? { mode: 'shift', si: rg.si, ring: rg, sx, sy, moved: false } : null;
       if (mv) svg.style.cursor = 'move';
-      else setTip(rg.writable ? t('editor.g3.tip.centreComputed', 'This centre is computed in the code: drag the square to resize') : t('editor.g3.tip.circleComputed', 'This circle is computed in the code: change it there'));
+      else setTip(rg.writable ? t('editor.g3.tip.centreComputed', 'Computed centre: drag the square to resize') : t('editor.g3.tip.circleComputed', 'Computed circle: edit in code'));
       draw(); renderProps(); return;
     }
     const si = itemAt(e);
@@ -1052,12 +1052,12 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     const vf = (label: string, key: string, span: any) => field(label, key, text(span).trim(), { class: 'mono' });
     const col = (label: string, key: string, value: string, nullable = false) => ({ ...row(label, texColour(value === 'none' ? '' : TD.texColor.unwrap(value), { 'data-f': key }, nullable ? { nullable: true, defaultLabel: 'none', title: t('ui.fill', 'Fill') } : { title: t('ui.colour', 'Colour') })), controlClass: 'ctl tc' });
     if (E.many) {
-      show(t('editor.g3.selection', 'Selection'), [note(...(FLAT ? [t('editor.g3.help.many', 'Drag any of them to move them together; it snaps to 0.05, hold '), { kbd: '⌥' } as const, t('editor.g3.help.manyFree', ' to move freely. ')] : []), { kbd: '⌫' }, t('editor.g3.help.deletes', ' deletes them; '), { kbd: 'Esc' }, t('editor.g3.help.clears', ' or a click elsewhere clears the selection.')), del(t('editor.g3.deleteAll', 'Delete All'))], commandsText(E.many.length)); return;
+      show(t('editor.g3.selection', 'Selection'), [note(...(FLAT ? [t('editor.g3.help.many', 'Drag: move all (snaps 0.05) · '), { kbd: '⌥' } as const, t('editor.g3.help.manyFree', ': free · ')] : []), { kbd: '⌫' }, t('editor.g3.help.deletes', ': delete · '), { kbd: 'Esc' }, t('editor.g3.help.clears', ' or click elsewhere: deselect')), del(t('editor.g3.deleteAll', 'Delete All'))], commandsText(E.many.length)); return;
     }
     if (!st) {
       const scale = numField(t('ui.scale', 'Scale'), 'scale', fmt(Lx.scale, 2), '', { step: '0.25', min: '0.1' });
-      const rows = FLAT ? [scale, note(t('editor.g3.help2d.a', 'Drag a point to move it; it snaps to 0.05, hold '), { kbd: '⇧' }, t('editor.g3.help2d.b', ' for 15° steps along a line or whole numbers, '), { kbd: '⌥' }, t('editor.g3.help2d.c', ' to place it freely. Drag a line or shape to move it whole (a circle by its rim; the square at its top right sizes it), drag across empty space to select (left to right: what lies wholly inside; right to left: anything it touches; '), { kbd: '⇧' }, t('editor.g3.help2d.d', ' adds), and hold '), { kbd: 'Space' }, t('editor.g3.help2d.e', ' to drag the view. Click a line or label to select what drew it; double-click to label it. '), { kbd: '⌘C' }, ' ', { kbd: '⌘X' }, ' ', { kbd: '⌘V' }, t('editor.g3.help2d.f', ' copy, cut and paste commands. Angle marks: pick one, then click inside a corner where two lines meet. Measures need two named points: select a segment between them, or a point.'))]
-        : [numField(t('editor.g3.tilt', 'Tilt θ'), 'vth', fmt(Lx.view.th, 0), '°', { step: '5', min: '0', max: '180' }), numField(t('editor.g3.turn', 'Turn φ'), 'vph', fmt(Lx.view.ph, 0), '°', { step: '5' }), scale, note(t('editor.g3.help3d.a', 'Drag empty space to turn the view. Drag a point to move it level; hold '), { kbd: '⇧' }, t('editor.g3.help3d.b', ' to move it up and down, '), { kbd: '⌥' }, t('editor.g3.help3d.c', ' to place it freely. Click a line, face or label to select what drew it; double-click to label it. Add things from the left.'))];
+      const rows = FLAT ? [scale, note(t('editor.g3.help2d.a', 'Drag point: move (snaps 0.05) · '), { kbd: '⇧' }, t('editor.g3.help2d.b', ': 15° steps · '), { kbd: '⌥' }, t('editor.g3.help2d.c', ': free · Drag a shape: move (circle by rim; top-right square sizes) · Drag empty space: select (left→right: inside; right→left: touching; '), { kbd: '⇧' }, t('editor.g3.help2d.d', ' adds) · Hold '), { kbd: 'Space' }, t('editor.g3.help2d.e', ': pan · Click: select · Double-click: label · '), { kbd: '⌘C' }, ' ', { kbd: '⌘X' }, ' ', { kbd: '⌘V' }, t('editor.g3.help2d.f', ': copy, cut, paste · Angle mark: pick, then click in a corner · Measure: select a segment between named points, or a point'))]
+        : [numField(t('editor.g3.tilt', 'Tilt θ'), 'vth', fmt(Lx.view.th, 0), '°', { step: '5', min: '0', max: '180' }), numField(t('editor.g3.turn', 'Turn φ'), 'vph', fmt(Lx.view.ph, 0), '°', { step: '5' }), scale, note(t('editor.g3.help3d.a', 'Drag empty space: turn view · Drag point: move level · '), { kbd: '⇧' }, t('editor.g3.help3d.b', ': up/down · '), { kbd: '⌥' }, t('editor.g3.help3d.c', ': free · Click: select · Double-click: label'))];
       show(t('editor.g3.figure', 'Figure'), rows, commandsText(Lx.S.filter(drawable).length)); return;
     }
     const title = say(st.k === 'path' ? pathName(st) : NAMES[st.k] || 'Command');
@@ -1070,7 +1070,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
       else rows.push(vf(t('editor.g3.at', 'At'), 'at', { s: st.atPt.is, e: st.atPt.ie }));
       rows.push(field(t('ui.label', 'Label'), 'label', '', { 'data-tx': 'math', placeholder: 'add a label' }));
     } else if (st.k === 'setcoord') {
-      rows.push(field(t('ui.name', 'Name'), 'cname', st.name, { class: 'mono' }), vf('r', 'sr', st.r), vf(t('editor.g3.thetaZ', 'θ from z'), 'sth', st.th), vf(t('editor.g3.phiX', 'φ from x'), 'sph', st.ph), note(`${st.simple ? '' : t('editor.g3.help.shadows', 'Also names its shadows ({name}xy), ({name}x), ({name}y), ({name}z)… for projections. ', { name: st.name })}${t('editor.g3.help.spoint', 'Drag the point, or type a number or a value such as {example}.', { example: '\\thetavec' })}`));
+      rows.push(field(t('ui.name', 'Name'), 'cname', st.name, { class: 'mono' }), vf('r', 'sr', st.r), vf(t('editor.g3.thetaZ', 'θ from z'), 'sth', st.th), vf(t('editor.g3.phiX', 'φ from x'), 'sph', st.ph), note(`${st.simple ? '' : t('editor.g3.help.shadows', 'Shadows: ({name}xy), ({name}x), ({name}y), ({name}z)… · ', { name: st.name })}${t('editor.g3.help.spoint', 'Drag the point or type a value, e.g. {example}', { example: '\\thetavec' })}`));
     } else if (st.k === 'path' || st.k === 'node' || st.k === 'arc') {
       const sty = G.styleOf(E.src, st.o), O = sty.items;
       const colorItem = O.find((o: any) => o.k === 'color' && o.v != null) || O.find(COLORK), color = colorItem ? (colorItem.v != null ? colorItem.v : colorItem.k) : 'black';
@@ -1084,7 +1084,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
       else if (st.k === 'arc') rows.push(vf(t('ui.centre', 'Centre'), 'ac', st.c), vf(t('ui.radius', 'Radius'), 'ar', st.r), vf(t('editor.g3.from', 'From'), 'a0', st.a0), vf(t('editor.g3.to', 'To'), 'a1', st.a1));
       rows.push(col(t('ui.colour', 'Colour'), st.k === 'node' ? 'tcolor' : 'color', color));
       if (st.k === 'path') {
-        rows.push(sty.shade ? row(t('ui.fill', 'Fill'), { kind: 'input', value: O.filter((o: any) => / color$/.test(o.k)).map((o: any) => o.t).join(', '), attrs: { type: 'text', class: 'mono', readonly: true, tabindex: '-1', title: t('editor.g3.shading', 'A shading: change its colours in Options') } }) : col(t('ui.fill', 'Fill'), 'fill', fill, true));
+        rows.push(sty.shade ? row(t('ui.fill', 'Fill'), { kind: 'input', value: O.filter((o: any) => / color$/.test(o.k)).map((o: any) => o.t).join(', '), attrs: { type: 'text', class: 'mono', readonly: true, tabindex: '-1', title: t('editor.g3.shading', 'Shading: set colours in Options') } }) : col(t('ui.fill', 'Fill'), 'fill', fill, true));
         const op = O.find((o: any) => o.k === 'fill opacity' || o.k === 'opacity');
         rows.push(numField(t('ui.opacity', 'Opacity'), 'opacity', op ? op.v : 1, '', { min: '0', max: '1', step: '0.1' }));
       }
@@ -1104,14 +1104,14 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     } else if (st.k === 'pic') {
       const O = st.o ? G.optList(E.src, st.o.s, st.o.e) : [], g = (k: string) => (O.find((o: any) => o.k === k) || {}).v, q = O.find((o: any) => o.k[0] === '"'), color = (O.find(COLORK) || {}).k || 'black';
       rows.push(field(t('ui.size', 'Size'), 'psize', g('angle radius') || '5mm', { class: 'mono', placeholder: '5mm' }), field(t('ui.label', 'Label'), 'plabel', q ? mathOf(q.k.replace(/^"|"$/g, '')) : '', { 'data-tx': 'math', placeholder: 'none' }));
-      if (q) rows.push(numField(t('editor.g3.distance', 'Distance'), 'pecc', g('angle eccentricity') || '0.6', '', { min: '0', step: '0.05', title: t('editor.g3.distanceTitle', 'Where the label sits, as a share of the size: 0 is the corner, 1 the mark, more is outside') }));
-      rows.push(col(t('ui.colour', 'Colour'), 'color', color), note(t('editor.g3.help.pic', 'Drag the square to size the mark, and its label to move it in or out.')));
-    } else if (st.k === 'foreach') rows.push(field(t('editor.g3.values', 'Values'), 'fl', text(st.list), { class: 'mono' }), note(t('editor.g3.help.foreach', 'Repeats its body for each value of '), ...st.vars.flatMap((v: string, i: number) => [...(i ? [', '] : []), { code: `\\${v}` }]), '; ', { code: 'a,b,...,c' }, t('editor.g3.help.foreachRest', ' counts from a to c in steps of b − a. Its parts are drawn but not dragged: change them in the code.')));
-    else if (st.k === 'scope') rows.push(...(st.o ? [field(t('ui.options', 'Options'), 'so', text(st.o), { class: 'mono' })] : []), note(t('editor.g3.help.scope', 'Its options (colours, frames, '), { code: 'declare function' }, t('editor.g3.help.scopeRest', ') apply to everything inside.')));
-    else if (st.k === 'rot') rows.push(vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'α', axis: 'z' }), 'ra', st.a), vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'β', axis: 'y' }), 'rb', st.b), vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'γ', axis: 'z' }), 'rg', st.g), note(t('editor.g3.help.rot', 'Euler angles (z, y, z) of the frame that '), { code: 'tdplot_rotated_coords' }, t('editor.g3.help.rotRest', ' draws in, from here on.')));
-    else if (st.k === 'tplane') rows.push(vf('φ', 'tp', st.ph), note(t('editor.g3.help.tplane', 'From here on, '), { code: 'tdplot_rotated_coords' }, t('editor.g3.help.tplaneRest', ' is the plane through the z-axis at angle φ: its x-axis is z, so an arc from 0 to θ there measures the angle from z.')));
+      if (q) rows.push(numField(t('editor.g3.distance', 'Distance'), 'pecc', g('angle eccentricity') || '0.6', '', { min: '0', step: '0.05', title: t('editor.g3.distanceTitle', 'Label position: 0 corner, 1 mark, >1 outside') }));
+      rows.push(col(t('ui.colour', 'Colour'), 'color', color), note(t('editor.g3.help.pic', 'Drag square: size · Drag label: move in/out')));
+    } else if (st.k === 'foreach') rows.push(field(t('editor.g3.values', 'Values'), 'fl', text(st.list), { class: 'mono' }), note(t('editor.g3.help.foreach', 'Repeats for each '), ...st.vars.flatMap((v: string, i: number) => [...(i ? [', '] : []), { code: `\\${v}` }]), '; ', { code: 'a,b,...,c' }, t('editor.g3.help.foreachRest', ': a to c in steps of b − a · Edit its parts in code')));
+    else if (st.k === 'scope') rows.push(...(st.o ? [field(t('ui.options', 'Options'), 'so', text(st.o), { class: 'mono' })] : []), note(t('editor.g3.help.scope', 'Options (colours, frames, '), { code: 'declare function' }, t('editor.g3.help.scopeRest', ') apply to everything inside.')));
+    else if (st.k === 'rot') rows.push(vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'α', axis: 'z' }), 'ra', st.a), vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'β', axis: 'y' }), 'rb', st.b), vf(t('editor.g3.about', '{angle} about {axis}', { angle: 'γ', axis: 'z' }), 'rg', st.g), note(t('editor.g3.help.rot', 'Euler angles (z, y, z) for '), { code: 'tdplot_rotated_coords' }, t('editor.g3.help.rotRest', ' from here on')));
+    else if (st.k === 'tplane') rows.push(vf('φ', 'tp', st.ph), note(t('editor.g3.help.tplane', 'From here on, '), { code: 'tdplot_rotated_coords' }, t('editor.g3.help.tplaneRest', ' = plane through the z-axis at φ; an arc from 0 to θ measures the angle from z')));
     else if (st.k === 'rorig') rows.push(vf(t('editor.g3.origin', 'Origin'), 'ro', st.at));
-    else if (st.k === 'macro') rows.push(field(t('editor.g3.value', 'Value'), 'mv', text(st.v), { class: 'mono' }), note(t('editor.g3.help.macro', 'Used as '), { code: `\\${st.name}` }, t('editor.g3.help.macroRest', '. Dragging a point that uses it changes it here.')));
+    else if (st.k === 'macro') rows.push(field(t('editor.g3.value', 'Value'), 'mv', text(st.v), { class: 'mono' }), note(t('editor.g3.help.macro', 'Used as '), { code: `\\${st.name}` }, t('editor.g3.help.macroRest', ' · Dragging its points changes it')));
     else if (st.k === 'main') rows.push(vf(t('editor.g3.tilt', 'Tilt θ'), 'mth', st.th), vf(t('editor.g3.turn', 'Turn φ'), 'mph', st.ph));
     else rows.push(note(t('editor.g3.help.kept', 'Kept in the code as written.')));
     if (st.k !== 'main') rows.push({ kind: 'actions', class: 'row', buttons: [{ text: t('ui.duplicate', 'Duplicate'), attrs: { 'data-ge': 'dup' } }, { text: st.k === 'coordinate' || st.k === 'setcoord' ? t('editor.g3.deletePoint', 'Delete Point') : t('ui.delete', 'Delete'), attrs: { class: 'danger', 'data-ge': 'del' } }] });

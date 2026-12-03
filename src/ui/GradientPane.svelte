@@ -61,7 +61,7 @@
   <label><span>{t('ui.scale', 'Scale', {}, $locale)}</span><NumberField data-gf="scale" min="5" step="10" value={r2(v.scale)} onchange={field('scale')} /><i>%</i></label>
   <div class="fp-row" role="group" aria-label={t('ui.centre', 'Centre', {}, $locale)}><span>{t('ui.centre', 'Centre', {}, $locale)}</span><NumberField data-gf="cx" step="5" value={r2(v.cx)} aria-label={t('color.centreX', 'Centre across', {}, $locale)} onchange={field('cx')} /><NumberField data-gf="cy" step="5" value={r2(v.cy)} aria-label={t('color.centreY', 'Centre down', {}, $locale)} onchange={field('cy')} /><i>%</i></div>
 </div>
-<div class="fp-stops" title={t('color.stopsHint', 'Click the bar to add a stop; drag a stop to move it', {}, $locale)} {@attach (node: HTMLElement) => { node.addEventListener('pointerdown', press); return () => node.removeEventListener('pointerdown', press); }}>
+<div class="fp-stops" title={t('color.stopsHint', 'Click bar: add stop · Drag stop: move', {}, $locale)} {@attach (node: HTMLElement) => { node.addEventListener('pointerdown', press); return () => node.removeEventListener('pointerdown', press); }}>
   <div class="fp-bar" style:background={F.stopsCss(v)}></div>
   {#each v.stops as [at, c], i (i)}<b data-st={i} class={i === sel ? 'on' : undefined} style:left="{r2(at * 100)}%"><span style:background={TD.css(c)}></span></b>{/each}
 </div>

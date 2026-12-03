@@ -19,7 +19,7 @@ TD.panels.plot = {
       if (is3) axis.push(row(msg('plot.zrange', 'z range'), I('zmin', s.zmin, { placeholder: 'auto' }, 'text', AUTO), I('zmax', s.zmax, { placeholder: 'auto' }, 'text', AUTO)), row(msg('form.view', 'View (az, el)'), I('view0', s.view?.[0] ?? 25, { step: '5' }, 'number'), I('view1', s.view?.[1] ?? 30, { step: '5' }, 'number')));
       else axis.push(row(msg('plot.axisLines', 'Axis lines'), S('axisLines', [['box', msg('plot.axis.box', 'Box')], ['left', msg('plot.axis.left', 'Left (arrows)')], ['middle', msg('plot.axis.middle', 'Middle (through 0)')]], s.axisLines)),
         row(msg('plot.xnumbers', 'x numbers'), C('xnumbers', !s.xticklabelsNone)), row(msg('plot.ynumbers', 'y numbers'), C('ynumbers', !s.yticklabelsNone)));
-      axis.push(row(captions["ui.grid"], C('grid', s.grid)), row(captions["ui.variables"], I('vars', s.vars || '', { placeholder: 'a = 2, b = 0.5', spellcheck: 'false', title: 'Constants you can use in every function and domain' }, 'text', { title: msg('plot.vars.title', 'Constants you can use in every function and domain') })),
+      axis.push(row(captions["ui.grid"], C('grid', s.grid)), row(captions["ui.variables"], I('vars', s.vars || '', { placeholder: 'a = 2, b = 0.5', spellcheck: 'false', title: 'Constants for every function and domain' }, 'text', { title: msg('plot.vars.title', 'Constants for every function and domain') })),
         row(msg('plot.colormap', 'Colour map'), S('colormap', Object.keys(CMAPS).map(k => [k, k]), s.colormap)), row(msg('plot.colorbar', 'Colour bar'), C('colorbar', s.colorbar)),
         row(msg('plot.legend', 'Legend'), S('legendPos', [['north east', msg('plot.legend.ne', 'Top right')], ['north west', msg('plot.legend.nw', 'Top left')], ['south east', msg('plot.legend.se', 'Bottom right')], ['south west', msg('plot.legend.sw', 'Bottom left')], ['outer north east', msg('plot.legend.out', 'Outside right')], ['none', msg('plot.legend.hidden', 'Hidden')]], s.legendPos)));
       const sections = [section(msg('plot.axis', 'Axis'), axis, 'sec')];
@@ -71,7 +71,7 @@ TD.panels.plot = {
       });
       sections.push({ class: 'sec', rows: [{ kind: 'button' as const, class: 'wide', action: 'addser', label: msg('plot.addSeries', '+ Add series') },
         help(msg('plot.help.use', 'Functions use '), { code: 'x' }, ...(is3 ? [', ', { code: 'y' }] : [' (', { code: 't' }, msg('plot.help.param', ' for parametric / polar, '), { code: 'y' }, msg('plot.help.fields', ' for x = f(y) and fields)')]),
-          msg('plot.help.vars', ', your variables, '), { code: 'pi' }, ', ', { code: 'e' }, ', ', { code: '^' }, msg('plot.help.trig', ', sin, cos, tan, exp, ln, sqrt, abs… Trig is in radians.'))] });
+          msg('plot.help.vars', ', your variables, '), { code: 'pi' }, ', ', { code: 'e' }, ', ', { code: '^' }, msg('plot.help.trig', ', sin, cos, tan, exp, ln, sqrt, abs… (radians)'))] });
       return { sections };
     },
     // returns true when the panel should be re-rendered
@@ -121,9 +121,9 @@ function pgfPieModel(s: any) {
     ], 'sec'),
     section(msg('plot.pgfpie', 'pgf-pie'), [
       row(captions['ui.labels'], { kind: 'select' as const, value: P.text, options: [['label', msg('plot.pie.label', 'Beside')], ['pin', msg('plot.pie.pin', 'Pins')], ['inside', msg('plot.inside', 'Inside')], ['legend', msg('plot.pie.legend', 'Legend')], ['none', msg('plot.pie.none', 'None')]], attrs: { 'data-p': 'pgf.text' } }),
-      row(msg('plot.pie.sum', 'Sum'), I('pgf.sum', String(P.sum), { placeholder: '100' }, 'text', { title: msg('plot.pie.sumHelp', 'What the values add up to: a number, or auto for their total') })),
+      row(msg('plot.pie.sum', 'Sum'), I('pgf.sum', String(P.sum), { placeholder: '100' }, 'text', { title: msg('plot.pie.sumHelp', 'Values’ total: a number, or auto') })),
       row(msg('plot.pie.rotate', 'Rotate'), I('pgf.rotate', P.rotate, { step: '15' }, 'number'), { kind: 'text' as const, text: '°', class: 'val' }),
-      row(msg('plot.pie.explode', 'Explode'), I('pgf.explode', P.explode.join(', '), { placeholder: '0' }, 'text', { title: msg('plot.pie.explodeHelp', 'How far each slice moves out, in turn: one number for all, or a list') }), { kind: 'text' as const, text: 'cm', class: 'val' }),
+      row(msg('plot.pie.explode', 'Explode'), I('pgf.explode', P.explode.join(', '), { placeholder: '0' }, 'text', { title: msg('plot.pie.explodeHelp', 'Slice offsets: one number, or a list') }), { kind: 'text' as const, text: 'cm', class: 'val' }),
       row(msg('plot.pie.before', 'Before number'), I('pgf.before', P.before, { 'data-tx': 'text' })),
       row(msg('plot.pie.after', 'After number'), I('pgf.after', P.after, { 'data-tx': 'text' })),
       row(msg('plot.pie.hideNumber', 'Hide numbers'), C('pgf.hideNumber', P.hideNumber)),

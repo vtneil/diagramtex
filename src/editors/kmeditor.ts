@@ -159,7 +159,7 @@ import { keepComments } from './keep-comments';
     if (k[0] === 'm') { resize(...(k.slice(2).split(',').map(Number) as [any, any, any])); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(!E.arm ? '' : k === 'g:' ? t('editor.km.tip.group', 'Group: click a cell or drag across cells. Esc when done.') : t('editor.km.tip.value', '{value}: click or drag over cells to set them. Esc when done.', { value: itemName(k, ITEM[k].name) }));
+    setTip(!E.arm ? '' : k === 'g:' ? t('editor.km.tip.group', 'Group: click or drag across cells · Esc: done') : t('editor.km.tip.value', '{value}: click or drag over cells · Esc: done', { value: itemName(k, ITEM[k].name) }));
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -432,7 +432,7 @@ import { keepComments } from './keep-comments';
       const rows: FormRow[] = [{ kind: 'rendered' as const, class: 'km-term', svgOrMath: G.ok ? math(G.term) : '—' },
         { kind: 'status' as const, class: 'km-status ' + (G.ok && G.prime && !G.redundant ? 'ok' : 'bad'), ...(G.ok ? OK : BAD), text: status }];
       if (M.Z > 1) rows.push(switchRow(t('editor.km.subMaps', 'Sub maps'), Array.from<any, any>({ length: M.Z }, (_, m) => ({ text: M.Z === 2 ? String(m) : m.toString(2).padStart(2, '0'), on: g.maps.includes(m), title: M.Z === 2 ? t('editor.km.subMap', 'Sub map {n}', { n: m }) : t('editor.km.subMapBits', 'Sub map {n} ({bits})', { n: m, bits: m.toString(2).padStart(2, '0') }), attrs: { 'data-fm': m } })), { many: true, class: 'km-maps' }));
-      rows.push(codeRow(groupCode(g)), note(t('editor.km.help.group', 'Drag its outline to move it, or a handle to resize it; past an edge it wraps round. Arrow keys move it, '), { kbd: '⇧' }, t('editor.km.help.groupResize', ' arrows resize it.')), actionRow('ke', 'gdel', t('editor.km.deleteGroup', 'Delete Group')));
+      rows.push(codeRow(groupCode(g)), note(t('editor.km.help.group', 'Drag outline: move · Drag handle: resize · Arrows: move · '), { kbd: '⇧' }, t('editor.km.help.groupResize', '+arrows: resize')), actionRow('ke', 'gdel', t('editor.km.deleteGroup', 'Delete Group')));
       renderView(props, FormPanel, { sections: [{ ...section(t('editor.km.groupN', 'Group {n}', { n: i + 1 }), rows, 'sec'), swatch: swatch(i), summary: `${R.h} × ${R.w}${g.maps.length > 1 ? ` × ${g.maps.length}` : ''}` }] }); return;
     }
     const lb = F.labelsOf(M), nv = F.varsOf(M.X, M.Y, M.Z);
@@ -440,16 +440,16 @@ import { keepComments } from './keep-comments';
       ...(M.Z > 1 ? [field(t('editor.km.subMaps', 'Sub maps'), 'lx2', mathOf(M.labels[2]), { 'data-tx': 'math' })] : [])]
       : Array.from<any, any>({ length: nv }, (_, k) => field(t('editor.km.bit', 'Bit {n}', { n: k }), `l${k}`, mathOf(M.labels[k] != null ? M.labels[k] : ''), { 'data-tx': 'math', placeholder: mathOf(F.DEF_LABEL(k)) }));
     const cellList = `${C.missing.slice(0, 12).join(', ')}${C.missing.length > 12 ? '…' : ''}`;
-    const missing = C.missing.length ? (C.missing.length === 1 ? t('editor.km.missing.one', 'A {value} is in no group: cell {cells}', { value: want, cells: cellList }) : t('editor.km.missing.many', '{n} {value}s are in no group: cells {cells}', { n: C.missing.length, value: want, cells: cellList })) : C.ones ? t('editor.km.missing.none', 'Every {value} is in a group', { value: want }) : t('editor.km.missing.empty', 'No {value}s on the map', { value: want });
+    const missing = C.missing.length ? (C.missing.length === 1 ? t('editor.km.missing.one', 'Ungrouped {value}: cell {cells}', { value: want, cells: cellList }) : t('editor.km.missing.many', '{n} ungrouped {value}s: cells {cells}', { n: C.missing.length, value: want, cells: cellList })) : C.ones ? t('editor.km.missing.none', 'Every {value} is in a group', { value: want }) : t('editor.km.missing.empty', 'No {value}s on the map', { value: want });
     const allOk = !C.missing.length && C.groups.every((G: any) => G.ok);
     renderView(props, FormPanel, { sections: [
-      { ...section(message('editor.km.title', 'Karnaugh map'), [...labels, segments(t('ui.labels', 'Labels'), 'lmode', F.labelMode(M), [['middle', t('editor.km.labels.sides', 'Sides')], ['corner', t('editor.km.labels.corner', 'Corner'), t('editor.km.labels.cornerTitle', 'label=corner: both names at the top left corner')]]), segments(t('editor.km.groups', 'Groups'), 'bw', M.bw ? 1 : 0, [[0, t('editor.km.groups.coloured', 'Coloured')], [1, t('editor.km.groups.outlined', 'Outlined'), t('editor.km.groups.outlinedTitle', 'karnaugh-map*: black and white')]])], 'sec'), summary: `${t('editor.km.nVariables', '{n} variables', { n: nv })} · ${M.groups.length === 1 ? t('editor.km.oneGroup', '1 group') : t('editor.km.nGroups', '{n} groups', { n: M.groups.length })}` },
+      { ...section(message('editor.km.title', 'Karnaugh map'), [...labels, segments(t('ui.labels', 'Labels'), 'lmode', F.labelMode(M), [['middle', t('editor.km.labels.sides', 'Sides')], ['corner', t('editor.km.labels.corner', 'Corner'), t('editor.km.labels.cornerTitle', 'label=corner: names at top left')]]), segments(t('editor.km.groups', 'Groups'), 'bw', M.bw ? 1 : 0, [[0, t('editor.km.groups.coloured', 'Coloured')], [1, t('editor.km.groups.outlined', 'Outlined'), t('editor.km.groups.outlinedTitle', 'karnaugh-map*: black and white')]])], 'sec'), summary: `${t('editor.km.nVariables', '{n} variables', { n: nv })} · ${M.groups.length === 1 ? t('editor.km.oneGroup', '1 group') : t('editor.km.nGroups', '{n} groups', { n: M.groups.length })}` },
       section(t('editor.km.check', 'Check'), [segments(t('editor.km.groupThe', 'Group the'), 'mode', E.mode, [['sop', '1s', t('editor.km.sop', 'Sum of products')], ['pos', '0s', t('editor.km.pos', 'Product of sums')]]),
         { kind: 'rendered' as const, class: 'km-term', svgOrMath: math(`F = ${C.expr}`) }, { kind: 'status' as const, class: 'km-status ' + (allOk ? 'ok' : 'bad'), ...(allOk ? OK : BAD), text: missing },
         ...(C.groups.length ? [{ kind: 'kmapGroups' as const, groups: C.groups.map((G: any) => ({ index: G.i, title: G.ok ? (G.redundant ? t('editor.km.groupTitle.redundant', 'Its cells are all in other groups') : G.prime ? t('editor.km.groupTitle.valid', 'Valid') : t('editor.km.groupTitle.larger', 'Could be larger')) : G.why,
           ...swatch(G.i), valid: G.ok, math: G.ok ? math(G.term) : '', text: G.why, ...(G.ok && G.prime && !G.redundant ? OK : BAD) })) }] : []),
-        { kind: 'actions' as const, class: 'row km-acts', buttons: [{ text: t('editor.km.findGroups', 'Find Groups'), attrs: { 'data-ke': 'solve', title: t('editor.km.findGroupsTitle', 'Replace the groups with a smallest cover of the {value}s', { value: want }) } }, { text: t('editor.km.removeGroups', 'Remove Groups'), attrs: { class: 'danger', 'data-ke': 'clear', ...(!M.groups.length ? { disabled: true } : {}) } }] },
-        note(t('editor.km.help.map', "Click a cell to turn it through 0, 1 and don't care ("), { kbd: '⇧' }, t('editor.km.help.mapRest', ' goes back). Drag across cells to group them; drag past an edge to wrap round. Right-click a cell or group for more.')),
+        { kind: 'actions' as const, class: 'row km-acts', buttons: [{ text: t('editor.km.findGroups', 'Find Groups'), attrs: { 'data-ke': 'solve', title: t('editor.km.findGroupsTitle', 'Replace groups with a minimal cover', { value: want }) } }, { text: t('editor.km.removeGroups', 'Remove Groups'), attrs: { class: 'danger', 'data-ke': 'clear', ...(!M.groups.length ? { disabled: true } : {}) } }] },
+        note(t('editor.km.help.map', "Click a cell: 0 → 1 → don't care ("), { kbd: '⇧' }, t('editor.km.help.mapRest', ' back) · Drag across cells: group (wraps past edges) · Right-click: more')),
       ], 'sec'),
     ] });
   }

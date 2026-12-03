@@ -304,10 +304,10 @@ import { onLabelFontsChange } from '../domain/label-image';
   }
   function tipOf(it: any) {
     const name = caption(it.name);
-    if (it.kind === 'tree') return uiText('editor.ft.tipTree', '{name}: added under the selected node, or drag it onto a node', { name });
-    if (it.kind === 'phantom') return uiText('editor.ft.tipPhantom', '{name}: the selected nodes keep their place but are not drawn, nor their edges; or drag it onto a node', { name });
-    if (it.kind === 'template') return uiText('editor.ft.tipTemplate', '{name}: replaces the tree (undo brings it back)', { name });
-    return uiText('editor.ft.tipStyle', '{name}: for the selected nodes, or for every node when none is selected', { name });
+    if (it.kind === 'tree') return uiText('editor.ft.tipTree', '{name}: add under the selected node, or drag onto one', { name });
+    if (it.kind === 'phantom') return uiText('editor.ft.tipPhantom', '{name}: hide selected nodes, keep their place; or drag onto one', { name });
+    if (it.kind === 'template') return uiText('editor.ft.tipTemplate', '{name}: replaces the tree (undo restores)', { name });
+    return uiText('editor.ft.tipStyle', '{name}: selected nodes, or all if none', { name });
   }
   paletteDrag(list, {
     keyboard: true,
@@ -470,7 +470,7 @@ import { onLabelFontsChange } from '../domain/label-image';
       if (d.n === E.T.root && !e.altKey) return; // the root stays the root
       d.moved = true; d.e = [sx, sy];
       E.drop = dropAt(e, e.altKey ? null : d.n);
-      { const name = E.drop ? E.drop.n.c || uiText('editor.ft.nodeFallback', 'node') : ''; setTip(E.drop ? (E.drop.where === 'child' ? uiText('editor.ft.dropInto', 'Into “{name}”', { name }) : E.drop.where === 'before' ? uiText('editor.ft.dropBefore', 'Before “{name}”', { name }) : uiText('editor.ft.dropAfter', 'After “{name}”', { name })) + (e.altKey ? uiText('editor.ft.dropCopy', ' (copy)') : '') : uiText('editor.ft.dropHelp', 'Drop on a node: into it, or on its side to go beside it. ⌥ copies.')); }
+      { const name = E.drop ? E.drop.n.c || uiText('editor.ft.nodeFallback', 'node') : ''; setTip(E.drop ? (E.drop.where === 'child' ? uiText('editor.ft.dropInto', 'Into “{name}”', { name }) : E.drop.where === 'before' ? uiText('editor.ft.dropBefore', 'Before “{name}”', { name }) : uiText('editor.ft.dropAfter', 'After “{name}”', { name })) + (e.altKey ? uiText('editor.ft.dropCopy', ' (copy)') : '') : uiText('editor.ft.dropHelp', 'Drop on a node: into it · on its side: beside it · ⌥: copy')); }
       draw();
     }
   });
@@ -555,14 +555,14 @@ import { onLabelFontsChange } from '../domain/label-image';
           segments(uiText('editor.ft.edges', 'Edges'), 'treeedge', forked ? 'fork' : 'straight', [['straight', uiText('editor.ft.straight', 'Straight')], ['fork', uiText('editor.ft.forked', 'Forked'), uiText('editor.ft.forkedTitle', 'Org-chart elbows (edges library)')]]),
           numField(uiText('editor.ft.levelStep', 'Level step'), 'l', toMm(get('l')), 'mm', { min: '0', step: '1', placeholder: uiText('editor.ft.autoPlaceholder', 'auto') }), numField(uiText('editor.ft.siblingGap', 'Sibling gap'), 'ssep', toMm(get('s sep')), 'mm', { min: '0', step: '1', placeholder: uiText('editor.ft.autoPlaceholder', 'auto') })], 'sec'), summary: countText(L) },
         section(uiText('editor.ft.everyNode', 'Every node'), [segments(uiText('editor.ft.shape', 'Shape'), 'shape', same(shapes), SHAPE_SEG()), edgeField(same(edges), forked), fills(same(L.nodes.map(fillOf))),
-          field(uiText('editor.commonB.options', 'Options'), 'pre', E.T.pre.join(', '), { class: 'mono' }), note(uiText('editor.ft.help1', 'Click a node to select it. '), { kbd: 'Tab' }, uiText('editor.ft.help2', ' adds a child, '), { kbd: 'Enter' }, uiText('editor.ft.help3', ' a sibling; type to rename.'))], 'sec'),
+          field(uiText('editor.commonB.options', 'Options'), 'pre', E.T.pre.join(', '), { class: 'mono' }), note(uiText('editor.ft.help1', 'Click: select · '), { kbd: 'Tab' }, uiText('editor.ft.help2', ': child · '), { kbd: 'Enter' }, uiText('editor.ft.help3', ': sibling · Type to rename'))], 'sec'),
       ] }); return;
     }
     const gs = E.sel.map(geoOf).filter(Boolean);
-    const style = [segments(uiText('editor.ft.show', 'Show'), 'vis', same(gs.map((g: any) => (g.st.phantom ? 'phantom' : 'visible'))), [['visible', uiText('editor.ft.visible', 'Visible')], ['phantom', uiText('editor.ft.phantom', 'Phantom'), uiText('editor.ft.phantomTitle', 'Keeps its place in the tree, but neither the node nor its edge is drawn')]]),
+    const style = [segments(uiText('editor.ft.show', 'Show'), 'vis', same(gs.map((g: any) => (g.st.phantom ? 'phantom' : 'visible'))), [['visible', uiText('editor.ft.visible', 'Visible')], ['phantom', uiText('editor.ft.phantom', 'Phantom'), uiText('editor.ft.phantomTitle', 'Keeps its place; node and edge not drawn')]]),
       segments(uiText('editor.ft.shape', 'Shape'), 'shape', same(gs.map(shapeOf)), SHAPE_SEG()), edgeField(same(gs.map(edgeOf)), gs.length > 0 && gs.every((g: any) => g.st.fork)), fills(same(gs.map(fillOf)))];
     if (E.sel.length > 1) {
-      renderView(props, FormPanel, { sections: [section(uiText('editor.ft.nNodes', '{n} nodes', { n: E.sel.length }), [...style, note(uiText('editor.ft.dragHelp', 'Drag a node to move it; ⌥-drag copies.'))], 'sec')] }); return;
+      renderView(props, FormPanel, { sections: [section(uiText('editor.ft.nNodes', '{n} nodes', { n: E.sel.length }), [...style, note(uiText('editor.ft.dragHelp', 'Drag: move · ⌥-drag: copy'))], 'sec')] }); return;
     }
     const n = E.sel[0], g = gs[0], p = parentOf(E.T, n), where = !p ? uiText('editor.ft.root', 'root') : uiText('editor.ft.level', 'level {n}', { n: g ? g.depth + 1 : '' });
     renderView(props, FormPanel, { sections: [{ ...section(uiText('editor.ft.node', 'Node'), [field(uiText('editor.ft.label', 'Label'), 'label', n.c, { 'data-tx': 'text' }), ...style, field(uiText('editor.commonB.options', 'Options'), 'opts', n.o.join(', '), { class: 'mono' })], 'sec'), summary: where + (n.k.length ? ' · ' + (n.k.length === 1 ? uiText('editor.ft.oneChild', '1 child') : uiText('editor.ft.nChildren', '{n} children', { n: n.k.length })) : '') }] });

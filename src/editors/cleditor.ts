@@ -214,8 +214,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (!E || !ITEM[k]) return;
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(!E.arm ? '' : k === 'arrow' ? uiText('editor.cl.tipArrow', 'Leader line: drag from the label to the apparatus. Esc when done.')
-      : uiText('editor.cl.tipPlace', '{name}: click the grid where its base goes. Esc when done.', { name: ITEM[k].name() }));
+    setTip(!E.arm ? '' : k === 'arrow' ? uiText('editor.cl.tipArrow', 'Leader line: drag from label to apparatus · Esc when done')
+      : uiText('editor.cl.tipPlace', '{name}: click where its base goes · Esc when done', { name: ITEM[k].name() }));
   }
   function setTip(t: string) { stageNote.set(t); }
 
@@ -427,7 +427,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const t = tiltOf(i), d = E.drag;
     if (t) {
       const [ax, ay] = cmToScr(t.pivot), [bx, by] = cmToScr(t.tip), on = d && d.mode === 'tilt';
-      out += `<path class="cl-stem" d="M${r2(ax)},${r2(ay)}L${r2(bx)},${r2(by)}"/><circle class="phy-h phy-hr${on ? ' on' : ''}" cx="${r2(bx)}" cy="${r2(by)}" r="5"><title>${esc(uiText('editor.cl.tiltHandle', 'Drag to tilt it about its foot'))}</title></circle>`;
+      out += `<path class="cl-stem" d="M${r2(ax)},${r2(ay)}L${r2(bx)},${r2(by)}"/><circle class="phy-h phy-hr${on ? ' on' : ''}" cx="${r2(bx)}" cy="${r2(by)}" r="5"><title>${esc(uiText('editor.cl.tiltHandle', 'Drag to tilt about its foot'))}</title></circle>`;
     }
     for (const lv of levelsOf(i)) {
       const [X, Y] = cmToScr(lv.at), on = d && d.mode === 'level' && d.key === lv.key;
@@ -489,13 +489,13 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     let out = grid(W, H);
     if (E.hover && E.hover.obj != null && !selList().includes(E.hover.obj) && !E.drag) out += halo(E.hover.obj, 'phy-hov');
     out += `<g transform="translate(${r2(E.view.ox)},${r2(E.view.oy)}) scale(${kk()})">${C.markup(lay, { export: true }, 'cle_')}</g>`;
-    if (!objIds().length) out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2 + 40)}">${esc(uiText('editor.cl.empty', 'Place apparatus from the left to start'))}</text>`;
+    if (!objIds().length) out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2 + 40)}">${esc(uiText('editor.cl.empty', 'Place apparatus from the left'))}</text>`;
     for (const i of selList()) out += halo(i, 'phy-sel');
     for (const w of lay.warnings) if (w.i >= 0 && !selList().includes(w.i) && isObj(items()[w.i])) out += halo(w.i, 'phy-bad');
     // where the selected item's shift puts its origin, or a leader line's ends
     const it = E.sel != null && !E.arm ? items()[E.sel] : null, o = it ? lay.origins[E.sel] : null;
     if (it && it.k === 'line') it.pts.forEach((p: Pt, k: number) => { const [X, Y] = localToScr(p), on = E.drag && E.drag.mode === 'pt' && E.drag.k === k; out += `<rect class="phy-h phy-hm${on ? ' on' : ''}" x="${r2(X - 4)}" y="${r2(Y - 4)}" width="8" height="8" rx="1.5"/>`; });
-    else if (o) { const [X, Y] = scr(o[4] * PX, -o[5] * PX); out += `<path class="phy-h" d="M${r2(X)},${r2(Y - 5)}L${r2(X + 5)},${r2(Y)}L${r2(X)},${r2(Y + 5)}L${r2(X - 5)},${r2(Y)}Z"><title>${esc(uiText('editor.cl.originTip', 'Its origin: where the shift puts it'))}</title></path>`; }
+    else if (o) { const [X, Y] = scr(o[4] * PX, -o[5] * PX); out += `<path class="phy-h" d="M${r2(X)},${r2(Y - 5)}L${r2(X + 5)},${r2(Y)}L${r2(X)},${r2(Y + 5)}L${r2(X - 5)},${r2(Y)}Z"><title>${esc(uiText('editor.cl.originTip', 'Origin (set by shift)'))}</title></path>`; }
     out += handlesSvg();
     if (E.drag && E.drag.mode === 'marquee' && E.drag.b) { const a = scr(E.drag.a[0], E.drag.a[1]), b = scr(E.drag.b[0], E.drag.b[1]); out += marqueeSvg(a[0], a[1], b[0], b[1]); }
     if ((E.arm || E.ghost) && E.hover && E.hover.at) { const [X, Y] = localToScr(E.hover.at); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
@@ -765,7 +765,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         const on = FIT_ORDER.find((f) => spec.fit.includes(f) && isOn(it, f)) || 'none';
         rows.push(selRow(uiText('editor.cl.fitting', 'Fitting'), 'fit', on, ['none', ...FIT_ORDER.filter((f) => spec.fit.includes(f))].map((f) => [f, FIT_NAME(f)]), undefined, 'data-lfit'));
       } else if (key === 'label') {
-        rows.push(sw(uiText('editor.cl.tag', 'Label'), 'label', isOn(it, 'label'), uiText('editor.cl.tagHelp', 'A white tag on the glass, with its text')));
+        rows.push(sw(uiText('editor.cl.tag', 'Label'), 'label', isOn(it, 'label'), uiText('editor.cl.tagHelp', 'White text tag on the glass')));
         if (isOn(it, 'label')) rows.push(textRow(uiText('editor.cl.tagText', 'Tag text'), 'Number', optOf(it, 'Number')));
       } else if (key === 'substance' || key === 'solid') rows.push(...substanceRows(it, key));
       else if (key === 'reagentLevel') rows.push(numRow(uiText('editor.cl.level', 'Level'), 'reagentLevel', optOf(it, 'reagentLevel'), String(C.DEFAULT.reagentLevel)));
@@ -777,15 +777,15 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       else if (key === 'MixtureStyle') { const st = optOf(it, 'MixtureStyle') ?? 'BlueDiffusion'; rows.push(selRow(uiText('editor.cl.mixture', 'Mixture'), 'MixtureStyle', st, [...C.LIQUIDS.map((s: string) => [s, LIQUID_NAME(s)]), ...(C.LIQUIDS.includes(st) ? [] : [[st, st]])], liquidPictures())); }
       else if (key === 'DistillateColor') rows.push(colourRow(uiText('editor.cl.distillate', 'Distillate'), 'DistillateColor', optOf(it, 'DistillateColor'), 'yellow'));
       else if (key === 'sep') {
-        rows.push(numRow(uiText('editor.cl.aqueousTop', 'Aqueous to'), 'liquidLevel1', optOf(it, 'liquidLevel1'), '11', '', { title: uiText('editor.cl.sepHelp', 'The height its surface is drawn at, from the tap (2) to the neck (13)') }));
-        rows.push(numRow(uiText('editor.cl.organicTop', 'Organic to'), 'liquidLevel2', optOf(it, 'liquidLevel2'), '12', '', { title: uiText('editor.cl.sepHelp', 'The height its surface is drawn at, from the tap (2) to the neck (13)') }));
+        rows.push(numRow(uiText('editor.cl.aqueousTop', 'Aqueous to'), 'liquidLevel1', optOf(it, 'liquidLevel1'), '11', '', { title: uiText('editor.cl.sepHelp', 'Surface height: tap (2) to neck (13)') }));
+        rows.push(numRow(uiText('editor.cl.organicTop', 'Organic to'), 'liquidLevel2', optOf(it, 'liquidLevel2'), '12', '', { title: uiText('editor.cl.sepHelp', 'Surface height: tap (2) to neck (13)') }));
       } else if (key === 'stopper') rows.push(sw(FIT_NAME('stopper'), 'stopper', isOn(it, 'stopper')));
       else if (key === 'TapOpen') rows.push(sw(uiText('editor.cl.tapOpen', 'Tap open'), 'TapOpen', isOn(it, 'TapOpen')));
       else if (key === 'clamp') rows.push(sw(uiText('editor.cl.clamp', 'Clamp'), 'clamp', isOn(it, 'clamp')));
       else if (key === 'bunsenBurner') rows.push(sw(CMD_NAME('tkzBunsenBurner'), 'bunsenBurner', isOn(it, 'bunsenBurner')));
-      else if (key === 'bubbling') rows.push(sw(uiText('editor.cl.bubbling', 'Bubbling'), 'bubbling', isOn(it, 'bubbling'), uiText('editor.cl.bubblingHelp', 'The gas bubbles through a second tube')));
+      else if (key === 'bubbling') rows.push(sw(uiText('editor.cl.bubbling', 'Bubbling'), 'bubbling', isOn(it, 'bubbling'), uiText('editor.cl.bubblingHelp', 'Gas bubbles through a second tube')));
       else if (key === 'tubeOnly') rows.push(sw(uiText('editor.cl.tubeOnly', 'Tube only'), 'tubeOnly', isOn(it, 'tubeOnly')));
-      else if (key === 'gasCollection') rows.push(sw(uiText('editor.cl.gasCollection', 'Gas jar'), 'gasCollection', isOn(it, 'gasCollection'), uiText('editor.cl.gasHelp', 'Collects the gas over water; needs a delivery tube or two tubes')));
+      else if (key === 'gasCollection') rows.push(sw(uiText('editor.cl.gasCollection', 'Gas jar'), 'gasCollection', isOn(it, 'gasCollection'), uiText('editor.cl.gasHelp', 'Collects gas over water · Needs a delivery tube or two tubes')));
       else if (key === 'burette') rows.push(sw(uiText('editor.cl.burette', 'Burette'), 'burette', isOn(it, 'burette')));
       else if (key === 'pHMeter') rows.push(sw(uiText('editor.cl.phMeter', 'pH meter'), 'pHMeter', isOn(it, 'pHMeter')));
       else if (key === 'magneticStirrer') rows.push(sw(uiText('editor.cl.stirrer', 'Stirrer'), 'magneticStirrer', isOn(it, 'magneticStirrer')));
@@ -810,7 +810,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   }
   const posRow = (at: Pt | null): FormRow => ({ ...row(uiText('editor.phy.position', 'Position'),
     { kind: 'input', value: at ? fmt(at[0]) : '', attrs: { type: 'text', inputmode: 'decimal', class: 'mono', 'data-lp': '0', 'aria-label': 'x', spellcheck: 'false' } },
-    { kind: 'input', value: at ? fmt(at[1]) : '', attrs: { type: 'text', inputmode: 'decimal', class: 'mono', 'data-lp': '1', 'aria-label': 'y', spellcheck: 'false' } }), labelTitle: uiText('editor.cl.posHelp', 'x, y in the picture’s units, from its origin') });
+    { kind: 'input', value: at ? fmt(at[1]) : '', attrs: { type: 'text', inputmode: 'decimal', class: 'mono', 'data-lp': '1', 'aria-label': 'y', spellcheck: 'false' } }), labelTitle: uiText('editor.cl.posHelp', 'x, y in picture units, from the origin') });
   const warnRows = (i: number): FormRow[] => L().warnings.filter((w: any) => w.i === i).map((w: any) => ({ kind: 'error' as const, text: w.msg }));
   // the picture's scale (its options) and line widths (a \chemlabset{style=…} at the top)
   const LW = () => [['default', uiText('editor.cl.lw.default', 'Default')], ['publication', uiText('editor.cl.lw.publication', 'Publication')], ['presentation', uiText('editor.cl.lw.presentation', 'Presentation')],
@@ -820,13 +820,13 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   // a piece's (or a group's) own size: tikz-chemlab has no scale key, so it is the scale of the scope round it
   const scaleRow = (it: any): FormRow => ({
     ...(numRow(uiText('editor.cl.scale', 'Scale'), 'scale', C.scaleIn(it.k === 'scope' ? it.o : it.sc?.o ?? null), '1', '', { 'data-lf': '', 'data-lscale': '' }) as Extract<FormRow, { kind: 'row' }>),
-    labelTitle: uiText('editor.cl.itemScaleHelp', 'Draws it larger or smaller about its origin, line widths too: a scale on the scope round it, since tikz-chemlab has no scale of its own'),
+    labelTitle: uiText('editor.cl.itemScaleHelp', 'Scales it about its origin, line widths too'),
   });
   function renderProps() {
     if (!E) return;
     const show = (sections: FormSection[]) => renderView(props, FormPanel, { sections });
     if (E.multi) {
-      show([section(uiText('editor.phy.nSelected', '{n} objects selected', { n: E.multi.length }), [note(uiText('editor.phy.multiHelp1', 'Drag any of them to move them together, or use the arrow keys. '), { kbd: '⇧' }, uiText('editor.phy.multiHelp2', '-click adds or removes one; '), { kbd: '⌫' }, uiText('editor.phy.multiHelp3', ' deletes them, '), { kbd: `${CMD}D` }, uiText('editor.phy.multiHelp4', ' duplicates them.'))], 'sec')]);
+      show([section(uiText('editor.phy.nSelected', '{n} objects selected', { n: E.multi.length }), [note(uiText('editor.phy.multiHelp1', 'Drag or arrow keys: move all · '), { kbd: '⇧' }, uiText('editor.phy.multiHelp2', '-click: add or remove · '), { kbd: '⌫' }, uiText('editor.phy.multiHelp3', ': delete · '), { kbd: `${CMD}D` }, uiText('editor.phy.multiHelp4', ': duplicate'))], 'sec')]);
       return;
     }
     const it = E.sel != null ? items()[E.sel] : null, line = E.sel != null ? C.lineOf(E.M, E.sel) : 0;
@@ -834,13 +834,13 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const extra = extraKeys(it);
       show([{ ...section(title(it), [posRow(it.at || [0, 0]), scaleRow(it), ...appRows(it),
         ...(extra.length ? [note(uiText('editor.phy.keptAsWritten', 'Kept as written: '), { code: C.optsText(extra) })] : []),
-        ...(C.ACC.has(it.cmd) && !it.sc ? [note(uiText('editor.cl.accNote', 'tikz-chemlab sets this one beside the one of its kind before it; moving it gives it a scope of its own.'))] : []),
+        ...(C.ACC.has(it.cmd) && !it.sc ? [note(uiText('editor.cl.accNote', 'Set beside the previous one of its kind · Moving it gives it its own scope'))] : []),
         ...warnRows(E.sel)], 'sec'), summary: uiText('editor.phy.cmdLine', '{cmd} · line {n}', { cmd: `\\${it.cmd}`, n: line }) }]);
       return;
     }
     if (it && it.k === 'scope') {
       const cmds = [...new Set(it.body.filter((x: any) => x.k === 'app').map((x: any) => `\\${x.cmd}`))].join(', ');
-      show([{ ...section(title(it), [posRow(it.at || [0, 0]), scaleRow(it), note(uiText('editor.cl.groupHelp', 'A scope holding several things, moved together. Edit what is inside in the code below.')), ...(cmds ? [note({ code: cmds })] : []), ...warnRows(E.sel)], 'sec'),
+      show([{ ...section(title(it), [posRow(it.at || [0, 0]), scaleRow(it), note(uiText('editor.cl.groupHelp', 'Several items in one scope, moved together · Edit them in the code below')), ...(cmds ? [note({ code: cmds })] : []), ...warnRows(E.sel)], 'sec'),
         summary: uiText('editor.phy.lineN', 'line {n}', { n: line }) }]);
       return;
     }
@@ -850,7 +850,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       return;
     }
     if (it && it.k === 'line') {
-      const tips = tipsOf(it.o), pt = (k: number, label: string): FormRow => ({ ...row(label, { kind: 'input', value: `${fmt(it.pts[k][0])}, ${fmt(it.pts[k][1])}`, attrs: { type: 'text', class: 'mono', 'data-la': k, spellcheck: 'false' } }), labelTitle: uiText('editor.cl.posHelp', 'x, y in the picture’s units, from its origin') });
+      const tips = tipsOf(it.o), pt = (k: number, label: string): FormRow => ({ ...row(label, { kind: 'input', value: `${fmt(it.pts[k][0])}, ${fmt(it.pts[k][1])}`, attrs: { type: 'text', class: 'mono', 'data-la': k, spellcheck: 'false' } }), labelTitle: uiText('editor.cl.posHelp', 'x, y in picture units, from the origin') });
       show([{ ...section(title(it), [pt(0, uiText('editor.phy.from', 'From')), pt(it.pts.length - 1, uiText('editor.phy.to', 'To')),
         switchRow([uiText('editor.cl.tips', 'Arrow')], [['-', uiText('editor.cl.fit.none', 'None')], ['->', '→'], ['<-', '←'], ['<->', '↔']].map(([v, n]) => ({ text: n, on: tips === v, attrs: { 'data-lw': v } }))),
         ...warnRows(E.sel)], 'sec'), summary: uiText('editor.phy.lineN', 'line {n}', { n: line }) }]);
@@ -862,13 +862,13 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const width = (label: string, i: number) => {
       const keys = WIDTH_KEYS[i], v = setting(keys), pt = widthsWithout(keys)[i];
       return { ...row(label, { kind: 'input', value: v ?? '', attrs: { type: 'text', class: 'mono', 'data-lset': keys[0], placeholder: `${Math.round(pt * 100) / 100}pt`, spellcheck: 'false' } }),
-        controlClass: 'ctl', labelTitle: uiText('editor.cl.widthHelp', 'A length (1pt, 0.05cm) or thin, semithick, thick, very thick, ultra thick. Empty: the preset’s.') } as FormRow;
+        controlClass: 'ctl', labelTitle: uiText('editor.cl.widthHelp', 'Length (1pt, 0.05cm) or thin, semithick, thick, very thick, ultra thick · Empty: preset') } as FormRow;
     };
     const flameCol = (label: string, k: string, def: string) => colourRow(label, k, setting([k]), def, 'data-lset');
     show([{ ...section(uiText('editor.cl.picture', 'Picture'), [
       numRow(uiText('editor.cl.scale', 'Scale'), 'scale', scaleOf(), '1', '', { 'data-lf': '', 'data-pic': 'scale' }),
       ...warnRows(-1),
-      note(uiText('editor.cl.help1', 'Place apparatus from the left, then drag it into place ('), { kbd: '⌥' }, uiText('editor.cl.help2', ' turns snapping off). Select a piece to fill it, fit it and heat it. Positions are in the picture’s own units, from the cross at its origin.')),
+      note(uiText('editor.cl.help1', 'Place apparatus from the left, drag into place ('), { kbd: '⌥' }, uiText('editor.cl.help2', ': no snap) · Select a piece to fill, fit and heat it')),
     ], 'sec'), summary: n === 1 ? uiText('editor.cl.oneThing', '1 piece of apparatus') : uiText('editor.cl.nThings', '{n} pieces of apparatus', { n }) },
     section(uiText('editor.cl.lineWidths', 'Line widths'), [
       selRow(uiText('editor.cl.preset', 'Preset'), 'style', st ?? 'default', LW(), undefined, 'data-lstyle'),
@@ -881,8 +881,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       flameCol(uiText('editor.cl.flameOuter', 'Outer base'), 'flame outer color', 'PaleOrange'), flameCol(uiText('editor.cl.flameOuterEnd', 'Outer tip'), 'flame outer end color', 'yellow'),
       flameCol(uiText('editor.cl.flameInner', 'Inner base'), 'flame inner color', 'cyan'), flameCol(uiText('editor.cl.flameInnerEnd', 'Inner tip'), 'flame inner end color', 'white'),
       // only \tkzBunsenBurnerGrill reads them (in tikz-chemlabObj.tex); \tkzBunsenBurner's flame is drawn as it is
-      note(uiText('editor.cl.flameHelp1', 'For the burner with a gauze: '), { code: '\\tkzHeatFlask' }, uiText('editor.cl.flameHelp2', ' and '), { code: '\\tkzBunsenBurnerGrill' },
-        uiText('editor.cl.flameHelp3', '. The plain burner’s flame, as in '), { code: '\\tkzHeatTube' }, uiText('editor.cl.flameHelp4', ', is the package’s own.')),
+      note(uiText('editor.cl.flameHelp1', 'For the gauze burner ('), { code: '\\tkzHeatFlask' }, uiText('editor.cl.flameHelp2', ', '), { code: '\\tkzBunsenBurnerGrill' },
+        uiText('editor.cl.flameHelp3', ') · '), { code: '\\tkzHeatTube' }, uiText('editor.cl.flameHelp4', ' keeps the package’s flame')),
     ], 'sec')]);
   }
   // \chemlabset's line widths (each with its long name) and flame, as the first \chemlabset in the picture writes them

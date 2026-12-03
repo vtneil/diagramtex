@@ -58,7 +58,7 @@
   });
   function firstError(src: string): string {
     const open = unendedEnv(src);
-    if (open) return t('dock.err.unended', '\\begin{{env}} has no \\end{{env}}: add it after the last row', { env: open }, $locale);
+    if (open) return t('dock.err.unended', 'Missing \\end{{env}}: add it after the last row', { env: open }, $locale);
     for (const { line, at } of logicalLinesAt(src)) {
       for (const seg of TD.textSegments(line)) {
         if (!seg.math) continue;
@@ -162,7 +162,7 @@
       <IconButton svg={TEX_GLYPHS.i} title={t('dock.italic', 'Italic (Ctrl+I)', {}, $locale)} onclick={() => format('italic')} />
       <IconButton svg={TEX_GLYPHS.math} title={t('doc.fmt.math', 'Inline maths $…$', {}, $locale)} onclick={() => insert('$|$')} />
       <Separator />
-      <Button variant="flat" class="td-env" bind:el={envBtn} aria-haspopup="menu" title={t('dock.env.title', 'Insert a maths environment: aligned equations, cases, a matrix', {}, $locale)} onclick={envMenu}>{t('dock.env', 'Environment', {}, $locale)}<svg class="td-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></Button>
+      <Button variant="flat" class="td-env" bind:el={envBtn} aria-haspopup="menu" title={t('dock.env.title', 'Insert maths environment: align, cases, matrix', {}, $locale)} onclick={envMenu}>{t('dock.env', 'Environment', {}, $locale)}<svg class="td-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></Button>
     </div>
     <Spacer />
     <Button onclick={cancel} title={t('dock.cancel.title', 'Put the text back as it was', {}, $locale)}>{t('ui.cancel', 'Cancel', {}, $locale)}</Button>
@@ -175,7 +175,7 @@
     </div>
     <div class="td-view">
       <div class="td-page" aria-label={t('dock.preview', 'Preview', {}, $locale)} role="img">
-        {#if preview.html}<div class="tx" style={preview.css}>{@html preview.html}</div>{:else}<span class="td-empty">{t('dock.empty', 'The text appears here as it is drawn', {}, $locale)}</span>{/if}
+        {#if preview.html}<div class="tx" style={preview.css}>{@html preview.html}</div>{:else}<span class="td-empty">{t('dock.empty', 'Preview appears here', {}, $locale)}</span>{/if}
       </div>
       <div class={['td-msg', preview.error && 'err']} role="status" aria-live="polite">{preview.error || t('dock.keys', '{newline} for a new line · {done} or {esc} to finish', { newline: keyLabel('Enter'), done: keyLabel('Ctrl+Enter'), esc: 'Esc' }, $locale)}</div>
     </div>

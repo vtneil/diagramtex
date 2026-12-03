@@ -251,7 +251,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const step = Math.max(2, lay().P0.nd[1]);
     edit(() => F.autoLayout(E.M, mode, step));
     fit();
-    const placed = mode === 'circle' ? uiText('editor.fsm.placedCircle', 'States placed on a circle') : uiText('editor.fsm.placedLayers', 'States placed in layers from the initial state');
+    const placed = mode === 'circle' ? uiText('editor.fsm.placedCircle', 'States placed on a circle') : uiText('editor.fsm.placedLayers', 'States placed in layers');
     stageNote.flash(placed, 1800);
   }
 
@@ -288,7 +288,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const e = selE();
       if (e && !e.loop) edit(() => setBend(e, E.kind === 'bend' ? 'left' : '', 30));
       buildPalette();
-      setTip(e ? '' : uiText('editor.fsm.edgeTip', '{name}: point at a state, then drag its blue handle to another state (or back onto itself for a loop)', { name: caption(ITEM[k].name) }));
+      setTip(e ? '' : uiText('editor.fsm.edgeTip', '{name}: drag a state\'s blue handle to another (itself: loop)', { name: caption(ITEM[k].name) }));
       return;
     }
     const s = selS(), e = selE();
@@ -299,7 +299,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     } else if (s && !E.arm) { const [i, a] = KINDS[k]; edit(() => setFlags(s, i, a)); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? (k[0] === 'l' ? uiText('editor.fsm.armLoopTip', '{name}: click a state to give it a loop. Esc when done.', { name: caption(ITEM[k].name) }) : uiText('editor.fsm.armTip', '{name}: click the grid to place it. Esc when done.', { name: caption(ITEM[k].name) })) : '');
+    setTip(E.arm ? (k[0] === 'l' ? uiText('editor.fsm.armLoopTip', '{name}: click a state · Esc when done', { name: caption(ITEM[k].name) }) : uiText('editor.fsm.armTip', '{name}: click the grid to place · Esc when done', { name: caption(ITEM[k].name) })) : '');
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -407,7 +407,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       }
       const [X, Y] = S(kn.x, kn.y), off = Math.max(4, nodeR(kn)) + 12, kx = r2(X + off * Math.cos(ang)), ky = r2(Y + off * Math.sin(ang));
       E.knobPos = { v: kn_, X, Y, kx, ky };
-      out += `<g class="ze-knob" data-v="${esc(kn_)}"><title>${esc(E.kind === 'bend' ? uiText('editor.fsm.knobBent', 'Drag to another state to draw a bent transition, or back onto this one for a loop') : uiText('editor.fsm.knobStraight', 'Drag to another state to draw a straight transition, or back onto this one for a loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
+      out += `<g class="ze-knob" data-v="${esc(kn_)}"><title>${esc(E.kind === 'bend' ? uiText('editor.fsm.knobBent', 'Drag to a state: bent transition · back onto this one: loop') : uiText('editor.fsm.knobStraight', 'Drag to a state: straight transition · back onto this one: loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
     }
     // placing: where it lands
     if (E.arm && !armLoop && E.hover && E.hover.at || E.ghost && E.hover && E.hover.at) { const [X, Y] = m(...(E.hover.at as [any, any])); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
@@ -602,10 +602,10 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const sides = [['left', uiText('editor.fsm.left', 'Left')], ['above', uiText('editor.fsm.above', 'Above')], ['below', uiText('editor.fsm.below', 'Below')], ['right', uiText('editor.fsm.right', 'Right')]];
       const no = uiText('editor.fsm.no', 'No'), yes = uiText('editor.fsm.yes', 'Yes'), none = uiText('editor.commonB.nonePlaceholder', 'none');
       show(kind, outs === 1 ? uiText('editor.fsm.oneOut', '1 transition out') : uiText('editor.fsm.nOut', '{n} transitions out', { n: outs }), [field(uiText('editor.fsm.name', 'Name'), 'name', s.name, { class: 'mono' }), field(uiText('editor.fsm.label', 'Label'), 'text', mathOf(s.text || ''), { 'data-tx': 'math', placeholder: none }),
-        segments(uiText('editor.fsm.initial', 'Initial'), 'init', f.initial ? 1 : 0, [[0, no], [1, yes, uiText('editor.fsm.initialTitle', 'initial: an arrow comes in from outside')]]), segments(uiText('editor.fsm.arrowFrom', 'Arrow from'), 'iside', side, sides, !f.initial),
+        segments(uiText('editor.fsm.initial', 'Initial'), 'init', f.initial ? 1 : 0, [[0, no], [1, yes, uiText('editor.fsm.initialTitle', 'initial: arrow in from outside')]]), segments(uiText('editor.fsm.arrowFrom', 'Arrow from'), 'iside', side, sides, !f.initial),
         field(uiText('editor.fsm.startText', 'Start text'), 'itext', f.initial ? f.text : '', { 'data-tx': 'text', ...(!f.initial ? { disabled: true } : {}), placeholder: none }), segments(uiText('editor.fsm.accepting', 'Accepting'), 'acc', f.accepting ? 1 : 0, [[0, no], [1, yes, uiText('editor.fsm.acceptingTitle', 'accepting: drawn with a double line')]]),
         numField('x', 'x', x == null ? '' : F.num(x), 'cm', { step: '0.25' }), numField('y', 'y', y == null ? '' : F.num(y), 'cm', { step: '0.25' }),
-        ...(s.x == null ? [note(s.rel ? uiText('editor.fsm.placedRel', 'Placed {dir} of {of}. Moving it writes its position.', { dir: s.rel.dir, of: s.rel.of }) : uiText('editor.fsm.noPosition', 'No position in the code: moving it writes one.'))] : []),
+        ...(s.x == null ? [note(s.rel ? uiText('editor.fsm.placedRel', 'Placed {dir} of {of} · Moving writes a position', { dir: s.rel.dir, of: s.rel.of }) : uiText('editor.fsm.noPosition', 'No position in the code · Moving writes one'))] : []),
         colorRow(uiText('editor.fsm.fill', 'Fill'), 'sfill', getOpt(s.o, 'fill'), { dflt: uiText('editor.fsm.colourNone', 'None') }), colorRow(uiText('editor.fsm.line', 'Line'), 'sdraw', getOpt(s.o, 'draw'), { dfltSw: TD.css('#000000') }), colorRow(uiText('editor.fsm.text', 'Text'), 'stext', getOpt(s.o, 'text'), { dfltSw: TD.css('#000000') }),
         field(uiText('editor.commonB.options', 'Options'), 'sopts', rest.join(', '), { class: 'mono', placeholder: uiText('editor.fsm.egThick', 'e.g. thick') }), actionRow('fe', 'sdel', uiText('editor.fsm.deleteState', 'Delete State'))]); return;
     }
@@ -622,8 +622,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       ]); return;
     }
     renderView(props, FormPanel, { sections: [
-      { ...section(captions["ui.state.machine"], [note(uiText('editor.fsm.help1', 'Place states from the left on the grid; drag them to move ('), { kbd: '⌥' }, uiText('editor.fsm.help2', ' places freely), and their transitions follow. Select a state and drag its blue handle to another state for a transition, or back onto the same state for a loop. Double-click a state or transition to label it.'))], 'sec'), summary: uiText('editor.fsm.summary', '{states} states · {edges} transitions', { states: M.states.length, edges: M.edges.length }) },
-      section(uiText('editor.fsm.autoLayout', 'Auto layout'), [{ kind: 'actions' as const, class: 'row fsm-auto', buttons: [{ text: uiText('editor.fsm.inLayers', 'In Layers'), attrs: { 'data-fe': 'layers', title: uiText('editor.fsm.inLayersTitle', 'Columns by distance from the initial state') } }, { text: uiText('editor.fsm.onCircle', 'On a Circle'), attrs: { 'data-fe': 'circle', title: uiText('editor.fsm.onCircleTitle', 'On a circle, in the order they are reached') } }] }, note(uiText('editor.fsm.autoNote', 'Places every state and bends transitions that would cross a state or their reverse. One undo step.'))], 'sec'),
+      { ...section(captions["ui.state.machine"], [note(uiText('editor.fsm.help1', 'Place states from the left · Drag to move ('), { kbd: '⌥' }, uiText('editor.fsm.help2', ': freely) · Drag blue handle to a state: transition, to itself: loop · Double-click: label'))], 'sec'), summary: uiText('editor.fsm.summary', '{states} states · {edges} transitions', { states: M.states.length, edges: M.edges.length }) },
+      section(uiText('editor.fsm.autoLayout', 'Auto layout'), [{ kind: 'actions' as const, class: 'row fsm-auto', buttons: [{ text: uiText('editor.fsm.inLayers', 'In Layers'), attrs: { 'data-fe': 'layers', title: uiText('editor.fsm.inLayersTitle', 'Columns by distance from the initial state') } }, { text: uiText('editor.fsm.onCircle', 'On a Circle'), attrs: { 'data-fe': 'circle', title: uiText('editor.fsm.onCircleTitle', 'On a circle, in the order they are reached') } }] }, note(uiText('editor.fsm.autoNote', 'Places all states, bends crossing transitions · One undo step'))], 'sec'),
     ] });
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });

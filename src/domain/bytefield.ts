@@ -2,6 +2,7 @@ import { runtime as TD } from '../runtime';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 import { skipSpace as skipWs } from '../core/tex-scan';
+import { parseMacros } from '../core/doc-macros';
 // Bit fields written with the bytefield package (v2). The source is the object: a bytefield environment of
 // \bitheader, \bitbox, \bitboxes, \wordbox and \skippedwords rows broken by \\, with rightwordgroup and
 // leftwordgroup braces, \bytefieldsetup keys and the [lrtb] border option. It is read into a list of items
@@ -9,6 +10,10 @@ import { skipSpace as skipWs } from '../core/tex-scan';
 // touched is rewritten. It is drawn here the way the package typesets it (bytefield.sty 2.9, measured
 // against pdflatex: 8.82pt bits, 4ex rows, \tiny bit numbers floating above their row, rows stacked at an
 // \openup -1pt baselineskip, braces from TeX's delimiter sizes) and exported unchanged in a node.
+// Three helpers from the package manual are read natively, as fields of their own: \bitlabel{w}{text} (a label
+// turned 45° over its bits, the manual's register contents), \memsection{end}{start}{lines}{text} (a memory-map
+// row: its addresses beside a box) and \colorbitbox / \colorwordbox[sides]{colour}{w}{text} (a filled box). The
+// export defines whichever the code uses (MACROS), unless the file's own macros define it.
 // The visual editor (js/bfeditor.ts) edits the items.
 const { r2, esc } = TD.util;
 const K = TD.PT_PER_PX, PT = 1 / K; // pt per px, px per pt
@@ -77,6 +82,7 @@ function arg(s: any, i: any) {
 function keyvals(str: any) {
   const out: any[] = [];
   if (!str) return out;
+  str = String(str).replace(/(^|[^\\])%[^\n]*(\n|$)/g, '$1'); // comments ([%⏎ bitwidth=…, as the manual writes them)
   let d = 0, cur = '';
   const push = () => { const t = cur.trim(); cur = ''; if (!t) return; const e = t.indexOf('='); out.push(e < 0 ? { k: t, v: null, raw: t } : { k: t.slice(0, e).trim(), v: unbrace(t.slice(e + 1).trim()), raw: t }); };
   for (let i = 0; i < str.length; i++) {
@@ -163,6 +169,22 @@ function readItem(s: any, i: any, warnings: any) {
     const [spec, j2] = arg(s, j1);
     return { k: 'bitheader', opts: o, spec: spec == null ? '' : spec.trim(), end: j2 };
   }
+  // the manual's helpers (MACROS)
+  if (name === 'bitlabel') {
+    const [w, j1] = arg(s, j), [text, j2] = arg(s, j1);
+    if (w == null || text == null) warnings.push('\\bitlabel needs two arguments');
+    return { k: 'bitlabel', w: w == null ? '1' : w.trim(), text: text == null ? '' : text, end: j2 };
+  }
+  if (name === 'memsection') {
+    const [hi, j1] = arg(s, j), [lo, j2] = arg(s, j1), [n, j3] = arg(s, j2), [text, j4] = arg(s, j3);
+    if (text == null) warnings.push('\\memsection needs four arguments');
+    return { k: 'memsection', hi: hi == null ? '' : hi, lo: lo == null ? '' : lo, n: n == null ? '1' : n.trim(), text: text == null ? '' : text, end: j4 };
+  }
+  if (name === 'colorbitbox' || name === 'colorwordbox') {
+    const [sides, j1] = opt(s, j), [col, j2] = arg(s, j1), [w, j3] = arg(s, j2), [text, j4] = arg(s, j3);
+    if (text == null) warnings.push(`\\${name} needs three arguments`);
+    return { k: name === 'colorbitbox' ? 'bitbox' : 'wordbox', mac: name, col: col == null ? '' : col.trim(), sides, w: w == null ? '1' : w.trim(), opts: null, text: text == null ? '' : text, end: j4 };
+  }
   if (name === 'skippedwords') { const [l, e] = opt(s, j); return { k: 'skip', len: l, end: e }; }
   if (name === 'bytefieldsetup') { const [o, e] = arg(s, j); return { k: 'setup', opts: o || '', end: e }; }
   if (name === 'begin' || name === 'end') {
@@ -203,7 +225,15 @@ const sidesOf = (it: any) => (it.sides != null && it.sides !== 'lrtb' ? `[${it.s
 function fmt(it: any) {
   switch (it.k) {
     case 'br': return brOf(it);
-    case 'bitbox': case 'wordbox': return `\\${it.k}${sidesOf(it)}{${it.w}}${it.opts ? `[${it.opts}]` : ''}{${it.text}}`;
+    case 'bitbox': case 'wordbox': {
+      // \colorbitbox{colour}{w}{text} while it has only those; with borders or options of its own, the package's
+      // own box with bgcolor= (a file's definition may take no [sides])
+      if (it.mac && it.col && !it.opts && it.sides == null) return `\\${it.mac}{${it.col}}{${it.w}}{${it.text}}`;
+      const o = it.mac && it.col ? setKey(it.opts, 'bgcolor', it.col) : it.opts;
+      return `\\${it.k}${sidesOf(it)}{${it.w}}${o ? `[${o}]` : ''}{${it.text}}`;
+    }
+    case 'bitlabel': return `\\bitlabel{${it.w}}{${it.text}}`;
+    case 'memsection': return `\\memsection{${it.hi}}{${it.lo}}{${it.n}}{${it.text}}`;
     case 'bitboxes': return `\\bitboxes${it.star ? '*' : ''}${sidesOf(it)}{${it.w}}${it.opts ? `[${it.opts}]` : ''}{${it.text}}`;
     case 'bitheader': return `\\bitheader${it.opts ? `[${it.opts}]` : ''}{${it.spec}}`;
     case 'skip': return `\\skippedwords${it.len != null ? `[${it.len}]` : ''}`;
@@ -233,19 +263,32 @@ const getKey = (str: any, key: any) => { const l = keyvals(str).filter((x) => x.
 // a length → pt (null when unreadable)
 const UNITS: Record<string, any> = { pt: 1, bp: 72.27 / 72, mm: 2.84528, cm: 28.4528, in: 72.27, pc: 12, dd: 1.07, cc: 12.84, sp: 1 / 65536, em: EM, ex: EX };
 const REGS: Record<string, any> = { baselineskip: 12, linewidth: 345, textwidth: 345, columnwidth: 345, hsize: 345, parindent: 15, fboxsep: 3, tabcolsep: 6 };
+// TeX's 5pt to 9pt design faces are wider than 10pt type scaled down (cmr5 by about a third): for measured text
+const DESIGN: Record<number, number> = { 5: 1.34, 6: 1.24, 7: 1.14, 8: 1.08, 9: 1.04 };
+const design = (size: number) => DESIGN[Math.round(size)] || 1;
+// ctx: a field's settings (its bit width, its box's width for \width), and inside: the environment's body, where
+// bytefield's \openup -1pt leaves \baselineskip at 11pt (12pt in the environment's options)
 function len(t: any, ctx?: any) : any {
-  t = unbrace(String(t == null ? '' : t)).replace(/\s+/g, '');
+  t = unbrace(String(t == null ? '' : t)).trim();
+  // \widthof{\tiny Fwd~}: the text as set, its size switches included, ties and spaces at its ends counted
+  const w0 = /^([+-]?(?:\d+\.?\d*|\.\d+))?\s*\\(widthof|heightof|depthof|totalheightof)\s*\{([\s\S]*)\}$/.exec(t);
+  if (w0) {
+    const lf = LEAD.exec(w0[3]), size = lf ? style(lf[0], EM).size : EM, body = lf ? w0[3].slice(lf[0].length) : w0[3];
+    const ends = (/^[\s~]*/.exec(body)![0] + /[\s~]*$/.exec(body)![0]).length, tx = shown(body.replace(/^[\s~]+|[\s~]+$/g, ''));
+    const b: any = tx ? TD.textBox(tx, { size: size * PT, font: 'default' }) : { w: 2 };
+    const k = w0[1] == null ? 1 : +w0[1];
+    return k * (w0[2] === 'widthof' ? ((b.w - 2) * K + ends * 0.3333 * size) * design(size) : w0[2] === 'depthof' ? 0.2 * size : 0.7 * size);
+  }
+  t = t.replace(/\s+/g, '');
   if (!t) return null;
   let m = /^([+-]?(?:\d+\.?\d*|\.\d+))([a-z]{2})$/i.exec(t);
   if (m && UNITS[m[2].toLowerCase()]) return +m[1] * UNITS[m[2].toLowerCase()];
   m = /^([+-]?(?:\d+\.?\d*|\.\d+))?\\([A-Za-z@]+)$/.exec(t);
-  if (m && REGS[m[2]] != null) return (m[1] == null ? 1 : +m[1]) * REGS[m[2]];
-  if (m && /^bf@bitwidth|bitwidth$/.test(m[2]) && ctx) return (m[1] == null ? 1 : +m[1]) * ctx.bw;
-  m = /^\\(widthof|heightof|depthof|totalheightof)\{([\s\S]*)\}$/.exec(t);
-  if (m) {
-    const b: any = TD.textBox(shown(m[2]), { size: EM * PT, font: 'default' });
-    return m[1] === 'widthof' ? (b.w - 2) * K : m[1] === 'depthof' ? 0.2 * EM : 0.7 * EM;
-  }
+  const k = m && m[1] != null ? +m[1] : 1;
+  if (m && m[2] === 'baselineskip' && ctx && ctx.inside) return k * BASELINE;
+  if (m && REGS[m[2]] != null) return k * REGS[m[2]];
+  if (m && /^bf@bitwidth|bitwidth$/.test(m[2]) && ctx) return k * ctx.bw;
+  if (m && m[2] === 'width' && ctx && ctx.boxw != null) return k * ctx.boxw;
   return null;
 }
 // a formatting string (\small\bfseries, \centering\itshape, or a one-argument command like \textbf)
@@ -377,21 +420,172 @@ function labelForm(text: any) : any {
   return { body: t, align: align || 'left', tw, padL, padR };
 }
 // text as the canvas shows it: $…$ maths and prose; \\ breaks the line
-const shown = (t: any) => labelForm(t).body.replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$').replace(/\s*\\\\(\[[^\]]*\])?\s*/g, '\n')
+// (a line break in the code is a space, as TeX reads it; a blank line stays a break)
+const shown = (t: any) => labelForm(String(t ?? '').replace(/[ \t]*\n(?![ \t]*\n)[ \t]*/g, ' ')).body.replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$').replace(/\s*\\\\(\[[^\]]*\])?\s*/g, '\n')
   .replace(/\\(centering|raggedright|raggedleft|noindent|strut|par)\b\s*/g, '').trim();
-// a colour bytefield takes from xcolor
-function colour(name: any) {
+// a colour bytefield takes from xcolor, or one the code defines (defs: name → #hex)
+function colour(name: any, defs?: Record<string, string>) {
   if (!name) return null;
-  const c = TD.tikzColor && TD.tikzColor(String(name).trim().replace(/^\{([^{}]*)\}$/, '$1')); // {rgb,255:red,…} comes braced
+  const n = String(name).trim().replace(/^\{([^{}]*)\}$/, '$1'); // {rgb,255:red,…} comes braced
+  if (defs && defs[n]) return defs[n];
+  const c = TD.tikzColor && TD.tikzColor(n);
   return c || null;
+}
+// a colour in a model: \definecolor's and \color[model]{spec}'s (rgb, RGB, HTML, gray, cmyk) → #hex
+function modelColour(model: string, spec: string) {
+  const v = spec.split(',').map((x) => parseFloat(x));
+  const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+  const m = model.trim();
+  if (m === 'rgb' && v.length === 3) return hex(v[0], v[1], v[2]);
+  if (m === 'RGB' && v.length === 3) return hex(v[0] / 255, v[1] / 255, v[2] / 255);
+  if (m === 'gray' && v.length === 1) return hex(v[0], v[0], v[0]);
+  if (m === 'cmyk' && v.length === 4) return hex((1 - v[0]) * (1 - v[3]), (1 - v[1]) * (1 - v[3]), (1 - v[2]) * (1 - v[3]));
+  if (m === 'HTML' && /^[0-9a-f]{6}$/i.test(spec.trim())) return '#' + spec.trim().toLowerCase();
+  return null;
+}
+// the colours the code defines before the environment: \definecolor{name}{model}{spec} and \colorlet{name}{colour}
+const COLOURDEF = /\\(definecolor|colorlet)\s*\{([^{}]*)\}\s*(?:\{([^{}]*)\}\s*)?\{([^{}]*)\}/g;
+function colourDefs(pre: string) {
+  const defs: Record<string, string> = {};
+  for (const m of String(pre || '').replace(/(^|[^\\])%.*$/gm, '$1').matchAll(COLOURDEF)) {
+    const c = m[1] === 'definecolor' && m[3] != null ? modelColour(m[3], m[4]) : colour(m[4], defs);
+    if (c) defs[m[2].trim()] = c;
+  }
+  return defs;
+}
+// the commands the drawing reads: the manual's \descbox, then the file's own (page.macros), then any the field's code
+// defines before the environment ('\name' → its body, #1 … as written)
+const DESCBOX = '\\parbox[c][3.8\\baselineskip]{0.95\\width}{\\raggedright #1\\vfill #2}';
+let fileMacros = { text: null as string | null, map: {} as Record<string, string> };
+function macrosFor(pre: string): Record<string, string> {
+  const t = TD.docMacros ? String(TD.docMacros() || '') : '';
+  if (t !== fileMacros.text) { let map = {}; try { map = parseMacros(t).macros; } catch { /* unreadable: none */ } fileMacros = { text: t, map }; }
+  let own = {};
+  if (/\\(newcommand|renewcommand|providecommand|def)(?![A-Za-z@])/.test(pre)) { try { own = parseMacros(pre).macros; } catch { /* unreadable: none */ } }
+  return { '\\descbox': DESCBOX, ...fileMacros.map, ...own };
+}
+// a command's body with its arguments put in (#1 … #9; a leading %#n line marks arguments it doesn't use)
+function fill(body: string, args: string[]) { return body.replace(/^%(#\d)+\n/, '').replace(/#([1-9])/g, (_, k) => args[+k - 1] ?? ''); }
+const arity = (body: string) => Math.max(0, ...[...body.matchAll(/#([1-9])/g)].map((m) => +m[1]));
+// text with the commands in mac expanded, one at a time from the left (up to 40)
+function expand(text: string, mac: Record<string, string>) {
+  let t = String(text || '');
+  const re = /\\([A-Za-z@]+)(?![A-Za-z@])/g;
+  for (let guard = 0; guard < 40; guard++) {
+    re.lastIndex = 0;
+    let m, done = true;
+    while ((m = re.exec(t))) {
+      const body = mac['\\' + m[1]];
+      if (body == null || (m.index > 0 && t[m.index - 1] === '\\')) continue;
+      const args: string[] = [];
+      let j = m.index + m[0].length;
+      for (let k = arity(body); k > 0; k--) { const [a, e] = arg(t, j); if (a == null) break; args.push(a); j = e; }
+      t = t.slice(0, m.index) + fill(body, args) + t.slice(j);
+      done = false;
+      break;
+    }
+    if (done) break;
+  }
+  return t;
+}
+// TeX run on a number, for a bitformatting command (the manual's \fakesixtyfourbits): \ifnum a<=>b … \else … \fi,
+// \count n = v, \advance\count n by v and \the\count n are worked out; the rest is the text it prints
+function texEval(s: string) {
+  const cnt: Record<string, number> = {};
+  let i = 0, out = '';
+  const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const readNum = () => {
+    ws();
+    let m = /^\\count\s*(\d+)/.exec(s.slice(i));
+    if (m) { i += m[0].length; if (s[i] === ' ') i++; return cnt[m[1]] || 0; }
+    m = /^[+-]?\d+/.exec(s.slice(i));
+    if (m) { i += m[0].length; if (s[i] === ' ') i++; return +m[0]; }
+    return 0;
+  };
+  // up to the \else or \fi that ends this branch (its name, or '' at the end)
+  const block = (on: boolean): string => {
+    while (i < s.length) {
+      if (s[i] === '%') { while (i < s.length && s[i] !== '\n') i++; i++; continue; }
+      const m = /^\\([A-Za-z@]+)\s*/.exec(s.slice(i));
+      if (!m) { if (on) out += s[i]; i++; continue; }
+      const name = m[1];
+      if (name === 'else' || name === 'fi') return name;
+      i += m[0].length;
+      if (name === 'ifnum') {
+        const a = readNum(); ws(); const rel = s[i++]; const b = readNum();
+        const ok = rel === '<' ? a < b : rel === '>' ? a > b : a === b;
+        let t = block(on && ok);
+        if (t === 'else') { i = s.indexOf('else', i) + 4; t = block(on && !ok); }
+        if (t === 'fi') i = s.indexOf('fi', i) + 2;
+      } else if (name === 'count') {
+        const k = /^(\d+)\s*=?/.exec(s.slice(i)); if (k) { i += k[0].length; const v = readNum(); if (on) cnt[k[1]] = v; }
+      } else if (name === 'advance') {
+        const k = /^\\count\s*(\d+)\s*(?:by)?/.exec(s.slice(i)); if (k) { i += k[0].length; const v = readNum(); if (on) cnt[k[1]] = (cnt[k[1]] || 0) + v; }
+      } else if (name === 'the') {
+        const k = /^\\count\s*(\d+)/.exec(s.slice(i)); if (k) { i += k[0].length; if (on) out += String(cnt[k[1]] || 0); }
+      } else if (on) out += m[0];
+    }
+    return '';
+  };
+  for (let guard = 0; guard < 50 && i < s.length; guard++) { const t = block(true); if (!t) break; i = s.indexOf(t, i) + t.length; }
+  return out;
 }
 // a box's text that is really a fill: \color{c}\rule{\width}{\height} (the manual's shaded boxes)
 const RULE = /^\s*(?:\\color\s*\{([^}]*)\}\s*)?\\rule\s*\{\\width\}\s*\{\\height\}\s*$/;
+// size and font switches a box's text starts with (the manual's \bitbox{1}{\tiny Enable}): its style, not its text
+const LEAD = /^\s*(?:\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|bfseries|mdseries|itshape|slshape|upshape|ttfamily|sffamily|rmfamily|centering|raggedright|raggedleft)(?![A-Za-z@])\s*)+/;
 // \rotatebox[…]{angle}{text}: drawn turned
 const ROT = /^\s*\\rotatebox\s*(?:\[[^\]]*\])?\s*\{\s*(-?[\d.]+)\s*\}\s*\{([\s\S]*)\}\s*$/;
 
+// ---------------------------------------------------------------- a field's text: size and turn
+// The editor's Text size and Turn write a label the way the manual does for narrow fields: a size switch first
+// (\tiny F/E) and the whole of it in \rotatebox{90}{\small OK}. { size: 'small' | … | '' , turn: 0 | 90 | 270 | other
+// angle, body: the rest as written }
+const SIZE_RE = /^\s*\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z@])\s*/;
+function labelParts(text: any) {
+  let t = String(text ?? ''), turn = 0;
+  const ro = ROT.exec(t);
+  if (ro) { turn = ((Math.round(+ro[1]) % 360) + 360) % 360; t = ro[2]; }
+  const m = SIZE_RE.exec(t);
+  return { size: m && m[1] !== 'normalsize' ? m[1] : '', turn, body: m ? t.slice(m[0].length) : t.trim() };
+}
+const labelWith = (p: { size: string; turn: number; body: string }) => {
+  const sized = p.size ? `\\${p.size} ${p.body}` : p.body;
+  return p.turn ? `\\rotatebox{${p.turn}}{${sized}}` : sized;
+};
+// LaTeX's sizes at 10pt: the type and its \baselineskip
+const FIT_SIZES: [string, number, number][] = [['small', 9, 11], ['footnotesize', 8, 9.5], ['scriptsize', 7, 8], ['tiny', 5, 6]];
+// The largest size at which a label fits a box w × h (pt) as the package sets it (a parbox as wide as the box,
+// centred, so it wraps between words and a word wider than the box sticks out), from the box's own size (base, its
+// boxformatting's) down to \tiny; or, when none does, the largest at which it fits turned 90° (one line along the
+// box's height, as high as the box is wide). over: not even then, set at \tiny and turned.
+function fitLabel(text: any, w: number, h: number, base = EM) {
+  const body = shown(labelParts(text).body);
+  if (!body.trim()) return null;
+  const sizes: [string, number, number][] = [['', base, base * 1.2], ...FIT_SIZES.filter(([, sz]) => sz < base)];
+  const wid = (tx: string, sz: number) => (tx ? Math.max(0, TD.textBox(tx, { size: sz * PT, font: 'default' }).w - 2) * K : 0) * design(sz);
+  for (const [k, sz, skip] of sizes) {
+    const space = 0.3333 * sz * design(sz);
+    let lines = 0, fits = true;
+    for (const para of body.split('\n')) {
+      let cur = -1;
+      lines++;
+      for (const word of para.split(/\s+/).filter(Boolean)) {
+        const ww = wid(word, sz);
+        if (ww > w - 1) { fits = false; break; }
+        if (cur < 0) cur = ww; else if (cur + space + ww <= w - 1) cur += space + ww; else { lines++; cur = ww; }
+      }
+      if (!fits) break;
+    }
+    if (fits && (lines - 1) * skip + 0.9 * sz <= h - 1) return { size: k, turn: 0, over: false };
+  }
+  const one = body.replace(/\n/g, ' ');
+  for (const [k, sz] of sizes) if (wid(one, sz) <= h - 1 && 0.9 * sz <= w) return { size: k, turn: 90, over: false };
+  return { size: 'tiny', turn: 90, over: true };
+}
+
 // ---------------------------------------------------------------- layout
-const layout = layoutCache((s: any) => srcKey(s), (s: any) => build(s.src));
+const layout = layoutCache((s: any) => srcKey(s, TD.docMacros ? TD.docMacros() : ''), (s: any) => build(s.src));
 
 // Everything is worked out in pt with y up from each row's baseline, then turned into px with y down.
 function build(src: any) {
@@ -399,14 +593,28 @@ function build(src: any) {
   const warnings = M.warnings.slice();
   const warn = (w: any) => { if (!warnings.includes(w)) warnings.push(w); };
   const c0 = settings(M, warn), bits = bitsOf(M);
+  const cdefs = colourDefs(M.pre), mac = macrosFor(M.pre);
+  // perword=\cmd, invoked at the foot of each word: drawn when it is a rule (\hrulefill, the manual's \wordline) in a
+  // colour; anything else is warned about. → its colour, or null
+  const perword = (cmd: any) => {
+    if (!cmd) return null;
+    const body = mac[String(cmd).trim()];
+    if (body == null) { warn(`perword: ${String(cmd).trim()} isn't defined here, so it isn't drawn`); return null; }
+    if (!/\\hrulefill\b|\\hrule\b/.test(body)) { warn('perword is drawn only when it draws a rule'); return null; }
+    const cm = /\\color\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/.exec(body);
+    return (cm ? (cm[1] ? modelColour(cm[1], cm[2]) : colour(cm[2], cdefs)) : null) || '#000000';
+  };
+  const rules: any[] = [];
   if (!(parseInt(M.head.bits, 10) > 0)) warn(`The width {${M.head.bits}} is not a number of bits: drawn as 32`);
   const rows: any[] = [];
   let row: any = null, H = 0, pendingL = 0;
+  // the numbering the rows below a bit header follow (its lsb and endianness), for the editor's "Bits 16–23"
+  let num = { lsb: c0.lsb, endian: c0.endian };
   const openR: any[] = [], openL: any[] = []; // word groups begun and not yet ended (they nest)
   let showR: any[] = [];
   const groups = [];
   const newRow = (brItem: any) => {
-    row = { cfg: { ...c0 }, x: 0, h: 0, counted: false, els: [], lspace: pendingL, first: null, last: null, br: brItem, vspace: 0, labels: [] };
+    row = { cfg: { ...c0, inside: true }, x: 0, h: 0, counted: false, els: [], lspace: pendingL, first: null, last: null, br: brItem, vspace: 0, labels: [], num };
     pendingL = 0;
     rows.push(row);
   };
@@ -445,17 +653,46 @@ function build(src: any) {
     if (it.k === 'raw') { if (/\S/.test(it.src) && !/^\\(relax|noindent|par|ignorespaces|color\b|bfseries|itshape|small|tiny|footnotesize|scriptsize|normalsize|large|centering)/.test(it.src)) warn(`Not drawn: ${it.src.length > 40 ? it.src.slice(0, 40) + '…' : it.src}`); return; }
     const c = row.cfg;
     if (it.k === 'bitheader') {
+      // (the package measures the numbers' height before it reads the header's own options)
+      const fmtOf = (f: string) => { const m = /^\s*(\\[A-Za-z@]+)\s*$/.exec(f || ''); return m && mac[m[1]] != null ? mac[m[1]] : f; };
+      const tall = DIGIT_H * style(fmtOf(c.bitfmt), 5).size;
       const hc = apply({ ...c }, it.opts, warn);
-      const st = style(hc.bitfmt, 5), tall = DIGIT_H * st.size;
+      const st = style(hc.bitfmt, 5);
       const w = hc.bw * bits, nums = headerNums(it.spec);
       if (!nums.length && it.spec.trim()) warn(`Can't read the bit numbers {${it.spec}}`);
-      const digits = nums.map((v) => ({ v, x: hc.endian === 'b' ? hc.bw * (bits - v + hc.lsb - 1) : hc.bw * (v - hc.lsb) }));
+      // bitformatting a command of the file's (one argument): each number as it prints it, empty ones left out
+      const fcmd = /^\s*(\\[A-Za-z@]+)\s*$/.exec(hc.bitfmt || ''), fbody = fcmd && mac[fcmd[1]] != null && arity(mac[fcmd[1]]) === 1 ? mac[fcmd[1]] : null;
+      const label = (v: number) => (fbody ? texEval(fill(fbody, [String(v)])).replace(/\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|bfseries|itshape|ttfamily|sffamily|rmfamily)(?![A-Za-z@])\s*/g, '').trim() : String(v));
+      if (fbody) Object.assign(st, style(fbody, 5));
+      const digits = nums.map((v) => ({ v, t: label(v), x: hc.endian === 'b' ? hc.bw * (bits - v + hc.lsb - 1) : hc.bw * (v - hc.lsb) })).filter((d) => d.t);
       row.els.push({ k: 'head', ii, x: row.x, w, h: tall, digits, bw: hc.bw, st });
+      num = { lsb: hc.lsb, endian: hc.endian };
+      row.head = num;
       row.x += w; row.h = Math.max(row.h, tall); count(tall);
     } else if (it.k === 'skip') {
       const w = c.bw * bits, high = w / 6, tall = (it.len != null ? len(it.len, c) || 2 * EX : 2 * EX) + high;
       row.els.push({ k: 'skip', ii, x: row.x, w, h: tall, high });
       row.x += w; row.h = Math.max(row.h, tall); count(tall);
+    } else if (it.k === 'bitlabel') {
+      // \bitbox[]{w}{\raisebox{0pt}[4ex][0pt]{\turnbox{45}{\fontsize{7}{7}\selectfont text}}}: a box with no lines, the
+      // text turned about its bits' centre on a baseline 4ex up from the parbox's foot
+      const n = parseFloat(it.w);
+      if (!(n >= 0)) warn(`\\bitlabel{${it.w}}: not a number`);
+      const w = c.bw * (n >= 0 ? n : 1), h = c.bh;
+      const lf = LEAD.exec(it.text) || [''];
+      row.els.push({ k: 'box', ii, sub: null, x: row.x, w, h, sides: sides(''), fill: c.bg, text: it.text.slice(lf[0].length), rot: 0, turn: 45, st: { ...style(c.boxfmt + lf[0], EM), size: 7, align: 'left' } });
+      row.x += w; row.h = Math.max(row.h, h); count(h);
+    } else if (it.k === 'memsection') {
+      // \bytefieldsetup{bitheight=n\baselineskip} (11pt inside bytefield, for the rest of the row), then
+      // \bitbox[]{10}{end … start} and \bitbox{16}{text}
+      const n = parseFloat(it.n);
+      if (!(n > 0)) warn(`\\memsection height {${it.n}}: not a number`);
+      const h = BASELINE * (n > 0 ? n : 1), st = style(c.boxfmt, EM);
+      c.bh = h;
+      row.els.push({ k: 'box', ii, sub: 0, x: row.x, w: c.bw * 10, h, sides: sides(''), fill: c.bg, text: '', mem: [it.hi, it.lo], rot: 0, st });
+      row.x += c.bw * 10;
+      row.els.push({ k: 'box', ii, sub: 1, x: row.x, w: c.bw * 16, h, sides: sides(null), fill: c.bg, text: it.text, rot: 0, st, fs: st.size });
+      row.x += c.bw * 16; row.h = Math.max(row.h, h); count(h);
     } else if (BOX.has(it.k)) {
       const bc = apply({ ...c }, it.opts, warn);
       const n = parseFloat(it.w);
@@ -468,15 +705,16 @@ function build(src: any) {
         let sd = S;
         if (it.k === 'bitboxes' && it.star && parts.length > 1) sd = { ...S, r: k === parts.length - 1 ? S.r : false, l: k === 0 ? S.l : false };
         const w = it.k === 'wordbox' ? bc.bw * bits : bc.bw * N, h = it.k === 'wordbox' ? bc.bh * N : bc.bh;
-        let text = t, fill = bc.bg, rot = 0;
-        const rm = RULE.exec(t);
+        let text = expand(t, mac), fill = it.mac && it.col ? it.col : bc.bg, rot = 0;
+        const rm = RULE.exec(text);
         if (rm) { fill = rm[1] || 'black'; text = ''; }
         const ro = ROT.exec(text);
         if (ro) { rot = +ro[1]; text = ro[2]; }
-        row.els.push({ k: 'box', ii, sub: it.k === 'bitboxes' ? k : null, x: row.x, w, h, sides: sd, fill, text, rot, st: fmtSt });
+        const lf = LEAD.exec(text);
+        if (lf) text = text.slice(lf[0].length);
+        row.els.push({ k: 'box', ii, sub: it.k === 'bitboxes' ? k : null, x: row.x, w, h, sides: sd, fill, text, rot, st: lf ? style(bc.boxfmt + lf[0], EM) : fmtSt, bh: bc.bh, fs: fmtSt.size, perword: it.k === 'wordbox' ? perword(bc.perword) : null });
         row.x += w; row.h = Math.max(row.h, h); count(h);
       });
-      if (bc.perword) warn('perword is not drawn');
     }
     if (row.first == null) row.first = ii;
     row.last = ii;
@@ -509,23 +747,82 @@ function build(src: any) {
   const lines: any[] = [], fills: any[] = [], texts: any[] = [], boxes: any[] = [], marks: any[] = [], gshapes: any[] = [];
   let x1 = 0, y1 = 0, x2 = P(col1 + col2 + col3), y2 = P(totalH);
   const ext = (a: any, b: any, c: any, d: any) => { x1 = Math.min(x1, a); y1 = Math.min(y1, b); x2 = Math.max(x2, c); y2 = Math.max(y2, d); };
+  // how far turned bit labels reach above and right of TeX's box (pt): the export grows its node by as much
+  let overTop = 0, overRight = 0;
   const seg = (ax: any, ay: any, bx: any, by: any) => { lines.push(`M${r2(P(ax))},${r2(P(ay))}L${r2(P(bx))},${r2(P(by))}`); ext(P(Math.min(ax, bx)) - 0.3, P(Math.min(ay, by)) - 0.3, P(Math.max(ax, bx)) + 0.3, P(Math.max(ay, by)) + 0.3); };
+  // A box's text that TeX sets in its own shape: \parbox[pos][height]{width}{… \vfill …} (the manual's \descbox), its
+  // parts at the top and foot of a parbox of that height, centred in the box; or lines set apart by \\[len], each a
+  // 12pt baseline plus len below the last (the parbox's own \baselineskip), centred as a block. false: neither.
+  function boxText(e: any, X: number, top: number) {
+    const t = String(e.text).trim(), st0 = { size: P(e.st.size), font: e.st.font, bold: e.st.bold, italic: e.st.italic };
+    const pb = /^\\parbox(?![A-Za-z@])/.exec(t);
+    if (pb) {
+      const o: any[] = []; let i = pb[0].length;
+      for (;;) { const [v, j] = opt(t, i); if (v == null) break; o.push(v); i = j; }
+      const [wv, j1] = arg(t, i), [body, j2] = arg(t, j1);
+      const H = o[1] != null ? len(o[1]) : null;
+      if (body == null || H == null || t.slice(j2).trim()) return false;
+      const W = len(wv, { boxw: e.w, bw: e.st.bw }) ?? e.w, align = /\\centering\b/.test(body) ? 'center' : /\\raggedleft\b/.test(body) ? 'right' : 'left';
+      const ptop = top + (e.h - H) / 2, left = X + (e.w - W) / 2, st = { ...st0, tw: Math.max(4, P(W)), align };
+      const [a, b] = body.split(/\\vfill\b/);
+      const put = (part: string, at: 'top' | 'foot') => {
+        const tx = shown(part);
+        if (!tx) return;
+        const bh = TD.textBox(tx, st).h * K;
+        texts.push({ t: tx, st, x: P(left + W / 2), y: P(at === 'top' ? ptop + bh / 2 : ptop + H - bh / 2), color: e.st.color });
+      };
+      put(a, 'top');
+      if (b != null) put(b, 'foot');
+      return true;
+    }
+    if (!/\\\\\s*\[/.test(t)) return false;
+    const parts = t.split(/\\\\(\[[^\]]*\])?/);
+    const lines: { tx: string; gap: number }[] = [];
+    for (let k = 0; k < parts.length; k += 2) lines.push({ tx: shown(parts[k]), gap: k ? 12 + (parts[k - 1] ? len(parts[k - 1].slice(1, -1)) || 0 : 0) : 0 });
+    let y = 0;
+    const at = lines.map((l) => (y += l.gap));
+    const st = { ...st0, tw: Math.max(4, P(e.w)), align: e.st.align }, mid = top + e.h / 2 - y / 2;
+    lines.forEach((l, k) => { if (l.tx) texts.push({ t: l.tx, st, x: P(X + e.w / 2), y: P(mid + at[k]), color: e.st.color }); });
+    return true;
+  }
   rows.forEach((r, ri) => {
     const ox = col1;
     for (const e of r.els) {
       const X = ox + e.x, top = r.base - e.h, bot = r.base;
       if (e.k === 'box') {
-        if (e.fill) fills.push({ x: P(X), y: P(top), w: P(e.w), h: P(e.h), c: e.fill });
+        if (e.fill) fills.push({ x: P(X), y: P(top), w: P(e.w), h: P(e.h), c: e.fill, hex: colour(e.fill, cdefs) });
+        if (e.perword) for (let n = 1; n * e.bh <= e.h + 0.01; n++) rules.push({ x1: P(X), x2: P(X + e.w), y: P(top + n * e.bh - 0.2), c: e.perword });
         if (e.sides.t) seg(X, top, X + e.w, top);
         if (e.sides.b) seg(X, bot, X + e.w, bot);
         if (e.sides.l) seg(X, top, X, bot);
         if (e.sides.r) seg(X + e.w, top, X + e.w, bot);
-        if (e.text && e.text.trim()) {
+        if (e.turn && e.text && e.text.trim()) {
+          // turned about (its bits' centre, the baseline): the centre of the text is drawn there turned
+          const t = shown(e.text).replace(/\n/g, ' '), st = { size: P(e.st.size), font: e.st.font, bold: e.st.bold, italic: e.st.italic, tw: 0 };
+          const tw = Math.max(0, TD.textBox(t, st).w - 2) * K, a = (/[A-Z0-9bdfhklt\/()]/.test(t) ? 0.69 : 0.43) * e.st.size, dd = /[gjpqy\/(),;]/.test(t) ? 0.2 * e.st.size : 0;
+          const th = (e.turn * Math.PI) / 180, co = Math.cos(th), si = Math.sin(th);
+          const ox = X + e.w / 2, oy = top + (e.h + 4 * EX) / 2, vx = tw / 2, vy = (dd - a) / 2;
+          const cx = ox + vx * co + vy * si, cy = oy - vx * si + vy * co;
+          texts.push({ t, st, x: P(cx), y: P(cy), rot: e.turn, color: e.st.color });
+          const xs = [[0, dd], [tw, dd], [tw, -a], [0, -a]].map(([u, v]) => [ox + u * co + v * si, oy - u * si + v * co]);
+          ext(P(Math.min(...xs.map((q) => q[0]))), P(Math.min(...xs.map((q) => q[1]))), P(Math.max(...xs.map((q) => q[0]))), P(Math.max(...xs.map((q) => q[1]))));
+          // (TeX sets it in cmr7, about 14% wider than 10pt type scaled to 7pt: the room is for that)
+          const far = [[1.15 * tw, dd], [1.15 * tw, -a], [0, -a]].map(([u, v]) => [ox + u * co + v * si, oy - u * si + v * co]);
+          overTop = Math.max(overTop, -Math.min(...far.map((q) => q[1])));
+          overRight = Math.max(overRight, Math.max(...far.map((q) => q[0])) - (col1 + col2 + col3));
+        } else if (e.mem) {
+          // the end address on the first line and the start on the last, in typewriter, centred across
+          const st = { size: P(e.st.size), font: 'cmtt', bold: e.st.bold, italic: e.st.italic, tw: Math.max(4, P(e.w)), align: 'center' };
+          if (String(e.mem[0]).trim()) texts.push({ t: shown(e.mem[0]), st, x: P(X + e.w / 2), y: P(top + 6), color: e.st.color });
+          if (String(e.mem[1]).trim()) texts.push({ t: shown(e.mem[1]), st, x: P(X + e.w / 2), y: P(bot - 6), color: e.st.color });
+        } else if (e.text && e.text.trim() && !e.rot && boxText(e, X, top)) {
+          // (a \parbox with a height, or lines apart by \\[len]: placed by boxText)
+        } else if (e.text && e.text.trim()) {
           const t = shown(e.text);
           const st = { size: P(e.st.size), font: e.st.font, bold: e.st.bold, italic: e.st.italic, tw: e.rot ? 0 : Math.max(4, P(e.w)), align: e.st.align };
           texts.push({ t, st, x: P(X + e.w / 2), y: P(top + e.h / 2), rot: e.rot, color: e.st.color });
         }
-        boxes.push({ ii: e.ii, sub: e.sub, row: ri, x: P(X), y: P(top), w: P(e.w), h: P(e.h), k: M.items[e.ii].k });
+        boxes.push({ ii: e.ii, sub: e.sub, row: ri, x: P(X), y: P(top), w: P(e.w), h: P(e.h), k: M.items[e.ii].k, fs: e.fs });
       } else if (e.k === 'skip') {
         const w = e.w, hi = e.high;
         seg(X, top, X + w, top + hi);
@@ -538,8 +835,8 @@ function build(src: any) {
         for (const d of e.digits) {
           const cx = X + d.x + e.bw / 2, cy = top - e.h / 2;
           const st = { size: P(e.st.size), font: e.st.font, bold: e.st.bold, italic: e.st.italic };
-          texts.push({ t: String(d.v), st, x: P(cx), y: P(cy), head: true, color: e.st.color });
-          const b = TD.textBox(String(d.v), st);
+          texts.push({ t: shown(d.t), st, x: P(cx), y: P(cy), head: true, color: e.st.color });
+          const b = TD.textBox(shown(d.t), st);
           ext(P(cx) - b.w / 2, P(cy) - b.h / 2, P(cx) + b.w / 2, P(cy) + b.h / 2);
           marks.push({ v: d.v, x: P(X + d.x), w: P(e.bw) });
         }
@@ -570,13 +867,15 @@ function build(src: any) {
       }
     }
   });
-  const rowGeom = rows.map((r, i) => ({ i, top: P(r.top), base: P(r.base), h: P(r.h), x0: P(col1), x1: P(col1 + r.x), first: r.first, last: r.last, br: r.brI }));
+  const rowGeom = rows.map((r, i) => ({ i, top: P(r.top), base: P(r.base), h: P(r.h), x0: P(col1), x1: P(col1 + r.x), first: r.first, last: r.last, br: r.brI, num: r.num, head: r.head }));
   const bb = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
   if (!(bb.w > 0 && bb.h > 0)) { bb.w = Math.max(bb.w, 2 * TD.PX_PER_CM); bb.h = Math.max(bb.h, 0.5 * TD.PX_PER_CM); }
   return {
-    M, cfg: c0, bits, lines, fills, texts, boxes, marks, groups: gshapes, rows: rowGeom, warnings, empty: false,
+    M, cfg: c0, bits, lines, fills, texts, boxes, marks, groups: gshapes, rows: rowGeom, warnings, empty: false, rules, cdefs,
     bb, tbox: { x: 0, y: 0, w: P(col1 + col2 + col3), h: P(totalH) }, cols: [P(col1), P(col2), P(col3)],
     pt: { w: col1 + col2 + col3, h: totalH },
+    // the exported node's box: TeX's, grown to hold turned labels (pt, two decimals) so a cropped picture keeps them
+    over: { top: Math.ceil(overTop * 100) / 100, right: Math.ceil(Math.max(0, overRight) * 100) / 100 },
   };
 }
 // a word group's label: the package sets it in \begin{tabular}[b]{@{}l@{}}, so \\ breaks it, left-aligned;
@@ -617,14 +916,19 @@ function draw(s: any, ctx: any) {
   const Lo = layout(s);
   const color = s.color || '#000000', ink = TD.css(color);
   let out = '';
-  for (const f of Lo.fills) out += `<rect x="${r2(f.x)}" y="${r2(f.y)}" width="${r2(f.w)}" height="${r2(f.h)}" fill="${TD.css(colour(f.c) || '#cccccc')}"/>`;
+  for (const f of Lo.fills) out += `<rect x="${r2(f.x)}" y="${r2(f.y)}" width="${r2(f.w)}" height="${r2(f.h)}" fill="${TD.css(f.hex || '#cccccc')}"/>`;
+  // perword rules: under the lines, as the package draws them inside each word
+  for (const q of Lo.rules) out += `<path d="M${r2(q.x1)},${r2(q.y)}H${r2(q.x2)}" stroke="${TD.css(q.c)}" stroke-width="${r2(LW * PT)}" fill="none"/>`;
   const sw = r2(ctx.export && !ctx.editor ? LW * PT : Math.max(LW * PT, ctx.editor ? 0.3 * PT : 0.5));
   const straight = Lo.lines.filter((l: any) => typeof l === 'string').join('');
   if (straight) out += `<path d="${straight}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="square"/>`;
   for (const l of Lo.lines) if (typeof l !== 'string') out += `<path d="${l.d}" fill="none" stroke="${ink}" stroke-width="${r2(0.5 * PT)}" stroke-linejoin="round"/>`;
   for (const t of Lo.texts) {
-    const c = t.color ? colour(t.color) || color : color;
-    const svg = TD.textSvg(t.t, t.st, c, t.x, t.y, ctx);
+    const c = t.color ? colour(t.color, Lo.cdefs) || color : color;
+    // TeX's small sizes are their own cuts (cmr5 for \tiny), wider than cmr10 made small: drawn widened as much
+    const d = design(t.st.size * K), st = d === 1 ? t.st : { ...t.st, tw: t.st.tw ? t.st.tw / d : t.st.tw };
+    let svg = TD.textSvg(t.t, st, c, t.x, t.y, ctx);
+    if (d !== 1) svg = `<g transform="translate(${r2(t.x)} 0) scale(${d} 1) translate(${r2(-t.x)} 0)">${svg}</g>`;
     out += t.rot ? `<g transform="rotate(${-t.rot} ${r2(t.x)} ${r2(t.y)})">${svg}</g>` : svg;
   }
   const bb = Lo.bb;
@@ -636,6 +940,21 @@ function fullCode(src: any) {
   const t = String(src || '').trim();
   return /\\begin\s*\{bytefield\}/.test(t) ? t : `\\begin{bytefield}{32}\n${t}\n\\end{bytefield}`;
 }
+// The manual's helpers the code may use, as the manual defines them (\colorbitbox with an optional [sides]), and the
+// packages they need. rotating's \turnbox turns a box of no size: the label starts at its bits' centre.
+const MACROS: Record<string, { def: string; pkgs: string[] }> = {
+  bitlabel: { def: '{\\bitlabel}[2]{\\bitbox[]{#1}{\\raisebox{0pt}[4ex][0pt]{\\turnbox{45}{\\fontsize{7}{7}\\selectfont#2}}}}', pkgs: ['rotating'] },
+  memsection: { def: '{\\memsection}[4]{\\bytefieldsetup{bitheight=#3\\baselineskip}\\bitbox[]{10}{\\texttt{#1}\\\\\\vspace{#3\\baselineskip}\\vspace{-2\\baselineskip}\\vspace{-#3pt}\\texttt{#2}}\\bitbox{16}{#4}}', pkgs: [] },
+  colorbitbox: { def: '{\\colorbitbox}[4][lrtb]{\\rlap{\\bitbox[#1]{#3}{\\color{#2}\\rule{\\width}{\\height}}}\\bitbox[#1]{#3}{#4}}', pkgs: ['xcolor'] },
+  descbox: { def: '{\\descbox}[2]{\\parbox[c][3.8\\baselineskip]{0.95\\width}{\\raggedright #1\\vfill #2}}', pkgs: [] },
+  colorwordbox: { def: '{\\colorwordbox}[4][lrtb]{\\rlap{\\wordbox[#1]{#3}{\\color{#2}\\rule{\\width}{\\height}}}\\wordbox[#1]{#3}{#4}}', pkgs: ['xcolor'] },
+};
+// the helpers the code uses (comments left out)
+const macrosIn = (code: string) => Object.keys(MACROS).filter((k) => new RegExp(`\\\\${k}(?![A-Za-z@])`).test(code.replace(/(^|[^\\])%.*$/gm, '$1')));
+// the exported node's box in layout px: TeX's box and the room turned labels take above and to its right
+const nodeBox = (L: any) => ({ x: L.tbox.x, y: L.tbox.y - L.over.top * PT, w: L.tbox.w + L.over.right * PT, h: L.tbox.h + L.over.top * PT });
+// what the export writes after the environment for that room: a strut as high, a space as wide
+const roomFor = (L: any) => (L.over.top || L.over.right ? `\\rule{0pt}{${r2(L.pt.h + L.over.top)}pt}\\hspace*{${L.over.right}pt}` : '');
 // the code to export: version 1 group commands only compile with [compat1], so they go out as environments
 const exportCode = (src: any) => { const t = fullCode(src); return /\\(end)?wordgroup[rl]\b/.test(t) ? write(parse(t)) : t; };
 
@@ -653,24 +972,52 @@ TD.TYPES.bytefield = {
   // left group's label may stick out of it, as they do in the document)
   tikz(s: any, X: any) {
     X.pkgs.add('bytefield');
-    const L = layout(s), b = L.bb, t = L.tbox;
+    const L = layout(s), b = L.bb, t = nodeBox(L);
     const col = s.color && TD.parseColor(s.color).hex !== '#000000' ? X.col(s.color) : null;
     const cx = s.x - b.x + t.x + t.w / 2, cy = s.y - b.y + t.y + t.h / 2;
-    return `\\node[inner sep=0pt${col ? `, text=${col}` : ''}] at ${X.c(cx, cy)} {\\pgfinterruptpicture${col ? `\\color{${col}}` : ''}%\n${exportCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    // the manual's helpers it uses: defined in the preamble (left out there when the file defines them itself), or
+    // in a snippet inside the node, where \providecommand keeps a definition the document already has
+    const code = exportCode(s.src);
+    let defs = '';
+    // (not one the code defines itself, before its environment)
+    const own = /\\(newcommand|renewcommand|providecommand|def)(?![A-Za-z@])/.test(L.M.pre) ? parseMacros(L.M.pre).macros : {};
+    for (const k of macrosIn(code).filter((n) => own['\\' + n] == null)) {
+      for (const p of MACROS[k].pkgs) X.pkgs.add(p);
+      if (X.preDefs) X.preDefs.add(`\\newcommand${MACROS[k].def}`);
+      else defs += `\\providecommand${MACROS[k].def}%\n`;
+    }
+    const room = roomFor(L);
+    return `\\node[inner sep=0pt${col ? `, text=${col}` : ''}] at ${X.c(cx, cy)} {\\pgfinterruptpicture${col ? `\\color{${col}}` : ''}%\n${defs}${code}%\n${room ? `${room}%\n` : ''}\\endpgfinterruptpicture};`;
   },
 };
 
 const summary = (L: any) => {
-  const n = L.boxes.filter((b: any) => b.k === 'bitbox' || b.k === 'bitboxes' || b.k === 'wordbox').length, g = L.groups.length;
+  const n = L.boxes.filter((b: any) => b.k === 'bitbox' || b.k === 'bitboxes' || b.k === 'wordbox' || (b.k === 'memsection' && b.sub === 1)).length, g = L.groups.length;
   return `${L.bits} bits · ${n} field${n === 1 ? '' : 's'}${g ? ` · ${g} group${g === 1 ? '' : 's'}` : ''}`;
 };
 
 // for the visual editor (js/bfeditor.ts) and the tests
-TD.bytefield = { parse, write, fmt, layout, draw, fullCode, exportCode, keyvals, setKey, getKey, settings, len, style, sides, tokens, headerNums, colour, shown, summary, brace, bitsOf, BITWIDTH, EM, EX };
+TD.bytefield = { labelParts, labelWith, fitLabel, parse, write, fmt, layout, draw, fullCode, exportCode, macrosIn, MACROS, keyvals, setKey, getKey, settings, len, style, sides, tokens, headerNums, colour, shown, summary, brace, bitsOf, BITWIDTH, EM, EX };
 // Application integration belongs to the block, alongside its model and panel.
 TD.blocks.register("bytefield", {
-  menu: { order: 11, group: 'electronics', label: "Bit field", title: "Bit field: packet headers and register layouts, written for bytefield", icon: "<svg viewBox=\"0 0 32 24\"><path d=\"M3 9h26v12H3zM10 9v12M15 9v12M22 9v12\"/><path d=\"M3 5.5v1M10 5.5v1M15 5.5v1M22 5.5v1M29 5.5v1\" class=\"a1\"/></svg>" },
-  nodeImport: { re: /(?:\\bytefieldsetup\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*)*\\begin\{bytefield\}[\s\S]*\\end\{bytefield\}/, order: 6, dedent: true, place: (q: any, at: any) => { const L = TD.bytefield.layout(q), b = L.bb, t = L.tbox; q.x = at.x - (t.x - b.x + t.w / 2); q.y = at.y - (t.y - b.y + t.h / 2); } },
+  menu: { order: 11, group: 'electronics', label: "Bit field", title: "Packet headers, register layouts (bytefield)", icon: "<svg viewBox=\"0 0 32 24\"><path d=\"M3 9h26v12H3zM10 9v12M15 9v12M22 9v12\"/><path d=\"M3 5.5v1M10 5.5v1M15 5.5v1M22 5.5v1M29 5.5v1\" class=\"a1\"/></svg>" },
+  // (with the export's own additions round it: a snippet's \providecommand definitions, the room for turned labels)
+  nodeImport: { re: /(?:\\providecommand\{\\(?:bitlabel|memsection|colorbitbox|colorwordbox|descbox)\}[^\n]*\n\s*)*(?:\\bytefieldsetup\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*)*\\begin\{bytefield\}[\s\S]*\\end\{bytefield\}(?:%?\s*\\rule\{0pt\}\{[\d.]+pt\}\\hspace\*\{[\d.]+pt\})?/, order: 6, dedent: true,
+    place: (q: any, at: any) => {
+      q.src = String(q.src).replace(/^[ \t]*\\providecommand\{\\(?:bitlabel|memsection|colorbitbox|colorwordbox|descbox)\}[^\n]*\n\s*/gm, '').replace(/%?\s*\\rule\{0pt\}\{[\d.]+pt\}\\hspace\*\{[\d.]+pt\}$/, '');
+      const L = TD.bytefield.layout(q), b = L.bb, t = nodeBox(L); q.x = at.x - (t.x - b.x + t.w / 2); q.y = at.y - (t.y - b.y + t.h / 2);
+    },
+    // the document's \definecolor and \colorlet for the colours the code names, kept before its environment (the
+    // file's macros hold its commands, but not its colours)
+    preamble: (pre: string, code: string) => {
+      const defs = [...String(pre || '').replace(/(^|[^\\])%.*$/gm, '$1').matchAll(COLOURDEF)].map((m) => ({ name: m[2].trim(), raw: m[0] }));
+      const names = (t: string) => new Set(defs.map((d) => d.name).filter((n) => new RegExp(`(^|[^A-Za-z@\\\\])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z@])`).test(t)));
+      let want = names(code);
+      // (and what those are defined from)
+      for (let k = 0; k < 4; k++) want = new Set([...want, ...names(defs.filter((d) => want.has(d.name)).map((d) => d.raw.replace(/^[^}]*\}/, '')).join(' '))]);
+      const keep = defs.filter((d) => want.has(d.name) && !code.includes(d.raw)).map((d) => d.raw);
+      return keep.length ? `${keep.join('\n')}\n${code}` : code;
+    } },
   fixed: true,
   geometry: [['x', 'x'], ['y', 'y']],
   editor: { get: () => TD.bytefieldEditor, alias: "bytefieldOpen", layout: (s) => TD.bytefield.layout(s), keepEmptyBounds: true }

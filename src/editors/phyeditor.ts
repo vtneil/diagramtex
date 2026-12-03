@@ -78,7 +78,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   }
   function buildPalette() {
     const d = D();
-    if (!d) { pal.render([], { notice: `${esc(uiText('editor.phy.noDomain1', 'This figure names no domain: start the source with '))}<code>\\physics{optics}</code>${esc(uiText('editor.phy.noDomain2', ' (or mechanics, fields, waves, spacetime, levels).'))}` }); return; }
+    if (!d) { pal.render([], { notice: `${esc(uiText('editor.phy.noDomain1', 'No domain set: start the source with '))}<code>\\physics{optics}</code>${esc(uiText('editor.phy.noDomain2', ' (or mechanics, fields, waves, spacetime, levels)'))}` }); return; }
     const ex = Object.keys(d.examples || {});
     pal.render([
       // object names and categories come from the physics domains (English); only the fallback group is ours
@@ -119,11 +119,11 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     buildPalette(); draw();
     const it = E.tool && TD.drawTools().flatMap((x: any) => x[1]).find((x: any) => x[0] === E.tool);
     const name = it ? it[1].split(/ [(—:]/)[0] : t;
-    setTip(!E.tool ? '' : t === 'poly' || t === 'blob' ? uiText('editor.phy.tipPoly', 'Click to add points · double-click or Enter to finish · click the first point to close')
+    setTip(!E.tool ? '' : t === 'poly' || t === 'blob' ? uiText('editor.phy.tipPoly', 'Click: add point · Double-click or Enter: finish · Click first point: close')
       : t === 'pencil' ? uiText('editor.phy.tipPencil', 'Draw freehand · end near the start to close')
-      : t === 'text' || t === 'math' ? uiText('editor.phy.tipText', 'Click where the text goes, then type it on the right')
-      : /^sym:|^(rect|ellipse|ball|dot)$/.test(t) ? uiText('editor.phy.tipDragOrClick', '{name}: drag on the grid, or click to place. Esc when done.', { name })
-      : uiText('editor.phy.tipDrag', '{name}: drag on the grid. Esc when done.', { name }));
+      : t === 'text' || t === 'math' ? uiText('editor.phy.tipText', 'Click to place text, then type it on the right')
+      : /^sym:|^(rect|ellipse|ball|dot)$/.test(t) ? uiText('editor.phy.tipDragOrClick', '{name}: drag on the grid or click · Esc when done', { name })
+      : uiText('editor.phy.tipDrag', '{name}: drag on the grid · Esc when done', { name }));
   }
   function pick(k: any) {
     const c = D() && D().commands[k];
@@ -137,7 +137,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? uiText('editor.phy.armTip', '{name}: click the grid to place it. Esc when done.', { name: c.label }) : '');
+    setTip(E.arm ? uiText('editor.phy.armTip', '{name}: click the grid to place · Esc when done', { name: c.label }) : '');
   }
   // a new line after the selection (settings go first, after the header), selected
   function place(k: any, x: any, y: any) {
@@ -153,7 +153,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (!src) return;
     edit(() => setSrc(src));
     E.sel = null; E.arm = null; buildPalette(); renderProps(); fit();
-    setTip(uiText('editor.phy.loadedExample', 'Loaded “{name}”. {key} brings your figure back.', { name: t, key: `${CMD}Z` }));
+    setTip(uiText('editor.phy.loadedExample', 'Loaded “{name}” · {key} to get yours back', { name: t, key: `${CMD}Z` }));
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -414,7 +414,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (!r.empty) {
       const b = r.bb;
       out += `<g transform="translate(${r2(v.ox)},${r2(v.oy)}) scale(${kk})">${P.draw({ src: E.src, x: b.x0 * PX, y: -b.y1 * PX }, { export: true })}</g>`;
-    } else out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2)}">${esc(D() ? uiText('editor.phy.emptyStart', 'Place an object from the left to start') : uiText('editor.phy.emptyNoDomain', 'Name a domain in the first line of the source'))}</text>`;
+    } else out += `<text class="qe-empty" x="${r2(W / 2)}" y="${r2(H / 2)}">${esc(D() ? uiText('editor.phy.emptyStart', 'Place an object from the left') : uiText('editor.phy.emptyNoDomain', 'Name a domain in the first line of the source'))}</text>`;
     for (const i of r.bad) if (i >= 0 && i !== E.sel) out += halo(i, 'phy-bad');
     // the selected object's handles
     if (E.sel != null && !E.arm) {
@@ -652,7 +652,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const warnings = (only?: number): FormRow[] => r.warnings.filter((w: any) => only == null || w.obj === only).map((w: any) => ({ kind: 'error', text: w.msg }));
     const results = (only?: number): Extract<FormRow, {kind: 'physicsResults'}> => ({ kind: 'physicsResults', results: r.results.filter((q: any) => only == null || q.obj === only).map((q: any) => ({ ...q, status: (P.KIND[q.kind] || P.KIND.exact)[0], title: (P.KIND[q.kind] || P.KIND.exact)[1] + (q.note ? ' — ' + q.note : '') })) });
     if (E.multi) {
-      show([section(uiText('editor.phy.nSelected', '{n} objects selected', { n: E.multi.length }), [note(uiText('editor.phy.multiHelp1', 'Drag any of them to move them together, or use the arrow keys. '), { kbd: '⇧' }, uiText('editor.phy.multiHelp2', '-click adds or removes one; '), { kbd: '⌫' }, uiText('editor.phy.multiHelp3', ' deletes them, '), { kbd: `${CMD}D` }, uiText('editor.phy.multiHelp4', ' duplicates them.'))], 'sec')]); return;
+      show([section(uiText('editor.phy.nSelected', '{n} objects selected', { n: E.multi.length }), [note(uiText('editor.phy.multiHelp1', 'Drag or arrow keys: move all · '), { kbd: '⇧' }, uiText('editor.phy.multiHelp2', '-click: add or remove · '), { kbd: '⌫' }, uiText('editor.phy.multiHelp3', ': delete · '), { kbd: `${CMD}D` }, uiText('editor.phy.multiHelp4', ': duplicate'))], 'sec')]); return;
     }
     const L = lineAt(E.sel);
     if (L && L.kind === 'shape') { show([shapeProps(L.shape)]); return; }
@@ -662,11 +662,11 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         const args: FormRow[] = L.args.map((a: any, k: number) => ({ ...row(k === 0 ? (s.args > 1 ? uiText('editor.phy.from', 'From') : uiText('editor.phy.position', 'Position')) : k === 1 ? uiText('editor.phy.to', 'To') : uiText('editor.phy.pointN', 'Point {n}', { n: k + 1 }), { kind: 'input', value: a.join(', '), attrs: { type: 'text', class: 'mono', 'data-pa': k, spellcheck: 'false' } }), labelTitle: s.argHelp || uiText('editor.phy.argHelp', 'x, y in cm, or a name') }));
         const known = new Set(s.params.map((p: any) => p.k)), extra = L.opts.filter((o: any) => !known.has(o.k)), computed = results(E.sel);
         show([{ ...section(s.label, [...args, ...s.params.map((p: any) => paramRow(L, p)), ...(extra.length ? [note(uiText('editor.phy.keptAsWritten', 'Kept as written: '), { code: extra.map((o: any) => o.v == null ? o.k : `${o.k}=${o.v}`).join(', ') })] : []), ...warnings(E.sel)], 'sec'), summary: uiText('editor.phy.cmdLine', '{cmd} · line {n}', { cmd: `\\${L.cmd}`, n: E.sel + 1 }) }, ...(computed.results.length ? [section(uiText('editor.phy.computed', 'Computed'), [computed], 'sec')] : [])]);
-      } else show([{ ...section(L.kind === 'tikz' ? 'TikZ' : L.kind === 'comment' ? uiText('editor.phy.comment', 'Comment') : uiText('editor.phy.notUnderstood', 'Not understood'), [note(L.kind === 'tikz' ? uiText('editor.phy.plainTikz', 'Plain TikZ: drawn here and exported as written.') : uiText('editor.phy.keptInCode', 'Kept in the code as written. Edit it in the source below.')), ...warnings(E.sel)], 'sec'), summary: uiText('editor.phy.lineN', 'line {n}', { n: E.sel + 1 }) }]);
+      } else show([{ ...section(L.kind === 'tikz' ? 'TikZ' : L.kind === 'comment' ? uiText('editor.phy.comment', 'Comment') : uiText('editor.phy.notUnderstood', 'Not understood'), [note(L.kind === 'tikz' ? uiText('editor.phy.plainTikz', 'Plain TikZ · Edit it in the source below') : uiText('editor.phy.keptInCode', 'Edit it in the source below')), ...warnings(E.sel)], 'sec'), summary: uiText('editor.phy.lineN', 'line {n}', { n: E.sel + 1 }) }]);
       return;
     }
     const n = E.M.lines.filter((x: any) => x.kind === 'cmd' || x.kind === 'tikz' || x.kind === 'shape').length;
-    show([{ ...section(uiText('editor.phy.figure', 'Figure'), [...warnings(-1), note(uiText('editor.phy.figureHelp1', 'Place objects from the left; select one to change it or drag its handles ('), { kbd: '⌥' }, uiText('editor.phy.figureHelp2', ' turns snapping off). Values take units ('), { code: '500nm' }, ', ', { code: '30deg' }, ', ', { code: '2kg' }, uiText('editor.phy.figureHelp3', '); a plain number is in the unit shown.'))], 'sec'), summary: n === 1 ? uiText('editor.phy.oneObject', '1 object') : uiText('editor.phy.nObjects', '{n} objects', { n }) }, ...(r.results.length ? [section(uiText('editor.phy.computed', 'Computed'), [results(), note(uiText('editor.phy.resultsHelp1', 'Hover a result for its model. '), { bold: 'exact' }, uiText('editor.phy.resultsHelp2', ': from the model as stated · '), { bold: 'ideal' }, uiText('editor.phy.resultsHelp3', ': exact for an idealised setup · '), { bold: 'approx.' }, uiText('editor.phy.resultsHelp4', ': an approximation · '), { bold: 'schematic' }, uiText('editor.phy.resultsHelp5', ': drawn, not computed.'))], 'sec')] : [])]);
+    show([{ ...section(uiText('editor.phy.figure', 'Figure'), [...warnings(-1), note(uiText('editor.phy.figureHelp1', 'Place objects from the left · Drag handles to shape ('), { kbd: '⌥' }, uiText('editor.phy.figureHelp2', ': no snap) · Units: '), { code: '500nm' }, ', ', { code: '30deg' }, ', ', { code: '2kg' }, uiText('editor.phy.figureHelp3', ' · Plain number: unit shown'))], 'sec'), summary: n === 1 ? uiText('editor.phy.oneObject', '1 object') : uiText('editor.phy.nObjects', '{n} objects', { n }) }, ...(r.results.length ? [section(uiText('editor.phy.computed', 'Computed'), [results(), note(uiText('editor.phy.resultsHelp1', 'Hover a result for its model · '), { bold: 'exact' }, uiText('editor.phy.resultsHelp2', ': as modelled · '), { bold: 'ideal' }, uiText('editor.phy.resultsHelp3', ': exact if idealised · '), { bold: 'approx.' }, uiText('editor.phy.resultsHelp4', ': approximate · '), { bold: 'schematic' }, uiText('editor.phy.resultsHelp5', ': drawn, not computed'))], 'sec')] : [])]);
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });
   props.addEventListener('focusout', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { commit(); renderProps(); } });
@@ -709,7 +709,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (has('dash')) rows.push(select(uiText('editor.phy.dash', 'Dash'), 'dash', TD.DASHES));
     if (has('startTip')) rows.push(select(uiText('editor.phy.startTip', 'Start tip'), 'startTip', TD.TIPS), select(uiText('editor.phy.endTip', 'End tip'), 'endTip', TD.TIPS));
     if (has('size')) rows.push(select(uiText('editor.phy.textSize', 'Text size'), 'size', TD.SIZES.map((x: any) => [x[0], x[0]])));
-    rows.push(note(uiText('editor.phy.shapeNote', 'Drawn like on the main canvas: drag it to move it, its handles to reshape it. Exported as TikZ with the figure.')));
+    rows.push(note(uiText('editor.phy.shapeNote', 'Drag to move, handles to reshape')));
     return { ...section(SHAPE_NAMES(sh.type) || sh.type, rows, 'sec'), summary: uiText('editor.phy.cmdLine', '{cmd} · line {n}', { cmd: '\\shape', n: E.sel + 1 }) };
   }
   props.addEventListener('input', (ev: any) => {

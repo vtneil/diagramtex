@@ -14,7 +14,7 @@ TD.panels.physics = {
       if (act === 'editphysics') { if (TD.physicsOpen) TD.physicsOpen(s.id); return; }
       if (act !== 'copyphysics') return;
       const txt = TD.toTikz([s], { standalone: false });
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('ui.tikz.code', 'TikZ Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('ui.tikz.code', 'TikZ Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
       return t('model.copied.tikz.code', 'Copied TikZ code');
     },
   };

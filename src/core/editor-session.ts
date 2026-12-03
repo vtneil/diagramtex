@@ -171,7 +171,7 @@ export function createEditorSession(services: {
       if (document.activeElement && root.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       commit();
       const e = state()!, src = saved(), edited = src !== e.start;
-      if (!ok && edited && !(await services.confirm(typeof discardTitle === 'function' ? discardTitle() : discardTitle, (e.saved ? t('editor.discard.bodySaved', 'Your edits since you last saved will be lost.') : t('editor.discard.body', 'Your edits since opening the editor will be lost.')), { ok: t('editor.discard.ok', 'Discard'), danger: true }))) return;
+      if (!ok && edited && !(await services.confirm(typeof discardTitle === 'function' ? discardTitle() : discardTitle, (e.saved ? t('editor.discard.bodySaved', 'Edits since your last save will be lost') : t('editor.discard.body', 'Edits since opening the editor will be lost')), { ok: t('editor.discard.ok', 'Discard'), danger: true }))) return;
       const done = e.done, out = ok && edited ? (result ? result() : { src }) : null;
       closeModal(root);
       document.body.classList.remove('cz-open');

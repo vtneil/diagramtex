@@ -18,20 +18,20 @@ import { escapeHtml } from '../../core/html';
 
   const STEPS = (): TourStep[] => [
     { at: null, title: t('tour.welcome.title', 'Welcome to DiagramTeX'),
-      body: `<p>${esc(t('tour.welcome.body', 'Draw diagrams, write around them, and take them to LaTeX as TikZ code that compiles. Here’s a quick look around.'))}</p>` },
+      body: `<p>${esc(t('tour.welcome.body', 'Draw diagrams, write around them, export TikZ that compiles. A quick look around.'))}</p>` },
     { at: 'left', title: t('tour.left.title', 'Files and tools on the left'),
-      body: `<p>${fill(t('tour.left.body', 'Your files are listed on the left, and next to them is the tool rail: shapes, lines, plots and {blocks}, which are ready-made editors such as:'), { blocks: b(t('ui.blocks', 'Blocks')) })}</p>
+      body: `<p>${fill(t('tour.left.body', 'Files on the left, then tools: shapes, lines, plots and {blocks}, ready-made editors such as:'), { blocks: b(t('ui.blocks', 'Blocks')) })}</p>
         <div class="tour-tags"><span>${esc(t('ui.quantum.circuit', 'Quantum circuit'))}</span><span>${esc(t('ui.circuit', 'Circuit'))}</span><span>${esc(t('ui.chemistry', 'Chemistry'))}</span><span>${esc(t('ui.tree', 'Tree'))}</span><span>${esc(t('tour.tag.timing', 'Timing'))}</span><span>${esc(t('ui.bloch.sphere', 'Bloch sphere'))}</span></div>
-        <p>${esc(t('tour.left.pick', 'Pick one, click the canvas to place it, then double-click it to edit.'))}</p>` },
+        <p>${esc(t('tour.left.pick', 'Pick one, click to place, double-click to edit'))}</p>` },
     { at: 'top', title: t('tour.top.title', 'What you’re making, on top'),
-      body: `<p>${fill(t('tour.top.body', 'The top bar picks the kind of work: {classic} diagrams and documents, a {page}, a {whiteboard}, a {table}, or {quick}: a formula or a block, without a file.'), { classic: b(t('ui.classic', 'Classic')), page: b(t('ui.page', 'Page')), whiteboard: b(t('ui.whiteboard', 'Whiteboard')), table: b(t('ui.table', 'Table')), quick: b(t('ui.quick', 'Quick')) })}</p>
-        <p>${esc(t('tour.top.export', 'Export and LaTeX on the right take it out as a picture, a PDF or code.'))}</p>` },
+      body: `<p>${fill(t('tour.top.body', 'Pick what you make: {classic} diagrams and documents, a {page}, a {whiteboard}, a {table}, or {quick}: a formula or block, no file'), { classic: b(t('ui.classic', 'Classic')), page: b(t('ui.page', 'Page')), whiteboard: b(t('ui.whiteboard', 'Whiteboard')), table: b(t('ui.table', 'Table')), quick: b(t('ui.quick', 'Quick')) })}</p>
+        <p>${esc(t('tour.top.export', 'Export and LaTeX (right): picture, PDF or code'))}</p>` },
     { at: 'right', title: t('tour.right.title', 'Settings on the right'),
-      body: `<p>${esc(t('tour.right.body', 'The panel on the right shows the settings of whatever you select: colours, line styles, labels, a block’s options.'))}</p>
-        <p>${esc(t('tour.right.fold', 'Click its heading to fold it out of the way.'))}</p>` },
+      body: `<p>${esc(t('tour.right.body', 'Settings for what you select: colours, lines, labels, block options'))}</p>
+        <p>${esc(t('tour.right.fold', 'Click its heading to fold it'))}</p>` },
     { at: 'save', title: t('tour.save.title', 'Keep a copy of what matters'), warn: true,
-      body: `<p>${esc(TD.docStore?.active === false ? t('tour.save.none', 'This browser can’t keep your work as you go.') : t('tour.save.body', 'Your work is saved in this browser as you go. Clearing the browser’s data, or using a private window, wipes it.'))}</p>
-        <p>${fill(t('tour.save.how', 'For anything important, {save} it as a {file} file ({key}) and keep it somewhere safe.'), { save: b(t('ui.save', 'Save')), file: '<code>.diagramtex</code>', key: `<kbd>${kb('Ctrl+Shift+S')}</kbd>` })}</p>` },
+      body: `<p>${esc(TD.docStore?.active === false ? t('tour.save.none', 'This browser can’t autosave your work') : t('tour.save.body', 'Saved in this browser as you go. Clearing browser data or a private window wipes it.'))}</p>
+        <p>${fill(t('tour.save.how', 'For anything important, {save} as a {file} file ({key})'), { save: b(t('ui.save', 'Save')), file: '<code>.diagramtex</code>', key: `<kbd>${kb('Ctrl+Shift+S')}</kbd>` })}</p>` },
   ];
 
   let open: (() => void) | null = null;

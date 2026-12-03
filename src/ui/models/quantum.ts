@@ -7,7 +7,7 @@ TD.panels.qc = {
     model(s) {
       const L = layout(s);
       return { kind: 'source' as const, title: "quantikz", summary: `${L.R} × ${L.C}`, src: s.src,
-        rows: 7, warnings: L.warnings, helpBefore: msg('model.help.circuit', 'Double-click the circuit to edit it visually. Exported with '), package: `\\usetikzlibrary{${s.lib === 'quantikz' ? 'quantikz' : 'quantikz2'}}`, helpAfter: ".",
+        rows: 7, warnings: L.warnings, helpBefore: msg('model.help.circuit', 'Double-click to edit · Needs '), package: `\\usetikzlibrary{${s.lib === 'quantikz' ? 'quantikz' : 'quantikz2'}}`, helpAfter: "",
         actions: [{"class": "wide primary", "action": "editqc", "label": msg('ui.edit.circuit', 'Edit Circuit…')}, {"class": "wide", "action": "copyqc", "label": msg('model.copy.quantikz.code', 'Copy quantikz Code')}] };
     },
     apply(s, t) { if (t.dataset.p === 'src') s.src = t.value; return false; },
@@ -15,7 +15,7 @@ TD.panels.qc = {
       if (act === 'editqc') { if (TD.qcOpen) TD.qcOpen(s.id); return; }
       if (act !== 'copyqc') return;
       const txt = fullCode(s.src) + '\n';
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.quantikz.code', 'quantikz Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.quantikz.code', 'quantikz Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
       return t('model.copied.quantikz.code', 'Copied quantikz code');
     },
   };

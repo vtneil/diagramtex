@@ -584,7 +584,7 @@ TD.physics = {
   domain(name: any, def: any) { domains[name] = { name, ...def }; cache.clear(); },
 };
 TD.blocks.register('physics', {
-  menu: { order: 14, flyout: 'phys', label: 'Physics', title: 'Physics figures that are computed, not just drawn: ray optics and interferometers, electric and magnetic field lines, interference, Minkowski diagrams, energy levels and spectra, forces, pulleys and linkages', icon: '<svg viewBox="0 0 32 24"><path d="M3 12h26"/><path d="M14 3c2.2 3 2.2 15 0 18M14 3c-2.2 3-2.2 15 0 18"/><path d="M4 6l10 6 12 6" class="c1"/></svg>' },
+  menu: { order: 14, flyout: 'phys', label: 'Physics', title: 'Optics, fields, forces, energy levels', icon: '<svg viewBox="0 0 32 24"><path d="M3 12h26"/><path d="M14 3c2.2 3 2.2 15 0 18M14 3c-2.2 3-2.2 15 0 18"/><path d="M4 6l10 6 12 6" class="c1"/></svg>' },
   fixed: true,
   geometry: [['x', 'x'], ['y', 'y']],
   editor: { get: () => TD.physicsEditor, alias: 'physicsOpen', layout: (s) => layout(s) },

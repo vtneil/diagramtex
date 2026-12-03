@@ -641,7 +641,7 @@ function distillationFlask(g: G) {
   g.draw(path().A(0, 0, 1.581, 71.565, 0, 'M'), { lw: L });
   g.draw(path().A(0, 0, 1.581, 180, 108.435, 'M'), { lw: L });
   const st = styleOf(g.P.MixtureStyle, g.st.styles);
-  if (st.unknown) g.warn(msg('chemlab.warn.style', '{name}: no such style (define it with {name}/.style={…} in the picture’s options)', { name: unbrace(g.P.MixtureStyle) }));
+  if (st.unknown) g.warn(msg('chemlab.warn.style', '{name}: unknown style (define {name}/.style={…} in the picture’s options)', { name: unbrace(g.P.MixtureStyle) }));
   // \shade[\tkzMixtureStyle]: a style that sets no shading (Oil: fill=yellow) shades with TikZ's own, gray over white
   g.styled(path().smooth([[-1.581, 0], [-1.25, 0.1], [-0.75, -0.1], [0, 0.1], [0.75, -0.1], [1.25, 0.1], [1.581, 0]], 'M').arc(0, -180, 1.581),
     st.shade ? st : { ...st, fill: { k: 'axis', top: C('gray'), bottom: C('white') } });
@@ -1045,7 +1045,7 @@ const zinc = (g: G) => g.scope({ tf: [SCALE(0.5)] }, () =>
 function contents(g: G, v: any, key: string) {
   const s = substanceOf(v);
   if (!s) return;
-  if (!s.name || !SUBST[s.name]) { g.warn(msg('chemlab.warn.substance', '{key}={value}: not one of tikz-chemlab’s substances', { key, value: unbrace(v) })); return; }
+  if (!s.name || !SUBST[s.name]) { g.warn(msg('chemlab.warn.substance', '{key}={value}: unknown tikz-chemlab substance', { key, value: unbrace(v) })); return; }
   const def = SUBST[s.name], n = Math.max(0, Math.min(400, s.n ?? def.n));
   // \tkzFilaments and \tkzBubblesThreeD take their colour as a second argument; written without one, TeX takes the
   // package's next token for it and pdflatex draws them in black
@@ -1095,7 +1095,7 @@ function glassDraw(g: G) {
 // \fill[liquid style] (-4,y) -- (-4,-1) -- (5,-1) -- (5,y) -- cycle, the level y = h · level/100 · cos(tilt)
 function liquid(g: G, level: any, styleName: any, h: number) {
   const y = (h * n0(level) / 100) * Math.cos(n0(g.P.tiltAngle) * RAD), st = styleOf(styleName, g.st.styles);
-  if (st.unknown) g.warn(msg('chemlab.warn.style', '{name}: no such style (define it with {name}/.style={…} in the picture’s options)', { name: unbrace(styleName) }));
+  if (st.unknown) g.warn(msg('chemlab.warn.style', '{name}: unknown style (define {name}/.style={…} in the picture’s options)', { name: unbrace(styleName) }));
   g.styled(path().poly([[-4, y], [-4, -1], [5, -1], [5, y]], true), st);
 }
 const liquids = (g: G, h: number, all = true, axis?: Mx) => {
@@ -1112,7 +1112,7 @@ type Opt = { k: string; v: string | null };
 function setKeys(g: G, opts: Opt[]) {
   const P = g.P;
   for (const { k, v } of opts) {
-    if (!KEYS.has(k)) { g.warn(msg('chemlab.warn.key', '{key}: tikz-chemlab has no such key, and pdfLaTeX stops at it', { key: k })); continue; }
+    if (!KEYS.has(k)) { g.warn(msg('chemlab.warn.key', '{key}: unknown key; pdfLaTeX stops here', { key: k })); continue; }
     if (BOOL.includes(k)) {
       const b = v == null ? 'true' : unbrace(v);
       if (b !== 'true' && b !== 'false') { g.warn(msg('chemlab.warn.bool', '{key}={value}: true or false', { key: k, value: String(v) })); continue; }
@@ -1120,9 +1120,9 @@ function setKeys(g: G, opts: Opt[]) {
       continue;
     }
     const val = v == null ? '' : v;
-    if (k === 'glassType') { const i = GLASS.indexOf(unbrace(val)); if (i < 0) g.warn(msg('chemlab.warn.glass', 'glassType={value}: one of {list}; a test tube is drawn', { value: val, list: GLASS.join(', ') })); P.glass = i < 0 ? 0 : i; P.glassType = unbrace(val); continue; }
+    if (k === 'glassType') { const i = GLASS.indexOf(unbrace(val)); if (i < 0) g.warn(msg('chemlab.warn.glass', 'glassType={value}: use one of {list} · drawn as a test tube', { value: val, list: GLASS.join(', ') })); P.glass = i < 0 ? 0 : i; P.glassType = unbrace(val); continue; }
     if (/^liquidLevel|^tiltAngle$|^buretteLevel$|^reagentLevel$/.test(k) && !/^\s*-?\d+(\.\d+)?\s*$/.test(val)) g.warn(msg('chemlab.warn.number', '{key}={value}: a number', { key: k, value: val }));
-    else if (/^liquidLevel\d$/.test(k) && !/^\s*-?\d+\s*$/.test(val)) g.warn(msg('chemlab.warn.whole', '{key}={value}: a whole number (TeX compares it with \\ifnum)', { key: k, value: val }));
+    else if (/^liquidLevel\d$/.test(k) && !/^\s*-?\d+\s*$/.test(val)) g.warn(msg('chemlab.warn.whole', '{key}={value}: a whole number', { key: k, value: val }));
     if (STORE.includes(k)) { P[k] = val; continue; }
     // \chemlabset's own: line widths, styles, the flame
     if (k === 'style') { const w = LINE_STYLES[unbrace(val)]; if (w) g.st.base = w.slice(); else g.warn(msg('chemlab.warn.lineStyle', 'style={value}: one of {list}', { value: val, list: Object.keys(LINE_STYLES).join(', ') })); }
@@ -1571,7 +1571,7 @@ function exec(g: G, it: Item) {
     g.origins[g.item] = mul(g.st.m, SHIFT(it.pts[0][0], it.pts[0][1]));
     g.draw(path().poly(it.pts), { tips, color: col ? colour(col) : undefined, lw: lw != null ? widthPt(lw) : undefined, dash: o.includes('dashed') ? [3, 3] : o.includes('dotted') ? [0.4, 2] : undefined });
   } else if (it.k === 'bbox') g.useBox(it.a[0], it.a[1], it.b[0], it.b[1]);
-  else if (it.k === 'raw') { const code = it.raw.trim().replace(/\s+/g, ' '); g.warn(msg('chemlab.warn.raw', 'Kept in the code but not drawn here: {code}', { code: code.length > 48 ? code.slice(0, 47) + '…' : code })); }
+  else if (it.k === 'raw') { const code = it.raw.trim().replace(/\s+/g, ' '); g.warn(msg('chemlab.warn.raw', 'Kept but not drawn: {code}', { code: code.length > 48 ? code.slice(0, 47) + '…' : code })); }
 }
 const top0 = (g: G, _it: Item) => g.origins[g.item] == null;
 // the commands drawn at the sideways offset the ones before them left (\\chemlab@xshift)
@@ -1738,7 +1738,7 @@ TD.chemlab = {
   inv, ap, mul, widthPt, LAB_WIDTHS, CMDS, MACROS, SUBST, GLASS, LIQUIDS, LAB_COLOURS, STYLES, DEFAULT, BOOL, PX, USES,
 };
 TD.blocks.register('chemlab', {
-  menu: { order: 12.2, group: 'chemistry', label: 'Chemistry Laboratory', title: 'Chemistry lab apparatus: glassware, burners, titrations and distillations, written for tikz-chemlab', icon: '<svg viewBox="0 0 32 24"><path d="M5 3v14a3 3 0 0 0 6 0V3M4 3h8"/><path d="M5 11h6"/><path d="M20 3v6l-5 10.5a1.2 1.2 0 0 0 1 1.5h12a1.2 1.2 0 0 0 1-1.5L24 9V3M19 3h6"/><path d="M17.2 15.5h9.6"/></svg>' },
+  menu: { order: 12.2, group: 'chemistry', label: 'Chemistry Laboratory', title: 'Lab glassware and setups (tikz-chemlab)', icon: '<svg viewBox="0 0 32 24"><path d="M5 3v14a3 3 0 0 0 6 0V3M4 3h8"/><path d="M5 11h6"/><path d="M20 3v6l-5 10.5a1.2 1.2 0 0 0 1 1.5h12a1.2 1.2 0 0 0 1-1.5L24 9V3M19 3h6"/><path d="M17.2 15.5h9.6"/></svg>' },
   fixed: true,
   geometry: [['x', 'x'], ['y', 'y']],
   editor: { get: () => TD.chemlabEditor, alias: 'chemlabOpen', layout: (s: any) => TD.chemlab.layout(s) },

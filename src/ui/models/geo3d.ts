@@ -14,10 +14,10 @@ TD.panels.geo3d = {
       return { sections: [
         { ...section(captions["ui.3d.geometry"], [angle('th', th, 0, 180), angle('ph', ((ph % 360) + 360) % 360, 0, 360),
           row(captions["ui.scale"], { kind: 'input' as const, value: fmt(L.scale, 2), attrs: { type: 'number', 'data-g3': 'scale', step: '0.25', min: '0.1' } }),
-          { kind: 'help' as const, text: [msg('geo3d.help.edit', 'Turn the view here, or double-click the figure to edit it: drag points, add vectors, planes, angles and frames.')] }], 'sec'), summary: 'tikz-3dplot' },
+          { kind: 'help' as const, text: [msg('geo3d.help.edit', 'Turn the view here · Double-click to edit')] }], 'sec'), summary: 'tikz-3dplot' },
         section(captions["ui.tikz.3dplot"], [{ kind: 'column' as const, value: s.src, attrs: { class: 'code', 'data-p': 'src', spellcheck: 'false', rows: '12' } },
           ...L.warnings.map((text: any) => ({ kind: 'error' as const, text })),
-          { kind: 'help' as const, text: [msg('model.help.with', 'Exported with '), { code: '\\usepackage{tikz-3dplot}' }, msg('geo3d.help.scope', "; the picture's options go on a scope.")] }], 'sec'),
+          { kind: 'help' as const, text: [msg('model.help.with', 'Needs '), { code: '\\usepackage{tikz-3dplot}' }, msg('geo3d.help.scope', "")] }], 'sec'),
         { class: 'sec', rows: [{ kind: 'button' as const, class: 'wide primary', action: 'editgeo3d', label: msg('model.edit.3d.geometry', 'Edit 3D Geometry…') }, { kind: 'button' as const, class: 'wide', action: 'copygeo3d', label: msg('model.copy.tikz.3dplot.code', 'Copy tikz-3dplot Code') }] },
       ] };
     },
@@ -36,7 +36,7 @@ TD.panels.geo3d = {
       if (act === 'editgeo3d') { if (TD.geo3dOpen) TD.geo3dOpen(s.id); return; }
       if (act !== 'copygeo3d') return;
       const txt = fullCode(s.src) + '\n';
-      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.tikz.3dplot.code', 'tikz-3dplot Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.tikz.3dplot.code', 'tikz-3dplot Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
       return t('model.copied.tikz.3dplot.code', 'Copied tikz-3dplot code');
     },
   };

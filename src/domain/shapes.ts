@@ -1923,6 +1923,13 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     if (pg.orient === 'landscape') [W, H] = [Math.max(W, H), Math.min(W, H)];
     return { ...pg, W, H, textW: W - pg.ml - pg.mr, textH: H - pg.mt - pg.mb };
   };
+  // A Classic document's page boundary (page.boundary, on unless false) is soft: a diagram w × h cm that fits the
+  // text block keeps its true size, and a bigger one is scaled down to fit its width or its height, whichever is
+  // tighter. Off, every diagram keeps its true size. The scale (≤ 1) the document and its LaTeX give the diagram.
+  TD.pageFit = function (P: any, w: number, h: number) {
+    if (P.boundary === false) return 1;
+    return Math.min(1, w > P.textW + 0.01 ? P.textW / w : 1, h > P.textH + 0.01 ? P.textH / h : 1);
+  };
   // whether a page setup leaves room for text: margins are checked against the paper, not only one at a time
   TD.pageFits = (pg: any) => { const P = TD.pageSize(pg); return P.textW >= 1 && P.textH >= 1; };
 

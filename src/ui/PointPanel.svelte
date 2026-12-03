@@ -6,4 +6,4 @@
 </script>
 <PanelSection title={t("ui.named.point", "Named Point", {}, $locale)}>
   <FormRow label={t("ui.name", "Name", {}, $locale)} for="point-name"><TextField id="point-name" data-p="tikzName" value={model.name} /></FormRow>
-  <Help>{writtenAs[0]}<code>{'\\coordinate (' + model.name + ') at …;'}</code>{writtenAs[1]} {t("point.attachHint", "Lines that start or end on it stay attached and are written with its name. It draws nothing in exports.", {}, $locale)}</Help></PanelSection>
+  <Help>{writtenAs[0]}<code>{'\\coordinate (' + model.name + ') at …;'}</code>{writtenAs[1]} {t("point.attachHint", "Lines ending here stay attached · not drawn in exports", {}, $locale)}</Help></PanelSection>

@@ -224,7 +224,7 @@ T.test('quantikz editor: nothing is placed over any wire of a tall gate (a gate 
       key('x');
       T.eq(code(), start, `nothing placed on ${what}`);
     }
-    T.ok(/several wires/.test(q('.cz-tip').textContent), 'the tip says why');
+    T.ok(/multi-wire gate/.test(q('.cz-tip').textContent), 'the tip says why');
     key('ArrowUp'); key('ArrowLeft'); key('ArrowLeft');
     T.eq(selH(), tall, 'a permutation is as tall as the wires it orders');
     key('ArrowDown'); key('ArrowRight'); key('x');

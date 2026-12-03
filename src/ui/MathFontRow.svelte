@@ -17,4 +17,4 @@
   ]);
 </script>
 <FormRow label={t('ui.mathFont', 'Math font', {}, $locale)}><Select {...attrs} aria-label={t('ui.mathFont', 'Math font', {}, $locale)} value={matches ? (MATH_FONTS.some((f) => f.key === value) ? value! : '') : shown} {options} /></FormRow>
-{#if shown === 'sans'}<Help kind="hint">{t('mathFont.sans.help', 'LaTeX sets formulas in STIX Sans (the newtxsf package); here they are drawn in Fira Math, which is close to it.', {}, $locale)}</Help>{/if}
+{#if shown === 'sans'}<Help kind="hint">{t('mathFont.sans.help', 'Exports STIX Sans (newtxsf) · Preview uses Fira Math', {}, $locale)}</Help>{/if}

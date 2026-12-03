@@ -452,12 +452,12 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
     const name = caption(ITEM[k].name);
-    setHint(!E.arm ? '' : k[0] === 'v' ? armHint() : k === 'a:mark' ? uiText('editor.tm.armMark', 'Marker line: click a time, or Esc.') : k === 'a:brk' ? uiText('editor.tm.armBreak', 'Break: click a time to break every row there, or Esc.') : uiText('editor.tm.armAnnot', '{name}: drag from one edge to another, or Esc.', { name }));
+    setHint(!E.arm ? '' : k[0] === 'v' ? armHint() : k === 'a:mark' ? uiText('editor.tm.armMark', 'Marker line: click a time · Esc: cancel') : k === 'a:brk' ? uiText('editor.tm.armBreak', 'Break: click a time · Esc: cancel') : uiText('editor.tm.armAnnot', '{name}: drag edge to edge · Esc: cancel', { name }));
   }
   function setHint(t: any) { stageNote.set(t); }
   function disarm() { if (!E.arm) return; E.arm = null; buildPalette(); setHint(''); }
   // a value stays picked for painting until Esc; its hint stays up meanwhile
-  const armHint = () => (E.arm && E.arm[0] === 'v' ? uiText('editor.tm.armValue', '{name}: drag along a row to paint it, or click, point and click again. Esc when done.', { name: caption(ITEM[E.arm].name) }) : '');
+  const armHint = () => (E.arm && E.arm[0] === 'v' ? uiText('editor.tm.armValue', '{name}: drag along a row, or click start and end · Esc: done', { name: caption(ITEM[E.arm].name) }) : '');
 
   // ---------------------------------------------------------------- geometry
   // the pointer on the stage, and the wheel's pan and zoom: src/editors/editor-stage.ts
@@ -757,7 +757,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
       }
       paintPreview(d, t, e.altKey);
       const [a, b] = d.range;
-      setHint(d.click ? uiText('editor.tm.paintClick', '{name} from {a} to {b}: click to place it, or Esc', { name: caption(ITEM[d.arm].name), a: T.num(a), b: T.num(b) })
+      setHint(d.click ? uiText('editor.tm.paintClick', '{name} {a}–{b}: click to place · Esc: cancel', { name: caption(ITEM[d.arm].name), a: T.num(a), b: T.num(b) })
         : uiText('editor.tm.paintRange', '{name} from {a} to {b}', { name: caption(ITEM[d.arm].name), a: T.num(a), b: T.num(b) }));
       draw(); return;
     }
@@ -781,7 +781,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
       if (d.n >= 0) row.segs[d.n].w = ripple ? d.wn : round(d.nextEnd - nt);
       for (const f of d.follow) E.M.ext[f.xi]['x' + f.end] = nt, xdirty(E.M.ext[f.xi]);
       touch(row);
-      setHint(ripple && d.n >= 0 ? uiText('editor.tm.edgeAtRipple', 'Edge at {t} · the rest of the row moves along', { t: T.num(nt) }) : e.shiftKey ? uiText('editor.tm.edgeAt', 'Edge at {t}', { t: T.num(nt) }) : uiText('editor.tm.edgeAtHelp', 'Edge at {t} · ⇧ moves the rest of the row along, ⌥ places freely', { t: T.num(nt) }));
+      setHint(ripple && d.n >= 0 ? uiText('editor.tm.edgeAtRipple', 'Edge at {t} · rest of row follows', { t: T.num(nt) }) : e.shiftKey ? uiText('editor.tm.edgeAt', 'Edge at {t}', { t: T.num(nt) }) : uiText('editor.tm.edgeAtHelp', 'Edge at {t} · ⇧: move rest of row · ⌥: free', { t: T.num(nt) }));
       draw(); return;
     }
     if (d.mode === 'move') {
@@ -830,7 +830,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
         // a click: hovering now shows what a second click will place (the segment clicked, or a range from it)
         d.click = true; E.drag = d;
         paintPreview(d, toT(e)[0], e.altKey);
-        setHint(uiText('editor.tm.paintClick', '{name} from {a} to {b}: click to place it, or Esc', { name: caption(ITEM[d.arm].name), a: T.num(d.range[0]), b: T.num(d.range[1]) }));
+        setHint(uiText('editor.tm.paintClick', '{name} {a}–{b}: click to place · Esc: cancel', { name: caption(ITEM[d.arm].name), a: T.num(d.range[0]), b: T.num(d.range[1]) }));
         draw(); return;
       }
       if (!d.moved) { const g = snapT(toT(e)[0], !e.altKey); d.range = [g, g]; } // a glitch is placed where it is clicked
@@ -946,7 +946,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
       show(uiText('editor.tm.nSel', '{n} segments', { n: many.length }), rows === 1 ? uiText('editor.tm.nSelOneRow', 'in 1 row') : uiText('editor.tm.nSelRows', 'in {n} rows', { n: rows }), [
         selectField(uiText('editor.tm.value', 'Value'), 'value', c ?? '', [...(c == null ? [['', uiText('editor.tm.mixed', 'Mixed')]] : []), ...T.VALUES.map((v: any) => [v, `${T.VALUE_NAMES[v]} (${v})`])]),
         numeric(uiText('editor.tm.width', 'Width'), 'w', wv, uiText('editor.tm.unitPeriods', 'periods'), 0.5, { min: '0.05', ...(wv == null ? { placeholder: uiText('editor.tm.mixed', 'Mixed') } : {}) }),
-        note(uiText('editor.tm.manyNote1', 'Pick a value on the left to paint them all; Delete removes them. '), { kbd: '⇧' }, uiText('editor.tm.manyNote2', '-click a segment, or hold it while dragging over empty space, to add more.')),
+        note(uiText('editor.tm.manyNote1', 'Pick a value: paint all · Delete: remove · '), { kbd: '⇧' }, uiText('editor.tm.manyNote2', '-click or ⇧-drag: add more')),
       ]);
       return;
     }
@@ -960,14 +960,14 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
         ...(clock ? [numeric(uiText('editor.tm.clockWidth', 'Clock width'), 'cw', clockW, periods, 0.5, { min: '0.25' })] : []), ...(sg.c === 'D' ? [field(uiText('editor.tm.text', 'Text'), 't', sg.t || '', { 'data-tx': 'text', placeholder: uiText('editor.commonB.nonePlaceholder', 'none') })] : []),
         ...(band ? [{ ...row(captions["ui.fill"], texColour(p.c, { 'data-f': 'bg' }, { nullable: true, defaultSwatch: p.hatch ? '#000000' : sg.c === 'U' ? '#808080' : '', title: uiText('editor.tm.fill', 'Fill') })), controlClass: 'ctl tc' }, segments(uiText('editor.tm.pattern', 'Pattern'), 'bgpat', p.hatch ? '1' : '0', [['0', uiText('editor.tm.solid', 'Solid')], ['1', uiText('editor.tm.hatched', 'Hatched')]])] : []),
         ...(sg.c === 'D' ? [segments(uiText('editor.tm.starts', 'Starts'), 'newv', sg.t == null ? 0 : 1, [[1, uiText('editor.tm.newValue', 'New value'), uiText('editor.tm.newValueTitle', 'A crossing where it starts: D{…}')], [0, uiText('editor.tm.continues', 'Continues'), uiText('editor.tm.continuesTitle', 'No crossing: the value before goes on')]], sg.t != null && sg.t !== '')] : []),
-        note(...(clock ? [sg.c === 'C' ? uiText('editor.tm.clockNoteClock', 'Clock width sets every step of this clock ({n} steps, each a high or a low) and keeps about the same length: 2 writes ', { n: run!.b - run!.a + 1 }) : uiText('editor.tm.clockNoteToggle', 'Clock width sets every step of this toggle ({n} steps, each a high or a low) and keeps about the same length: 2 writes ', { n: run!.b - run!.a + 1 }), { code: '2C' }, uiText('editor.tm.clockNoteEnd', '. Step width changes only this step. ')] : []), uiText('editor.tm.segNote1', 'Drag its edges along the row; '), { kbd: '⇧' }, uiText('editor.tm.segNote2', ' moves the rest of the row with an edge. Drag the segment to move it between its neighbours.')),
+        note(...(clock ? [sg.c === 'C' ? uiText('editor.tm.clockNoteClock', 'Clock width: all {n} steps of this clock (2 → ', { n: run!.b - run!.a + 1 }) : uiText('editor.tm.clockNoteToggle', 'Clock width: all {n} steps of this toggle (2 → ', { n: run!.b - run!.a + 1 }), { code: '2C' }, uiText('editor.tm.clockNoteEnd', ') · Step width: this step only · ')] : []), uiText('editor.tm.segNote1', 'Drag edges along the row · '), { kbd: '⇧' }, uiText('editor.tm.segNote2', ': move rest of row too · Drag segment: move between neighbours')),
       ]); return;
     }
     if (signal) {
       const ns = signal.segs.length, len = T.num(rowEnd(E.sel.row));
-      show(ns ? uiText('editor.tm.signal', 'Signal') : uiText('editor.tm.blankRow', 'Blank row'), ns ? (ns === 1 ? uiText('editor.tm.oneSegment', '1 segment · {len} periods', { len }) : uiText('editor.tm.nSegments', '{n} segments · {len} periods', { n: ns, len })) : uiText('editor.tm.blankSummary', 'a gap between rows; type characters to make it a signal'), [
+      show(ns ? uiText('editor.tm.signal', 'Signal') : uiText('editor.tm.blankRow', 'Blank row'), ns ? (ns === 1 ? uiText('editor.tm.oneSegment', '1 segment · {len} periods', { len }) : uiText('editor.tm.nSegments', '{n} segments · {len} periods', { n: ns, len })) : uiText('editor.tm.blankSummary', 'gap · type characters for a signal'), [
         field(uiText('editor.tm.name', 'Name'), 'name', signal.name, { 'data-tx': 'text', placeholder: uiText('editor.commonB.nonePlaceholder', 'none') }), selectField(uiText('editor.tm.startsFrom', 'Starts from'), 'init', signal.init || '', [['', uiText('editor.tm.nothing', 'Nothing')], ['L', uiText('editor.tm.low', 'Low')], ['H', uiText('editor.tm.high', 'High')], ['Z', uiText('editor.tm.highImpedance', 'High impedance')], ['X', uiText('editor.tm.unknown', 'Unknown')], ['D', uiText('editor.tm.data', 'Data')]]), field(uiText('editor.tm.characters', 'Characters'), 'chars', T.charsCode(signal), { class: 'mono' }),
-        ...(signal.ropts ? [field(uiText('editor.commonB.options', 'Options'), 'ropts', signal.ropts, { class: 'mono' })] : []), note(uiText('editor.tm.charsNote1', 'Characters: '), { code: 'H L Z X D{text} U M G S C T' }, uiText('editor.tm.charsNote2', '; a number in front sets the width ('), { code: '3H' }, uiText('editor.tm.charsNote3', '), lower case is half ('), { code: 'h' }, '), ', { code: '4{C}' }, uiText('editor.tm.charsNote4', ' repeats.')),
+        ...(signal.ropts ? [field(uiText('editor.commonB.options', 'Options'), 'ropts', signal.ropts, { class: 'mono' })] : []), note(uiText('editor.tm.charsNote1', 'Characters: '), { code: 'H L Z X D{text} U M G S C T' }, uiText('editor.tm.charsNote2', ' · number prefix: width ('), { code: '3H' }, uiText('editor.tm.charsNote3', '), lower case is half ('), { code: 'h' }, '), ', { code: '4{C}' }, uiText('editor.tm.charsNote4', ' repeats.')),
       ]); return;
     }
     if (an) {
@@ -978,12 +978,12 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
       ]); return;
     }
     const bk = selBrk();
-    if (bk) { show(uiText('editor.tm.break', 'Break'), bk.ys.length === 1 ? uiText('editor.tm.acrossOne', 'across 1 row') : uiText('editor.tm.acrossN', 'across {n} rows', { n: bk.ys.length }), [numeric(uiText('editor.tm.time', 'Time'), 'bt', bk.t, uiText('editor.tm.unitPeriods', 'periods')), note(uiText('editor.tm.breakNote', 'Drag it along the rows. It is drawn in the extra code, over every row that has a signal.'))]); return; }
-    if (mk) { show(uiText('editor.tm.markerLine', 'Marker line'), '\\vertlines', [numeric(uiText('editor.tm.time', 'Time'), 'mt', markVals(mk)[E.sel.j], uiText('editor.tm.unitPeriods', 'periods')), segments(uiText('editor.tm.style', 'Style'), 'mstyle', /help lines/.test(mk.o) ? 'help' : /dashed/.test(mk.o) ? 'dashed' : 'solid', [['help', uiText('editor.tm.helpLine', 'Help line')], ['dashed', uiText('editor.tm.dashed', 'Dashed')], ['solid', uiText('editor.tm.solid', 'Solid')]]), note(uiText('editor.tm.markNote', 'The style is shared by every marker written in the same '), { code: '\\vertlines' }, uiText('editor.tm.markNoteEnd', '.'))]); return; }
+    if (bk) { show(uiText('editor.tm.break', 'Break'), bk.ys.length === 1 ? uiText('editor.tm.acrossOne', 'across 1 row') : uiText('editor.tm.acrossN', 'across {n} rows', { n: bk.ys.length }), [numeric(uiText('editor.tm.time', 'Time'), 'bt', bk.t, uiText('editor.tm.unitPeriods', 'periods')), note(uiText('editor.tm.breakNote', 'Drag along the rows'))]); return; }
+    if (mk) { show(uiText('editor.tm.markerLine', 'Marker line'), '\\vertlines', [numeric(uiText('editor.tm.time', 'Time'), 'mt', markVals(mk)[E.sel.j], uiText('editor.tm.unitPeriods', 'periods')), segments(uiText('editor.tm.style', 'Style'), 'mstyle', /help lines/.test(mk.o) ? 'help' : /dashed/.test(mk.o) ? 'dashed' : 'solid', [['help', uiText('editor.tm.helpLine', 'Help line')], ['dashed', uiText('editor.tm.dashed', 'Dashed')], ['solid', uiText('editor.tm.solid', 'Solid')]]), note(uiText('editor.tm.markNote', 'Style shared by all markers in the same '), { code: '\\vertlines' }, uiText('editor.tm.markNoteEnd', '.'))]); return; }
     const c = cfg(), grid = M.ext.find((x: any) => x.k === 'grid' || x.k === 'fullgrid'), sl = toptOf('timing/slope'), maxW = M.rows.reduce((a: any, _: any, r: any) => Math.max(a, rowEnd(r)), 0);
     const nsig = M.rows.length, len = T.num(maxW);
     show(uiText('editor.tm.table', 'Table'), nsig === 1 ? uiText('editor.tm.oneSignalPeriods', '1 signal · {len} periods', { len }) : uiText('editor.tm.nSignalsPeriods', '{n} signals · {len} periods', { n: nsig, len }), [numeric(uiText('editor.tm.rowDistance', 'Row distance'), 'rowdist', c.rowdist, uiText('editor.tm.unitHeights', 'heights'), 0.5, { min: '1' }), numeric(uiText('editor.tm.slope', 'Slope'), 'slope', sl != null ? parseFloat(sl) : c.lslope, uiText('editor.tm.unitPeriods', 'periods'), 0.05, { min: '0', max: '1' }), segments(uiText('editor.tm.grid', 'Grid'), 'grid', grid ? grid.k : 'none', [['none', uiText('editor.tm.gridNone', 'None')], ['grid', uiText('editor.tm.gridRows', 'Rows'), '\\tablegrid'], ['fullgrid', uiText('editor.tm.gridFull', 'Full'), '\\fulltablegrid']]),
-      note(uiText('editor.tm.tableNote', 'Add a row with the buttons under the last row, from Rows on the left, or by right-clicking a row name. Click a value to paint with it: drag along a row, or click where it starts, point to where it ends (it shows as you go) and click again; click twice on a segment to paint just that one. Or drag any item from the left onto the drawing. Drag over empty space to select segments; ⇧-click one to select up to it. Drag edges to move transitions. Draw arrows between edges for setup, hold and delay times. Double-click a name or data value to type it.'))]);
+      note(uiText('editor.tm.tableNote', 'Add rows below, from Rows, or right-click a name · Pick a value, then drag along a row or click start and end · Drag empty space: select (⇧-click: range) · Drag edges: move · Double-click a name or value: edit'))]);
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { begin(); E.cwSpan = null; E.rdFrom = null; } });
   props.addEventListener('focusout', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { commit(); renderProps(); } });

@@ -7,7 +7,7 @@
   {#snippet tools()}
         <IconButton icon="treeChild" data-fe="child" title={t("ui.add.a.child.tab", "Add a child (Tab)", {}, $locale)} />
         <IconButton icon="treeSibling" data-fe="sib" title={t("ui.add.a.sibling.enter", "Add a sibling (Enter)", {}, $locale)} />
-        <IconButton icon="delete" danger data-fe="delete" title={t("ui.delete.the.selected.nodes.and.what.hangs.from.them", "Delete the selected nodes and what hangs from them (⌫)", {}, $locale)} />
+        <IconButton icon="delete" danger data-fe="delete" title={t("ui.delete.the.selected.nodes.and.what.hangs.from.them", "Delete with children (⌫)", {}, $locale)} />
         <Separator />
         <IconButton icon="undo" data-fe="undo" title={t("editor.commonB.undo", "Undo ({key})", { key: "Ctrl+Z" }, $locale)} />
         <IconButton icon="redo" data-fe="redo" title={t("editor.commonB.redo", "Redo ({key})", { key: "Ctrl+Shift+Z" }, $locale)} />

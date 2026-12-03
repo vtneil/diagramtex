@@ -2381,7 +2381,7 @@ function withPreamble(pre: string, code: string) {
 TD.chem = { build, modernize, parseDoc, writeDoc, parseChain, writeChain, splitAtoms, layout, draw, angleOf, norm360, split, unbrace, labelLines, stackLines, close, markDirty, counts, TEXT, DEF, PT, EM };
 // Application integration belongs to the block, alongside its model and panel.
 TD.blocks.register("chemfig", {
-  menu: { order: 12, group: 'chemistry', label: "Chemistry", title: "Chemistry: structural formulas and reaction schemes, written for chemfig", icon: "<svg viewBox=\"0 0 32 24\"><path d=\"M9 4.5l6 3.5v7l-6 3.5-6-3.5V8z\"/><path d=\"M11 7.4l2.4 1.4M5 9.5v4.2\"/><path d=\"M15 15l5 3\"/><path d=\"M21 12h8M26 9.5l3 2.5-3 2.5\"/></svg>" },
+  menu: { order: 12, group: 'chemistry', label: "Chemistry", title: "Structural formulas, reactions (chemfig)", icon: "<svg viewBox=\"0 0 32 24\"><path d=\"M9 4.5l6 3.5v7l-6 3.5-6-3.5V8z\"/><path d=\"M11 7.4l2.4 1.4M5 9.5v4.2\"/><path d=\"M15 15l5 3\"/><path d=\"M21 12h8M26 9.5l3 2.5-3 2.5\"/></svg>" },
   // a block brought in from code (a .tex file, a paste): the chemfig commands written before its first \\chemfig (or
   // a scheme of text compounds) come with it, with the preamble's chemfig settings, and chemfig 1.x code comes in
   // today's form

@@ -374,7 +374,7 @@ import { keepComments } from './keep-comments';
     if (!nR(E.M) && !E.arm) { put(k, 0, 0, true); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? t('editor.cd.tip.place', '{object}: click a cell to place it. Esc when done.', { object: OBJ[k] }) : '');
+    setTip(E.arm ? t('editor.cd.tip.place', '{object}: click a cell to place · Esc when done', { object: OBJ[k] }) : '');
   }
   // an arrow style: onto the selected arrow, else the style of the next arrows drawn
   function pickStyle(k: any) {
@@ -383,7 +383,7 @@ import { keepComments } from './keep-comments';
     if (a) {
       const cell = at(E.arrow[0], E.arrow[1]);
       edit(() => { applyStyle(a, k); touch(cell); });
-    } else { E.style = k; setTip(t('editor.cd.tip.newArrows', "New arrows: {style}. Drag from a cell's blue handle to draw one.", { style: styleName(k).toLowerCase() })); }
+    } else { E.style = k; setTip(t('editor.cd.tip.newArrows', "New arrows: {style} · Drag a cell's blue handle to draw", { style: styleName(k).toLowerCase() })); }
     buildPalette();
   }
   function setTip(t: any) { stageNote.set(t); }
@@ -576,7 +576,7 @@ import { keepComments } from './keep-comments';
     if (d.mode === 'move') {
       if (!d.moved && Math.hypot(sx - d.sx, sy - d.sy) < 4) return;
       d.moved = true; d.e = [sx, sy]; E.hover = cellAt(e);
-      setTip(e.altKey ? t('editor.cd.tip.copyHere', 'Copy to this cell') : t('editor.cd.tip.moveHere', 'Move here; a full cell swaps places. ⌥ copies.'));
+      setTip(e.altKey ? t('editor.cd.tip.copyHere', 'Copy to this cell') : t('editor.cd.tip.moveHere', 'Move here (swaps a full cell) · ⌥ copies'));
       draw(); return;
     }
     if (d.mode === 'range') { const h = cellAt(e); if (h && h.r < nR(E.M) && h.c < nC(E.M)) { E.sel.r2 = h.r; E.sel.c2 = h.c; draw(); renderProps(); } }
@@ -795,10 +795,10 @@ import { keepComments } from './keep-comments';
         rows.push(switchRow(t('editor.cd.labels', 'Labels'), tabs));
       }
       rows.push(field(t('ui.label', 'Label'), 'label', D.splitColor(L.t).body, { 'data-tx': 'math', placeholder: 'none' }), color(t('ui.colour', 'Colour'), 'arrow', (arrowColor(a) || {} as any).spec || null), color(t('editor.cd.labelColour', 'Label colour'), 'label', labelColor(a), noLabel && t('editor.cd.addLabelFirst', 'Add a label first')), sg(t('editor.cd.side', 'Side'), 'side', side, [['left', left], ['right', right, t('editor.cd.side.swapped', "Swapped (')")], ['on', t('editor.cd.side.on', 'On line'), 'description']], noLabel), sg(t('editor.cd.at', 'At'), 'pos', p, POSN(), noLabel));
-      if (f) rows.push({ kind: 'actions', class: 'row', buttons: [{ text: t('editor.cd.addLabel', 'Add Label'), attrs: { 'data-ce': 'addlabel', title: t('editor.cd.addLabelTitle', 'Another label on this arrow, e.g. one near the start and one near the end') } }, { text: t('editor.cd.removeLabel', 'Remove Label'), attrs: { class: 'danger', 'data-ce': 'rmlabel' } }] });
+      if (f) rows.push({ kind: 'actions', class: 'row', buttons: [{ text: t('editor.cd.addLabel', 'Add Label'), attrs: { 'data-ce': 'addlabel', title: t('editor.cd.addLabelTitle', 'Add another label on this arrow') } }, { text: t('editor.cd.removeLabel', 'Remove Label'), attrs: { class: 'danger', 'data-ce': 'rmlabel' } }] });
       rows.push({ kind: 'controls', class: 'ze-shapes', controls: HEAD_STYLES.map(([k, , o]) => ({ kind: 'button', text: '', svg: styleMini(o), attrs: { class: 'ze-shape' + (sk === k ? ' on' : ''), 'data-cs': 'style', 'data-v': k, title: styleName(k) } })) },
         sg(t('editor.cd.line', 'Line'), 'line', lk, [['', t('editor.commonA.solid', 'Solid')], ['dashed', t('ui.dashed', 'Dashed')], ['dotted', t('ui.dotted', 'Dotted')], ['squiggly', t('editor.cd.style.squiggly', 'Squiggly')]]));
-      if (!E.X) rows.push(sg(t('editor.cd.crossing', 'Crossing'), 'cross', find(a, /^crossing over$/) ? '1' : '', [['', none], ['1', t('editor.cd.crossing.gap', 'Gap'), t('editor.cd.crossing.gapTitle', 'crossing over: a gap where it crosses another arrow')]]));
+      if (!E.X) rows.push(sg(t('editor.cd.crossing', 'Crossing'), 'cross', find(a, /^crossing over$/) ? '1' : '', [['', none], ['1', t('editor.cd.crossing.gap', 'Gap'), t('editor.cd.crossing.gapTitle', 'crossing over: gap at crossings')]]));
       rows.push(sg(t('editor.cd.bend', 'Bend'), 'bend', bendSide, [['', none], ['left', left], ['right', right]]));
       if (bendSide && !E.X) rows.push(numField(t('ui.angle', 'Angle'), 'bendA', bendA, '°', { min: '0', max: '90', step: '5' }));
       rows.push(sg(t('editor.cd.shift', 'Shift'), 'shift', shiftSide, [['', none], ['left', left, t('editor.cd.shift.leftTitle', 'shift left: for parallel arrows')], ['right', right, t('editor.cd.shift.rightTitle', 'shift right')]]));
@@ -810,10 +810,10 @@ import { keepComments } from './keep-comments';
     if (!b) {
       const rows = [sepRow(t('editor.cd.rowSep', 'Row sep'), 'row sep'), sepRow(t('editor.cd.colSep', 'Column sep'), 'column sep')];
       if (!E.X) rows.push(field(t('ui.options', 'Options'), 'env', M.env, { class: 'mono', placeholder: t('editor.cd.envPlaceholder', 'e.g. row sep=large') }));
-      rows.push(note(t('editor.cd.help', "Type in a cell to write its object. Drag a cell's blue handle to another cell to draw an arrow; click an arrow to label and style it. "), { kbd: 'Enter' }, t('editor.commonA.help.edits', ' edits, '), { kbd: '⌫' }, t('editor.commonA.help.clears', ' clears.')));
+      rows.push(note(t('editor.cd.help', "Type in a cell: object · Drag blue handle to a cell: arrow · Click an arrow: label, style · "), { kbd: 'Enter' }, t('editor.commonA.help.edits', ' edits, '), { kbd: '⌫' }, t('editor.commonA.help.clears', ' clears.')));
       show([{ ...section(captions["ui.diagram"], rows, 'sec'), summary: `${nR(M)} × ${nC(M)}` }]); return;
     }
-    if (!single()) { const n = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1); show([section(t('editor.commonA.nCells', '{n} cells', { n }), [note(t('editor.cd.rangeNote', 'Rows {r1}–{r2}, columns {c1}–{c2}. Right-click for rows and columns.', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 }))], 'sec')]); return; }
+    if (!single()) { const n = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1); show([section(t('editor.commonA.nCells', '{n} cells', { n }), [note(t('editor.cd.rangeNote', 'Rows {r1}–{r2}, columns {c1}–{c2} · Right-click: rows, columns', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 }))], 'sec')]); return; }
     const cell = at(b.r1, b.c1);
     const sections: FormSection[] = [{ ...section(cell.t ? t('editor.cd.object', 'Object') : t('editor.cd.emptyCell', 'Empty cell'), [field(t('editor.cd.object', 'Object'), 't', D.splitColor(cell.t).body, { 'data-tx': 'math', placeholder: 'empty' }), color(t('ui.colour', 'Colour'), 'obj', objColor(cell), !cell.t && t('editor.cd.typeObjectFirst', 'Type an object first'))], 'sec'), summary: t('editor.cd.cellSummary', 'row {row} · column {col}', { row: b.r1 + 1, col: b.c1 + 1 }) }];
     if (cell.arrows.length) sections.push(section(t('editor.cd.arrowsFromHere', 'Arrows from here'), [{ kind: 'codeButtons', class: 'ze-wires', items: cell.arrows.map((a: any, i: number) => { const [dr, dc] = delta(a.dirs); return { attrs: { 'data-ce': 'pickarrow', 'data-i': i }, label: t('editor.cd.arrowTarget', '→ row {row}, col {col}', { row: b.r1 + dr + 1, col: b.c1 + dc + 1 }), code: E.X ? E.X.arrowXy(a) : arrowCode(a) }; }) }], 'sec'));

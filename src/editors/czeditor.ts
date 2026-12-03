@@ -109,7 +109,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     E.part = E.part === part && E.tool === 'place' ? null : part;
     E.tool = E.part ? 'place' : 'select';
     updateTools(); buildPalette(); draw();
-    setTip(E.part ? (CZ.parts[part].kind === 'node' ? uiText('editor.cz.armNodeTip', '{name}: click to place. Esc when done.', { name: partName(part) }) : uiText('editor.cz.armBipoleTip', '{name}: click, or drag from start to end. Esc when done.', { name: partName(part) })) : '');
+    setTip(E.part ? (CZ.parts[part].kind === 'node' ? uiText('editor.cz.armNodeTip', '{name}: click to place · Esc when done', { name: partName(part) }) : uiText('editor.cz.armBipoleTip', '{name}: click, or drag start to end · Esc when done', { name: partName(part) })) : '');
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -603,7 +603,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     props.hidden = !selected.length;
     if (!selected.length) { renderView(props, FormPanel, { sections: [] }); return; }
     if (selected.length > 1) {
-      renderView(props, FormPanel, { sections: [section(uiText('editor.cz.nItems', '{n} items', { n: selected.length }), [{ kind: 'help' as const, text: [uiText('editor.cz.multiHelp', 'Right-click for Rotate, Mirror (X, Y), Duplicate and Delete.')] }], 'sec')] });
+      renderView(props, FormPanel, { sections: [section(uiText('editor.cz.nItems', '{n} items', { n: selected.length }), [{ kind: 'help' as const, text: [uiText('editor.cz.multiHelp', 'Right-click: Rotate, Mirror, Duplicate, Delete')] }], 'sec')] });
       return;
     }
     const it = selected[0], def = CZ.parts[it.part] || { name: it.part, tikz: it.part, pins: {} };
@@ -677,7 +677,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   });
 
   // ---------------------------------------------------------------- toolbar, tabs, keys
-  function setTool(t: any) { if (E.wire) { E.wire = null; E.wireDown = null; commit(); } E.tool = t; if (t !== 'place') E.part = null; updateTools(); buildPalette(); draw(); setTip(t === 'wire' ? uiText('editor.cz.wireClickTip', 'Click to start a wire, then click each corner. Click the last point again or press Esc to finish. Shift: any angle.') : ''); }
+  function setTool(t: any) { if (E.wire) { E.wire = null; E.wireDown = null; commit(); } E.tool = t; if (t !== 'place') E.part = null; updateTools(); buildPalette(); draw(); setTip(t === 'wire' ? uiText('editor.cz.wireClickTip', 'Click to start, click each corner · Click last point or Esc: finish · Shift: any angle') : ''); }
   function updateTools() {
     if (!E) return;
     root.querySelectorAll('[data-cz="select"],[data-cz="wire"]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.cz === E.tool));
@@ -713,7 +713,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   }
   function showRaw() {
     const n = E.raw ? E.raw.split('\n').filter((l: any) => l.trim() && !/^\s*%/.test(l)).length : 0; // comment lines are not drawn either, but need no note
-    showCodeNotes(codeMsg, n ? [n === 1 ? uiText('editor.cz.rawOne', "1 line can't be drawn here and will be kept as written.") : uiText('editor.cz.rawMany', "{n} lines can't be drawn here and will be kept as written.", { n })] : []);
+    showCodeNotes(codeMsg, n ? [n === 1 ? uiText('editor.cz.rawOne', "1 line not drawn, kept in code") : uiText('editor.cz.rawMany', "{n} lines not drawn, kept in code", { n })] : []);
   }
   function readCode() {
     clearTimeout(E.codeTimer); E.codeTimer = null;

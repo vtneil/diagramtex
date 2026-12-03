@@ -10,7 +10,7 @@ TD.panels.network = {
       ? msg('model.network.summaryFiles', '{vertices} vertices · {edges} edges · {files} data files', { vertices: L.nodes.size, edges: L.edges.length, files: files.length })
       : msg('model.network.summary', '{vertices} vertices · {edges} edges', { vertices: L.nodes.size, edges: L.edges.length });
     return { kind: 'source' as const, title: msg('ui.network', 'Network'), summary, src: s.src,
-      rows: 9, warnings: L.warnings, helpBefore: msg('model.help.diagram', 'Double-click the diagram to edit it visually. Exported with '), package: '\\usepackage{tikz-network}', helpAfter: msg('model.help.pdflatex', '; builds with pdfLaTeX.'),
+      rows: 9, warnings: L.warnings, helpBefore: msg('model.help.diagram', 'Double-click to edit · Needs '), package: '\\usepackage{tikz-network}', helpAfter: msg('model.help.pdflatex', ' · Builds with pdfLaTeX'),
       actions: [{ class: 'wide primary', action: 'editnetwork', label: msg('model.edit.network', 'Edit Network…') }, { class: 'wide', action: 'copynetwork', label: msg('ui.copy.tikz.code', 'Copy TikZ Code') }] };
   },
   apply(s: any, el: any) { if (el.dataset.p === 'src') s.src = el.value; return false; },
@@ -18,7 +18,7 @@ TD.panels.network = {
     if (act === 'editnetwork') { if (TD.networkOpen) TD.networkOpen(s.id); return; }
     if (act !== 'copynetwork') return;
     const txt = fullCode(s.src) + '\n';
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.network.code', 'Network Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copying failed: select the code and copy it yourself.'), ok: t('ui.done', 'Done'), cancel: null }));
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => TD.prompt(t('model.network.code', 'Network Code'), txt, { multiline: true, readonly: true, message: t('model.copyFailed', 'Copy failed. Select and copy the code'), ok: t('ui.done', 'Done'), cancel: null }));
     return t('model.copied.tikz.code', 'Copied TikZ code');
   },
 };

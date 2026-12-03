@@ -332,7 +332,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     edit(() => F.autoLayout(E.M, mode, E.M.nodes.length > 12 ? 1.5 : 1.75));
     if (ns.length) E.sel = { n: ns.map((n: any) => n.name) };
     fit();
-    const said: Record<string, string> = { spring: uiText('editor.graph.placedSpring', 'Nodes spread out by their edges'), circle: uiText('editor.graph.placedCircle', 'Nodes placed on a circle'), layers: uiText('editor.graph.placedLayers', 'Nodes placed in layers from the sources'), grid: uiText('editor.graph.placedGrid', 'Nodes placed on a grid') };
+    const said: Record<string, string> = { spring: uiText('editor.graph.placedSpring', 'Nodes spread out by their edges'), circle: uiText('editor.graph.placedCircle', 'Nodes placed on a circle'), layers: uiText('editor.graph.placedLayers', 'Nodes placed in layers'), grid: uiText('editor.graph.placedGrid', 'Nodes placed on a grid') };
     flash(said[mode]);
   }
   function flash(t: string, ms = 1800) { stageNote.flash(t, ms); }
@@ -378,7 +378,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         items: items.map(([k, label, , key]: any) => ({ id: k, label: ITEM[k].short ? caption(ITEM[k].short) : caption(label), title: caption(label), key, alt: label.fallback, keywords: `${k.slice(2)} ${caption(cat)} ${cat.fallback}`, svg: fitMini(TD.graphMini(ITEM[k].mini, 1e3), 64, 40, 1.6), on: on(k) })),
       })),
       { id: 'import', title: uiText('editor.graph.cat.import', 'Import'), items: [{
-        id: 'i:text', class: 'ge-import', label: uiText('editor.graph.importText', 'From text…'), title: uiText('editor.graph.importTitle', 'Read a graph from text: an adjacency matrix or list, an edge list, DOT, Mermaid or JSON'),
+        id: 'i:text', class: 'ge-import', label: uiText('editor.graph.importText', 'From text…'), title: uiText('editor.graph.importTitle', 'Graph from text: matrix, adjacency or edge list, DOT, Mermaid, JSON'),
         keywords: 'import adjacency matrix list dot mermaid json', svg: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h9l4 4v12H6z"/><path d="M15 4v4h4M9 12h7M9 15h7M9 18h4"/></svg>',
       }] },
     ], { armed: E?.arm });
@@ -411,14 +411,14 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       else if (what === 'dashed') { E.dashed = !E.dashed; if (e) edit(() => setDash(e, E.dashed ? 'dashed' : '')); }
       else { E.kind = what; if (e) edit(() => { e.op = OP_OF[what]; }); }
       buildPalette();
-      setTip(e ? '' : uiText('editor.graph.edgeTip', '{name}: point at a node, then drag its blue handle to another node (or back onto itself for a loop)', { name: caption(ITEM[k].name) }));
+      setTip(e ? '' : uiText('editor.graph.edgeTip', '{name}: drag a node\'s blue handle to another (or itself: loop)', { name: caption(ITEM[k].name) }));
       return;
     }
     const ns = selNs(), kind = k.slice(2);
     if (ns.length && !E.arm) { edit(() => { for (const n of ns) setKind(n, kind); }); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? uiText('editor.graph.armTip', '{name}: click the grid to place it. Esc when done.', { name: caption(ITEM[k].name) }) : '');
+    setTip(E.arm ? uiText('editor.graph.armTip', '{name}: click the grid to place · Esc when done', { name: caption(ITEM[k].name) }) : '');
   }
   function setTip(t: string) { stageNote.set(t); }
 
@@ -431,12 +431,12 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   async function importText() {
     const text = await TD.prompt(uiText('editor.graph.importTitleShort', 'Import a Graph'), '', {
       multiline: true, ok: uiText('editor.graph.import', 'Import'),
-      message: uiText('editor.graph.importHelp', 'Paste an adjacency matrix (rows of 0 and 1, or weights), an adjacency list (a: b c), an edge list (a b, a -> b, 1 2 5), DOT, Mermaid, JSON or a TikZ \\graph. Edges with arrows or an unsymmetric matrix make a directed graph; numbers become edge labels.'),
+      message: uiText('editor.graph.importHelp', 'Adjacency matrix (0/1 or weights), adjacency list (a: b c), edge list (a b, a -> b, 1 2 5), DOT, Mermaid, JSON or TikZ \\graph · Arrows or an unsymmetric matrix: directed · Numbers: edge labels'),
       placeholder: '0 1 1\n1 0 1\n1 1 0',
     });
     if (text == null || !E) return;
     const r = F.fromText(String(text));
-    if (!r) { await TD.alert(uiText('editor.graph.notGraph', 'No graph found'), uiText('editor.graph.notGraphBody', 'The text isn’t a graph in any of the formats this reads. Try one edge per line, like “a b” or “a -> b”.')); return; }
+    if (!r) { await TD.alert(uiText('editor.graph.notGraph', 'No graph found'), uiText('editor.graph.notGraphBody', 'Can’t read a graph. Try one edge per line: “a b” or “a -> b”')); return; }
     takeGraph(r);
     flash(readSaid(r), 3000);
   }
@@ -463,7 +463,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       return;
     }
     const r = F.fromText(text);
-    if (!r) { flash(uiText('editor.graph.pasteNone', 'The clipboard holds no graph this can read'), 2200); return; }
+    if (!r) { flash(uiText('editor.graph.pasteNone', 'No graph on the clipboard'), 2200); return; }
     takeGraph(r);
     flash(readSaid(r), 3000);
   }
@@ -560,7 +560,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     // the selected edge's bend handle, at its middle
     if (sl && !sl.loop && !E.drag) {
       const [X, Y] = midOf(sl);
-      out += `<g class="ze-knob ze-mctl ge-bend"><title>${esc(uiText('editor.graph.bendHandle', 'Drag to bend the edge (⌥ for any angle)'))}</title><circle cx="${r2(X)}" cy="${r2(Y)}" r="5"/></g>`;
+      out += `<g class="ze-knob ze-mctl ge-bend"><title>${esc(uiText('editor.graph.bendHandle', 'Drag to bend (⌥ any angle)'))}</title><circle cx="${r2(X)}" cy="${r2(Y)}" r="5"/></g>`;
     }
     if (E.drag && E.drag.mode === 'bend' && sl) { const [X, Y] = midOf(sl); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
     // the knob: a selected (or hovered) node's handle for drawing edges
@@ -587,7 +587,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       }
       const [X, Y] = S(kn.x, kn.y), off = Math.max(4, Math.abs(Math.cos(ang)) * kn.hw * kk + Math.abs(Math.sin(ang)) * kn.hh * kk) + 12, kx = r2(X + off * Math.cos(ang)), ky = r2(Y + off * Math.sin(ang));
       E.knobPos = { v: kn_, X, Y, kx, ky };
-      out += `<g class="ze-knob" data-v="${esc(kn_)}"><title>${esc(uiText('editor.graph.knob', 'Drag to another node for an edge, onto the grid for a new node, or back onto this one for a loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
+      out += `<g class="ze-knob" data-v="${esc(kn_)}"><title>${esc(uiText('editor.graph.knob', 'Drag to a node: edge · To the grid: new node · Back here: loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
     }
     if ((E.arm || E.ghost) && E.hover && E.hover.at) { const [X, Y] = m(...(E.hover.at as [number, number])); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
     if (E.drag && E.drag.mode === 'marquee' && E.drag.moved) { const d = E.drag; out += marqueeSvg(d.sx, d.sy, d.x, d.y); }
@@ -863,7 +863,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         colorRow(uiText('editor.graph.fill', 'Fill'), 'nfill', getOpt(n.o, 'fill'), { dflt: uiText('editor.graph.colourDefault', 'Default') }), colorRow(uiText('editor.graph.outline', 'Outline'), 'ndraw', getOpt(n.o, 'draw'), { dfltSw: TD.css('#000000') }), colorRow(uiText('editor.graph.textColour', 'Text'), 'ntext', getOpt(n.o, 'text'), { dfltSw: TD.css('#000000') }),
         ...NOTE_SIDES.map((sd) => field(NOTE_CAP[sd](), 'note-' + sd, noteOn(n, sd), { 'data-tx': 'text', placeholder: none })),
         numField('x', 'x', F.num(x), 'cm', { step: '0.25' }), numField('y', 'y', F.num(y), 'cm', { step: '0.25' }),
-        ...(n.x == null ? [note(uiText('editor.graph.noPosition', 'Placed by TikZ: moving it writes positions for every node.'))] : []),
+        ...(n.x == null ? [note(uiText('editor.graph.noPosition', 'Placed by TikZ · Moving it pins every node'))] : []),
         field(uiText('editor.commonB.options', 'Options'), 'nopts', rest.join(', '), { class: 'mono', placeholder: uiText('editor.graph.egThick', 'e.g. thick') }),
         { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.addLoop', 'Add Loop'), attrs: { 'data-ge': 'addloop' } }, { text: uiText('editor.graph.deleteNode', 'Delete Node'), attrs: { class: 'danger', 'data-ge': 'ndel' } }] },
       ]); return;
@@ -874,7 +874,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         shapeSeg('kind', kinds.length === 1 ? kinds[0] : '', true),
         colorRow(uiText('editor.graph.fill', 'Fill'), 'nfill', fills.length === 1 ? fills[0] : '', { dflt: fills.length === 1 ? uiText('editor.graph.colourDefault', 'Default') : uiText('editor.graph.mixed', 'Mixed') }),
         { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.alignH', 'Align Rows'), attrs: { 'data-ge': 'alignh', title: uiText('editor.graph.alignHTitle', 'Give them all the same y') } }, { text: uiText('editor.graph.alignV', 'Align Columns'), attrs: { 'data-ge': 'alignv', title: uiText('editor.graph.alignVTitle', 'Give them all the same x') } }] },
-        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.joinAll', 'Join Them All'), attrs: { 'data-ge': 'clique', title: uiText('editor.graph.joinAllTitle', 'An edge between every two of them') } }, { text: uiText('editor.graph.deleteNodes', 'Delete {n} Nodes', { n: ns.length }), attrs: { class: 'danger', 'data-ge': 'ndel' } }] },
+        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.joinAll', 'Join Them All'), attrs: { 'data-ge': 'clique', title: uiText('editor.graph.joinAllTitle', 'Edge between every pair') } }, { text: uiText('editor.graph.deleteNodes', 'Delete {n} Nodes', { n: ns.length }), attrs: { class: 'danger', 'data-ge': 'ndel' } }] },
       ]); return;
     }
     if (e) {
@@ -902,16 +902,16 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         numField(uiText('editor.graph.size', 'Size'), 'defsize', size, 'mm', { min: '0', step: '1', placeholder: uiText('editor.graph.sizeAuto', 'fit') }),
         colorRow(uiText('editor.graph.fill', 'Fill'), 'gfill', getOpt(def, 'fill'), { dflt: uiText('editor.graph.colourNone', 'None') }),
         segments(uiText('editor.graph.edges', 'Edges'), 'alldir', dir, [['line', uiText('editor.graph.undirectedCap', 'Undirected')], ['arrow', uiText('editor.graph.directedCap', 'Directed')]], !M.edges.length),
-        note(uiText('editor.graph.help1', 'Double-click the grid for a node, drag a node’s blue handle to another for an edge, and double-click either to label it. Drag a box round nodes to select several; ⌥ places freely. Paste an adjacency matrix, an edge list or other graph text straight onto the canvas.')),
+        note(uiText('editor.graph.help1', 'Double-click grid: node · Drag blue handle to a node: edge · Double-click: label · Drag a box: select · ⌥: place freely · Paste graph text onto the canvas')),
       ], 'sec'), summary: uiText('editor.graph.summary', '{nodes} nodes · {edges} edges', { nodes: M.nodes.length, edges: M.edges.length }) },
       section(uiText('editor.graph.autoLayout', 'Auto layout'), [
-        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.spring', 'Spread Out'), attrs: { 'data-ge': 'spring', title: uiText('editor.graph.springTitle', 'Joined nodes pull together, the rest push apart') } }, { text: uiText('editor.graph.onCircle', 'On a Circle'), attrs: { 'data-ge': 'circle' } }] },
-        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.inLayers', 'In Layers'), attrs: { 'data-ge': 'layers', title: uiText('editor.graph.inLayersTitle', 'Rows down from the nodes nothing points to') } }, { text: uiText('editor.graph.onGrid', 'On a Grid'), attrs: { 'data-ge': 'grid' } }] },
-        note(uiText('editor.graph.autoNote', 'Places every node. One undo step.')),
+        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.spring', 'Spread Out'), attrs: { 'data-ge': 'spring', title: uiText('editor.graph.springTitle', 'Linked nodes attract, others repel') } }, { text: uiText('editor.graph.onCircle', 'On a Circle'), attrs: { 'data-ge': 'circle' } }] },
+        { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.inLayers', 'In Layers'), attrs: { 'data-ge': 'layers', title: uiText('editor.graph.inLayersTitle', 'Rows down from source nodes') } }, { text: uiText('editor.graph.onGrid', 'On a Grid'), attrs: { 'data-ge': 'grid' } }] },
+        note(uiText('editor.graph.autoNote', 'Moves every node · Undo in one step')),
       ], 'sec'),
       section(uiText('editor.graph.cat.import', 'Import'), [
         { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.graph.importButton', 'Import From Text…'), attrs: { 'data-ge': 'import' } }] },
-        note(uiText('editor.graph.importNote', 'Adjacency matrix or list, edge list, DOT, Mermaid or JSON. It replaces the sample graph, or goes beside your own.')),
+        note(uiText('editor.graph.importNote', 'Matrix, adjacency or edge list, DOT, Mermaid, JSON · Replaces the sample graph, or goes beside yours')),
       ], 'sec'),
     ] });
   }

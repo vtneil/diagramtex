@@ -69,7 +69,7 @@
       T.eq(dlg().querySelector('select[name="keep"]').value, keep.options[0].value, 'and shown');
       const every = dlg().querySelector('select[name="every"]');
       every.value = '0'; every.dispatchEvent(new Event('change', { bubbles: true })); await wait();
-      T.ok(/no longer kept/.test(dlg().querySelector('.bin-sub').textContent), 'turned off: says so');
+      T.ok(/are off/.test(dlg().querySelector('.bin-sub').textContent), 'turned off: says so');
       dlg().querySelector('.rec-done').click();
       T.ok(!dlg(), 'Done closes it');
       C.openRecovery(id); await wait();

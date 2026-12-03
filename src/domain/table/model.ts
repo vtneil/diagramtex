@@ -448,10 +448,10 @@ export function setBorders(m: TableModel, g: Range, where: BorderWhere, w: Rule)
 }
 
 export const PRESETS: { key: Exclude<Preset, 'custom'>; name: string; title: string }[] = [
-  { key: 'booktabs', name: 'Academic', title: 'booktabs: a heavy rule on top and at the bottom, a light one under the header, no vertical rules' },
+  { key: 'booktabs', name: 'Academic', title: 'booktabs rules, no vertical lines' },
   { key: 'minimal', name: 'Minimal', title: 'A rule under the header only' },
-  { key: 'grid', name: 'Grid', title: 'Every cell boxed, the header in bold' },
-  { key: 'striped', name: 'Striped', title: 'Every other row shaded, a rule under the header, the header in bold' },
+  { key: 'grid', name: 'Grid', title: 'Boxed cells, bold header' },
+  { key: 'striped', name: 'Striped', title: 'Shaded alternate rows, bold header' },
   { key: 'plain', name: 'Plain', title: 'No rules at all' },
 ];
 /** Rules, stripes and header weight of a preset, for the table's current size and merges. */

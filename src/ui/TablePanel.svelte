@@ -60,20 +60,20 @@
     <Checkbox data-p="headBold" checked={m.headBold} title={t('table.headBoldTip', 'The header rows in bold', {}, $locale)}>{t('ui.bold', 'Bold', {}, $locale)}</Checkbox>
   </FormRow>
   <FormRow label={t('table.rules', 'Rules', {}, $locale)}>
-    <Segmented panel data-seg="booktabs" label={t('table.rules', 'Rules', {}, $locale)} options={opts(m.booktabs ? '1' : '0', [['1', 'booktabs', t('table.rules.booktabsTip', 'Rules of different weights, with space round them (\\toprule, \\midrule, \\bottomrule)', {}, $locale)], ['0', t('table.rules.lines', 'Lines', {}, $locale), t('table.rules.linesTip', '\\hline and \\cline: thin lines, no extra space', {}, $locale)]])} />
+    <Segmented panel data-seg="booktabs" label={t('table.rules', 'Rules', {}, $locale)} options={opts(m.booktabs ? '1' : '0', [['1', 'booktabs', t('table.rules.booktabsTip', 'Weighted rules with spacing (\\toprule, \\midrule, \\bottomrule)', {}, $locale)], ['0', t('table.rules.lines', 'Lines', {}, $locale), t('table.rules.linesTip', '\\hline and \\cline: thin lines, no extra space', {}, $locale)]])} />
   </FormRow>
   <FormRow label={t('table.stripes', 'Stripes', {}, $locale)}>
     <Checkbox data-p="striped" checked={m.striped}>{t('table.everyOtherRow', 'Every other row', {}, $locale)}</Checkbox>
     {#if m.striped}<ColourButton class="tb-bare" data-color="stripe" css={m.stripe || 'transparent'} none={!m.stripe} title={m.stripe || t('ui.none', 'None', {}, $locale)} aria-label={t('table.stripeColour', 'Stripe colour', {}, $locale)} />{/if}
   </FormRow>
   {#if m.striped}
-    <FormRow label={t('table.otherRows', 'Other rows', {}, $locale)} title={t('table.otherRowsTip', "The rows between the stripes (\\rowcolors' other colour)", {}, $locale)}>
+    <FormRow label={t('table.otherRows', 'Other rows', {}, $locale)} title={t('table.otherRowsTip', "Rows between the stripes (\\rowcolors)", {}, $locale)}>
       <ColourButton data-color="stripe2" css={m.stripe2 || 'transparent'} none={!m.stripe2} title={m.stripe2 || t('ui.none', 'None', {}, $locale)} aria-label={t('table.otherRows', 'Other rows', {}, $locale)} label={m.stripe2 ? m.stripe2.toUpperCase() : t('ui.none', 'None', {}, $locale)} />
     </FormRow>
   {/if}
   {#if m.autoMath !== null}
     <FormRow label={t('table.numbersAsMaths', 'Numbers', {}, $locale)}>
-      <Checkbox data-p="autoMath" checked={m.autoMath} title={t('table.autoMathTip', 'Numbers you type, paste or import become maths: 1,955.98 mm → $1{,}955.98$ mm. {key} after a change takes it off; columns with Align decimals keep theirs bare.', { key: 'Ctrl+Z' }, $locale)}>{t('table.autoMath', 'Typeset as maths ($…$)', {}, $locale)}</Checkbox>
+      <Checkbox data-p="autoMath" checked={m.autoMath} title={t('table.autoMathTip', 'Numbers become maths: 1,955.98 mm → $1{,}955.98$ mm · {key} after a change: undo', { key: 'Ctrl+Z' }, $locale)}>{t('table.autoMath', 'Typeset as maths ($…$)', {}, $locale)}</Checkbox>
     </FormRow>
   {/if}
 </PanelSection>
@@ -82,11 +82,11 @@
     <Segmented class="seg-align" data-seg="colAl" label={t('ui.alignment', 'Alignment', {}, $locale)} options={opts(m.col.al, [['l', '', t('table.alignLeft', 'Align left', {}, $locale), 'alignLeft'], ['c', '', t('ui.centre', 'Centre', {}, $locale), 'alignCentre'], ['r', '', t('table.alignRight', 'Align right', {}, $locale), 'alignRight'], ['j', '', t('table.justify', 'Justify (wrapping columns)', {}, $locale), 'alignJustify']])} />
   </FormRow>
   <FormRow label={t('ui.width', 'Width', {}, $locale)}>
-    <NumberField data-p="w" min="0" step="0.1" value={m.col.w || ''} placeholder={t('ui.auto', 'Auto', {}, $locale)} aria-label={t('table.colWidthAria', 'Column width (cm)', {}, $locale)} title={t('table.colWidthTip', 'A width in cm makes the column wrap (p{…}); empty: as wide as its text', {}, $locale)} /><span class="tb-unit">cm</span>
-    {#if m.col.fill !== null}<Checkbox data-p="fill" checked={m.col.fill} title={t('table.colFillTip', 'The column takes the rest of the line (X)', {}, $locale)}>{t('table.fill', 'Fill', {}, $locale)}</Checkbox>{/if}
+    <NumberField data-p="w" min="0" step="0.1" value={m.col.w || ''} placeholder={t('ui.auto', 'Auto', {}, $locale)} aria-label={t('table.colWidthAria', 'Column width (cm)', {}, $locale)} title={t('table.colWidthTip', 'Width in cm wraps the column (p{…}) · Empty: fit text', {}, $locale)} /><span class="tb-unit">cm</span>
+    {#if m.col.fill !== null}<Checkbox data-p="fill" checked={m.col.fill} title={t('table.colFillTip', 'Fill the rest of the line (X)', {}, $locale)}>{t('table.fill', 'Fill', {}, $locale)}</Checkbox>{/if}
   </FormRow>
   <FormRow label={t('table.numbers', 'Numbers', {}, $locale)}>
-    <Checkbox data-p="num" checked={!!n} title={t('table.numbersTip', 'Numbers align on the decimal point in a siunitx S column', {}, $locale)}>{t('table.alignDecimals', 'Align decimals', {}, $locale)}</Checkbox>
+    <Checkbox data-p="num" checked={!!n} title={t('table.numbersTip', 'Align on the decimal point (siunitx S)', {}, $locale)}>{t('table.alignDecimals', 'Align decimals', {}, $locale)}</Checkbox>
   </FormRow>
   {#if n}
     <div class="tb-sub">
@@ -97,7 +97,7 @@
       <FormRow label={t('table.group', 'Group', {}, $locale)}><Select data-p="group" aria-label={t('table.groupThousands', 'Group Thousands', {}, $locale)} title={t('table.groupTip', 'Digits in threes (group-separator)', {}, $locale)} options={groups} value={n.group} /></FormRow>
       {#if n.group !== 'none'}
         <FormRow label={t('table.groupFrom', 'From', {}, $locale)}>
-          <NumberField class="tb-n" data-p="groupMin" min="1" max="9" step="1" value={n.groupMin} aria-label={t('table.groupFromAria', 'Group from this many digits', {}, $locale)} title={t('table.groupFromTip', 'group-minimum-digits: a part with fewer digits is left whole', {}, $locale)} /><span class="tb-unit">{t('table.digits', 'digits', {}, $locale)}</span>
+          <NumberField class="tb-n" data-p="groupMin" min="1" max="9" step="1" value={n.groupMin} aria-label={t('table.groupFromAria', 'Group from this many digits', {}, $locale)} title={t('table.groupFromTip', 'group-minimum-digits: fewer digits stay whole', {}, $locale)} /><span class="tb-unit">{t('table.digits', 'digits', {}, $locale)}</span>
           <Checkbox data-p="groupFrac" checked={n.groupFrac} title={t('table.groupFracTip', 'Group the decimals too (group-digits=all)', {}, $locale)}>{t('table.decimalsToo', 'Decimals', {}, $locale)}</Checkbox>
         </FormRow>
       {/if}
@@ -109,7 +109,7 @@
       <FormRow label={t('table.position', 'Position', {}, $locale)}><Segmented panel data-seg="pos" label={t('table.position', 'Position', {}, $locale)} options={opts(n.pos, [['l', '', t('table.pos.left', 'Numbers on the left (table-number-alignment)', {}, $locale), 'alignLeft'], ['c', '', t('table.pos.centre', 'Numbers centred', {}, $locale), 'alignCentre'], ['r', '', t('table.pos.right', 'Numbers on the right', {}, $locale), 'alignRight']])} /></FormRow>
     </div>
   {/if}
-  <FormRow label={t('table.unit', 'Unit', {}, $locale)}><TextField data-p="unit" value={m.col.unit} placeholder={'kg, m/s, \\kilo\\gram'} aria-label={t('table.unit', 'Unit', {}, $locale)} title={t('table.unitTip', 'siunitx unit, shown after the header text: Mass (kg)', {}, $locale)} /></FormRow>
+  <FormRow label={t('table.unit', 'Unit', {}, $locale)}><TextField data-p="unit" value={m.col.unit} placeholder={'kg, m/s, \\kilo\\gram'} aria-label={t('table.unit', 'Unit', {}, $locale)} title={t('table.unitTip', 'siunitx unit after the header: Mass (kg)', {}, $locale)} /></FormRow>
 </PanelSection>
 <PanelSection title={t('table.cellTitle', 'Cell {name}', { name: m.cell.name }, $locale)}>
   <FormRow label={t('ui.vertical', 'Vertical', {}, $locale)}><Segmented panel data-seg="va" label={t('ui.vertical', 'Vertical', {}, $locale)} options={opts(m.cell.va, [['t', '', t('ui.top', 'Top', {}, $locale), 'valignTop'], ['m', '', t('table.middle', 'Middle', {}, $locale), 'valignMiddle'], ['b', '', t('ui.bottom', 'Bottom', {}, $locale), 'valignBottom']])} /></FormRow>
@@ -119,14 +119,14 @@
 </PanelSection>
 <PanelSection title="LaTeX">
   {#if L.session}
-    <Help kind="hint">{t('table.inDiagram', 'In the diagram the table is a tabular in a node: no caption, label or float.', {}, $locale)}</Help>
+    <Help kind="hint">{t('table.inDiagram', 'In a diagram: no caption, label or float', {}, $locale)}</Help>
   {:else}
     <FormRow label={t('table.caption', 'Caption', {}, $locale)}><TextField data-p="caption" tx="text" value={L.caption} placeholder={t('ui.none', 'None', {}, $locale)} aria-label={t('table.caption', 'Caption', {}, $locale)} /></FormRow>
     <FormRow label={t('ui.label', 'Label', {}, $locale)}><TextField data-p="label" value={L.label} placeholder="tab:results" aria-label={t('ui.label', 'Label', {}, $locale)} /></FormRow>
     <FormRow label={t('table.float', 'Float', {}, $locale)}>
       {#if L.float === 'long'}<span class="tb-unit">{t('table.longtableNoFloat', 'longtable: over pages, no float', {}, $locale)}</span>
-      {:else if L.float === 'forced'}<Checkbox checked disabled title={t('table.floatForced', 'A caption or label always puts the table in a table environment', {}, $locale)}>{t('table.tableEnv', 'table environment', {}, $locale)}</Checkbox>
-      {:else}<Checkbox data-p="float" checked={L.float === 'on'} title={t('table.floatTip', 'In a table environment, placed by LaTeX (h t b p)', {}, $locale)}>{t('table.tableEnv', 'table environment', {}, $locale)}</Checkbox>{/if}
+      {:else if L.float === 'forced'}<Checkbox checked disabled title={t('table.floatForced', 'Caption or label: always a table environment', {}, $locale)}>{t('table.tableEnv', 'table environment', {}, $locale)}</Checkbox>
+      {:else}<Checkbox data-p="float" checked={L.float === 'on'} title={t('table.floatTip', 'Table environment, placed by LaTeX (h t b p)', {}, $locale)}>{t('table.tableEnv', 'table environment', {}, $locale)}</Checkbox>{/if}
     </FormRow>
     <FormRow label={t('table.place', 'Place', {}, $locale)}><Segmented panel data-seg="place" label={t('table.place', 'Place', {}, $locale)} options={opts(L.place, [['left', '', t('ui.left', 'Left', {}, $locale), 'alignLeft'], ['center', '', t('ui.centre', 'Centre', {}, $locale), 'alignCentre'], ['right', '', t('ui.right', 'Right', {}, $locale), 'alignRight']])} /></FormRow>
   {/if}
@@ -137,18 +137,18 @@
       <FormRow label={t('ui.width', 'Width', {}, $locale)}><NumberField data-p="width" min="10" max="100" step="5" value={Math.round(L.width * 100)} aria-label={t('ui.width', 'Width', {}, $locale)} /><span class="tb-unit">{t('table.ofLine', '% of the line', {}, $locale)}</span></FormRow>
     {/if}
     {#if L.foot !== null}
-      <FormRow label={t('table.footerRows', 'Footer rows', {}, $locale)} title={t('table.footerTip', 'The bottom rows: written once, at the end of the table (\\endlastfoot); the other pages end with the rule above them', {}, $locale)}>
+      <FormRow label={t('table.footerRows', 'Footer rows', {}, $locale)} title={t('table.footerTip', 'Bottom rows, on the last page only (\\endlastfoot)', {}, $locale)}>
         <NumberField data-p="foot" min="0" max={L.footMax} step="1" value={L.foot} aria-label={t('table.footerRows', 'Footer rows', {}, $locale)} />
       </FormRow>
     {/if}
     {#if L.env !== 'longtable' && !L.session}
-      <FormRow label={t('table.placement', 'Placement', {}, $locale)}><TextField data-p="floatPos" value={L.floatPos} placeholder="htbp" maxlength={5} aria-label={t('table.floatPlacement', 'Float placement', {}, $locale)} title={t('table.placementTip', 'Where LaTeX may put the table: h here, t top, b bottom, p own page, ! try harder, H exactly here (float package)', {}, $locale)} /></FormRow>
+      <FormRow label={t('table.placement', 'Placement', {}, $locale)}><TextField data-p="floatPos" value={L.floatPos} placeholder="htbp" maxlength={5} aria-label={t('table.floatPlacement', 'Float placement', {}, $locale)} title={t('table.placementTip', 'h here · t top · b bottom · p own page · ! try harder · H exactly here (float package)', {}, $locale)} /></FormRow>
     {/if}
     {#if !L.session}
       <FormRow label={t('table.captionAt', 'Caption at', {}, $locale)}><Segmented panel data-seg="capTop" label={t('table.captionAt', 'Caption at', {}, $locale)} options={opts(L.capTop ? '1' : '0', [['1', t('ui.top', 'Top', {}, $locale)], ['0', t('ui.bottom', 'Bottom', {}, $locale)]])} /></FormRow>
     {/if}
     <FormRow label={t('ui.font.size', 'Font size', {}, $locale)}><Select data-p="size" aria-label={t('ui.font.size', 'Font size', {}, $locale)} value={L.size} options={sizes} /></FormRow>
-    <FormRow label={t('table.padding', 'Padding', {}, $locale)}><NumberField data-p="pad" min="0" max="30" step="0.5" value={L.pad} aria-label={t('table.paddingAria', 'Cell padding (pt)', {}, $locale)} title={t('table.paddingTip', '\\tabcolsep: the space on each side of a column', {}, $locale)} /><span class="tb-unit">pt</span></FormRow>
+    <FormRow label={t('table.padding', 'Padding', {}, $locale)}><NumberField data-p="pad" min="0" max="30" step="0.5" value={L.pad} aria-label={t('table.paddingAria', 'Cell padding (pt)', {}, $locale)} title={t('table.paddingTip', '\\tabcolsep: space each side of a column', {}, $locale)} /><span class="tb-unit">pt</span></FormRow>
     <FormRow label={t('table.rowHeight', 'Row height', {}, $locale)}><NumberField data-p="stretch" min="0.5" max="4" step="0.05" value={L.stretch} aria-label={t('table.rowHeight', 'Row height', {}, $locale)} title={t('table.rowHeightTip', "\\arraystretch: 1 is LaTeX's own", {}, $locale)} /><span class="tb-unit">×</span></FormRow>
     <FormRow label={t('table.ruleWidth', 'Rule width', {}, $locale)}>
       <NumberField data-p="ruleW" min="0.1" max="5" step="0.1" value={L.ruleW} aria-label={t('table.ruleWidthAria', 'Rule width (pt)', {}, $locale)} title={t('table.ruleWidthTip', "\\arrayrulewidth: thin rules and | (LaTeX's 0.4 pt)", {}, $locale)} /><span class="tb-unit">pt</span>
@@ -158,5 +158,5 @@
   </details>
 </PanelSection>
 <PanelSection title={t('table.keys', 'Keys', {}, $locale)} class="tb-keys">
-  <Help kind="hint">{t('table.keys.replace', 'Type to replace a cell', {}, $locale)} · <Kbd key="Enter" /> {t('table.keys.edit', 'or double-click to edit', {}, $locale)} · <Kbd key="Shift+Enter" /> {t('table.keys.newline', 'new line', {}, $locale)} · <Kbd key="Shift" />{t('table.keys.select', '+arrows select', {}, $locale)} · <Kbd key="Ctrl+C" /> <Kbd key="Ctrl+V" /> {t('table.keys.clip', 'copy and paste with Excel and Sheets', {}, $locale)} · {t('table.keys.menu', 'right-click for rows, columns and merging.', {}, $locale)}</Help>
+  <Help kind="hint">{t('table.keys.replace', 'Type to replace a cell', {}, $locale)} · <Kbd key="Enter" /> {t('table.keys.edit', 'or double-click to edit', {}, $locale)} · <Kbd key="Shift+Enter" /> {t('table.keys.newline', 'new line', {}, $locale)} · <Kbd key="Shift" />{t('table.keys.select', '+arrows select', {}, $locale)} · <Kbd key="Ctrl+C" /> <Kbd key="Ctrl+V" /> {t('table.keys.clip', 'copy, paste with Excel, Sheets', {}, $locale)} · {t('table.keys.menu', 'right-click: rows, columns, merge', {}, $locale)}</Help>
 </PanelSection>

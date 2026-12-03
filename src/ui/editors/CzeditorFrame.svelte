@@ -6,7 +6,7 @@
   codeTitle={t("ui.circuitikz", "circuitikz", {}, $locale)} codeLabel={t("ui.circuitikz.code", "circuitikz code", {}, $locale)} copyTitle={t("ui.copy.the.circuitikz.code", "Copy the circuitikz code", {}, $locale)}>
   {#snippet tools()}
         <IconButton icon="select" data-cz="select" title={t("ui.select.and.move.v", "Select and move (V)", {}, $locale)} />
-        <IconButton icon="wire" data-cz="wire" title={t("ui.wire.w.drag.between.points.ends.snap.to.pins", "Wire (W): drag between points; ends snap to pins", {}, $locale)} />
+        <IconButton icon="wire" data-cz="wire" title={t("ui.wire.w.drag.between.points.ends.snap.to.pins", "Wire (W): drag between points", {}, $locale)} />
         <Separator />
         <IconButton icon="rotate" data-cz="rotate" title={t("ui.rotate.90.r", "Rotate 90° (R)", {}, $locale)} />
         <IconButton icon="mirrorH" data-cz="mirrory" title={t("ui.mirror.left.to.right.x", "Mirror left to right (X)", {}, $locale)} />

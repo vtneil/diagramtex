@@ -42,12 +42,12 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       ['v:diamond', message('editor.network.diamond', 'Diamond'), vMini('shape=diamond')], ['v:regular polygon', message('editor.network.pentagon', 'Pentagon'), vMini('shape=regular polygon')],
       ['v:star', message('editor.network.star', 'Star'), vMini('shape=star')], ['v:ellipse', message('editor.network.ellipse', 'Ellipse'), vMini('shape=ellipse,style={minimum width=1cm}')],
       ['v:triangle', message('editor.network.triangle', 'Triangle'), vMini('shape=regular polygon,style={regular polygon sides=3}')],
-      ['v:pseudo', message('editor.network.hidden', 'Hidden'), vMini('style={dashed,fill=none}'), null, null, message('editor.network.hiddenTitle', 'Hidden vertex (Pseudo): not drawn, but its edges still meet it; an edge can be routed through one')],
+      ['v:pseudo', message('editor.network.hidden', 'Hidden'), vMini('style={dashed,fill=none}'), null, null, message('editor.network.hiddenTitle', 'Hidden vertex (Pseudo): not drawn; edges still meet it')],
     ]],
     [message('editor.network.cat.edges', 'Edges'), [
       ['e:plain', message('editor.network.undirected', 'Undirected'), eMini(''), 'E'], ['e:direct', message('editor.network.directed', 'Directed'), eMini('Direct'), 'D'],
       ['e:bend', message('editor.network.bent', 'Bent'), eMini('bend=30'), 'B'], ['e:dbend', message('editor.network.directedBent', 'Directed, bent'), eMini('Direct,bend=30'), null, message('editor.network.dirBentShort', 'Bent arrow')],
-      ['e:via', message('editor.network.viaEdge', 'Edge through a point'), pic('\\Vertex[x=0,y=0,size=.35]{a}\\Vertex[x=1.5,y=0,size=.35]{b}\\Vertex[x=.75,y=.5,Pseudo]{c}\\Edge[path=c](a)(b)'), null, message('editor.network.viaShort', 'Through point'), message('editor.network.viaTitle', 'Edge through a point: it runs through a hidden vertex halfway; drag that to route it')],
+      ['e:via', message('editor.network.viaEdge', 'Edge through a point'), pic('\\Vertex[x=0,y=0,size=.35]{a}\\Vertex[x=1.5,y=0,size=.35]{b}\\Vertex[x=.75,y=.5,Pseudo]{c}\\Edge[path=c](a)(b)'), null, message('editor.network.viaShort', 'Through point'), message('editor.network.viaTitle', 'Edge through a point: drag its hidden vertex to route it')],
     ]],
     [message('editor.network.cat.loops', 'Loops'), [
       ['l:90', message('editor.network.loopAbove', 'Loop above'), lMini('loopposition=90'), 'L', message('editor.network.above', 'Above')], ['l:270', message('editor.network.loopBelow', 'Loop below'), lMini('loopposition=270'), null, message('editor.network.below', 'Below')],
@@ -119,7 +119,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     const moved = keepSel(() => N.arrange(E.M, at, how));
     if (moved) E.M.dirty = true;
     commit(); draw(); renderProps();
-    if (!moved) stageNote.flash(how === 'front' || how === 'forward' ? uiText('editor.network.atFront', 'Already in front of everything on its layer') : uiText('editor.network.atBack', 'Already behind everything on its layer'), 1600);
+    if (!moved) stageNote.flash(how === 'front' || how === 'forward' ? uiText('editor.network.atFront', 'Already at the front') : uiText('editor.network.atBack', 'Already at the back'), 1600);
   }
   function restore(v: string) {
     const at = v.indexOf('\u0000'), src = at < 0 ? v : v.slice(0, at);
@@ -448,7 +448,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     if (b) en.set('bend', N.num(-b));
   }
   function autoLayout(mode: string) {
-    if (!E.M.items.some((it: any) => it.k === 'v')) { stageNote.flash(uiText('editor.network.noAuto', 'Auto layout places the vertices written as \\Vertex; those from data files keep their places'), 2400); return; }
+    if (!E.M.items.some((it: any) => it.k === 'v')) { stageNote.flash(uiText('editor.network.noAuto', 'Auto layout places only \\Vertex vertices'), 2400); return; }
     edit(() => N.autoLayout(E.M, mode, 2));
     fit();
     stageNote.flash(mode === 'spring' ? uiText('editor.network.placedSpring', 'Vertices placed by their edges') : uiText('editor.network.placedCircle', 'Vertices placed on a circle'), 1800);
@@ -479,13 +479,13 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     const cur = E, r = await pickCsv(name);
     if (!r || !cur || E !== cur) return;
     begin(); E.files[name] = r.text; E.edited.delete(name); commit(); draw(); renderProps();
-    stageNote.flash(linked(name) ? uiText('editor.network.loadedLinked', '{name} read in and linked to the file on disk', { name }) : uiText('editor.network.loaded', '{name} read in', { name }), 2000);
+    stageNote.flash(linked(name) ? uiText('editor.network.loadedLinked', '{name} loaded and linked', { name }) : uiText('editor.network.loaded', '{name} read in', { name }), 2000);
   }
   async function addDataFile() {
     const cur = E, r = await pickCsv(null);
     if (!r || !cur || E !== cur) return;
     const T = N.csv(r.text), isEdges = T.head.includes('u') && T.head.includes('v'), isVertices = T.head.includes('id');
-    if (!isEdges && !isVertices) { const key = linkKey(r.name); await TD.alert(uiText('editor.network.badCsv', 'That file has no id column (vertices) nor u and v columns (edges)'), uiText('editor.network.badCsvMsg', 'tikz-network reads a CSV file with a header row: id, x, y … for vertices; u, v … for edges.')); if (TD.files?.data?.of(key)) await TD.files.data.unlink(key); return; }
+    if (!isEdges && !isVertices) { const key = linkKey(r.name); await TD.alert(uiText('editor.network.badCsv', 'No id or u, v columns in that file'), uiText('editor.network.badCsvMsg', 'Needs a header row: id, x, y … (vertices) or u, v … (edges)')); if (TD.files?.data?.of(key)) await TD.files.data.unlink(key); return; }
     let name = r.name;
     if (E.files[name] != null && E.files[name] !== r.text) { let k = 2; const base = name.replace(/\.csv$/i, ''); while (E.files[`${base}-${k}.csv`] != null) k++; const to = `${base}-${k}.csv`; if (linked(name)) await TD.files.data.move(linkKey(name), linkKey(to)); name = to; }
     if (E !== cur) return;
@@ -505,15 +505,15 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     if (E !== cur) return;
     if (r.state === 'changed') {
       if (E.edited.has(name)) {
-        const c = await TD.ask(uiText('editor.network.bothChanged', '{name} changed on disk and here', { name }), uiText('editor.network.bothChangedMsg', 'Read the file from disk, losing the changes made here, or keep the ones made here?'), { ok: uiText('editor.network.useDisk', 'Use Disk'), alt: uiText('editor.network.keepHere', 'Keep These') });
+        const c = await TD.ask(uiText('editor.network.bothChanged', '{name} changed on disk and here', { name }), uiText('editor.network.bothChangedMsg', 'Read from disk (lose changes here) or keep changes here?'), { ok: uiText('editor.network.useDisk', 'Use Disk'), alt: uiText('editor.network.keepHere', 'Keep These') });
         if (c !== 'ok' || E !== cur) return;
       }
       begin(); E.files[name] = r.text; E.edited.delete(name); commit(); await TD.files.data.mark(key, r.text!);
       if (E !== cur) return;
       draw(); renderProps();
-      stageNote.flash(uiText('editor.network.reread', '{name} read in again: it changed on disk', { name }), 2400);
+      stageNote.flash(uiText('editor.network.reread', '{name} reloaded: changed on disk', { name }), 2400);
     } else if (ask) {
-      stageNote.flash(r.state === 'same' ? uiText('editor.network.unchanged', '{name} is as on disk', { name }) : r.state === 'missing' ? uiText('editor.network.missing', '{name} isn\'t where it was on disk', { name }) : uiText('editor.network.noAccess', 'No access to {name}', { name }), 2000);
+      stageNote.flash(r.state === 'same' ? uiText('editor.network.unchanged', '{name} is as on disk', { name }) : r.state === 'missing' ? uiText('editor.network.missing', '{name} not found on disk', { name }) : uiText('editor.network.noAccess', 'No access to {name}', { name }), 2000);
     }
   }
   async function writeFile(name: string, force = false) {
@@ -521,7 +521,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     const cur = E, r = await TD.files.data.write(linkKey(name), E.files[name] || '', force);
     if (E !== cur) return;
     if (r === 'changed') {
-      const c = await TD.ask(uiText('editor.network.diskNewer', '{name} changed on disk since it was read', { name }), uiText('editor.network.diskNewerMsg', 'Write the version here over it, or keep the file on disk as it is?'), { ok: uiText('editor.network.overwrite', 'Write Over It'), alt: uiText('editor.network.keepDisk', 'Keep the File') });
+      const c = await TD.ask(uiText('editor.network.diskNewer', '{name} changed on disk', { name }), uiText('editor.network.diskNewerMsg', 'Overwrite it with this version, or keep the disk file?'), { ok: uiText('editor.network.overwrite', 'Write Over It'), alt: uiText('editor.network.keepDisk', 'Keep the File') });
       if (c === 'ok' && E === cur) return writeFile(name, true);
       return;
     }
@@ -530,7 +530,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
   }
   // a CSV file's rows as text, edited in a dialog
   async function editCsv(name: string) {
-    const cur = E, t = await TD.prompt(uiText('editor.network.editRowsTitle', 'Rows of {name}', { name }), E.files[name] ?? '', { multiline: true, message: uiText('editor.network.editRowsMsg', 'A header row, then one row per line, the values separated by commas'), ok: uiText('ui.done', 'Done') });
+    const cur = E, t = await TD.prompt(uiText('editor.network.editRowsTitle', 'Rows of {name}', { name }), E.files[name] ?? '', { multiline: true, message: uiText('editor.network.editRowsMsg', 'Header row, then one row per line, comma-separated'), ok: uiText('ui.done', 'Done') });
     if (t == null || !cur || E !== cur || t === E.files[name]) return;
     begin(); E.files[name] = t.endsWith('\n') ? t : t + '\n'; E.edited.add(name); commit(); clampSel(); draw(); renderProps();
   }
@@ -591,7 +591,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       E.kind = k.slice(2);
       if (s && s.k === 'e' && en && en.a !== en.b) edit(() => { const o = EDGE_OPTS[E.kind]; if (E.kind === 'via') { if (!getOpt(en.item.o, 'path')) { en.set('bend', null); routeVia(en.item); } return; } en.set('Direct', o.includes('Direct')); en.set('bend', o.some((x) => x.startsWith('bend')) ? '30' : null); });
       buildPalette();
-      setTip(s && s.k === 'e' ? '' : uiText('editor.network.edgeTip', '{name}: point at a vertex, then drag its blue handle to another vertex (or back onto itself for a loop)', { name: caption(ITEM[k].name) }));
+      setTip(s && s.k === 'e' ? '' : uiText('editor.network.edgeTip', '{name}: drag a vertex\'s blue handle to another (itself: loop)', { name: caption(ITEM[k].name) }));
       return;
     }
     if (k[0] === 'l') {
@@ -601,7 +601,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     } else if (k[0] === 'v' && s && s.k === 'v' && en && !E.arm) { edit(() => { if (k === 'v:pseudo') en.set('Pseudo', true); else setShape(en, k.slice(2) === 'circle' ? '' : k.slice(2)); }); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? (k[0] === 'l' ? uiText('editor.network.armLoopTip', '{name}: click a vertex to give it a loop. Esc when done.', { name: caption(ITEM[k].name) }) : uiText('editor.network.armTip', '{name}: click the grid to place it. Esc when done.', { name: caption(ITEM[k].name) })) : '');
+    setTip(E.arm ? (k[0] === 'l' ? uiText('editor.network.armLoopTip', '{name}: click a vertex · Esc when done', { name: caption(ITEM[k].name) }) : uiText('editor.network.armTip', '{name}: click the grid to place · Esc when done', { name: caption(ITEM[k].name) })) : '');
   }
   function setTip(t: string) { stageNote.set(t); }
 
@@ -756,7 +756,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       }
       const [X, Y] = S(kn.px, kn.py), off = Math.max(4, kn.r * K) + 12, kx = r2(X + off * Math.cos(ang)), ky = r2(Y + off * Math.sin(ang));
       E.knobPos = { v: knId, X, Y, kx, ky };
-      out += `<g class="ze-knob" data-v="${esc(knId)}"><title>${esc(uiText('editor.network.knob', 'Drag to another vertex to draw an edge, or back onto this one for a loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
+      out += `<g class="ze-knob" data-v="${esc(knId)}"><title>${esc(uiText('editor.network.knob', 'Drag to a vertex: edge · back onto this one: loop'))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
     }
     if ((E.arm && !armLoop && E.hover && E.hover.at) || (E.ghost && E.hover && E.hover.at)) { const [X, Y] = m(...(E.hover.at as [number, number])); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1027,7 +1027,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         one ? field(uiText('editor.network.id', 'Name'), 'id', s.id, { class: 'mono' }) : null,
         num('x', 'x', c('x'), '', { step: '0.25' }), num('y', 'y', c('y'), '', { step: '0.25' }),
         num(uiText('editor.network.layer', 'Layer'), 'layer', c('layer'), '', { step: '1', min: 1, ph: uiText('editor.commonB.nonePlaceholder', 'none') }),
-        ...(n && n.canvas ? [note(uiText('editor.network.onLayer', 'On a layer: x and y are its place on that layer\'s plane'))] : []),
+        ...(n && n.canvas ? [note(uiText('editor.network.onLayer', 'x, y: place on the layer\'s plane'))] : []),
       ], one && s.file == null ? (() => { const d = lay().edges.filter((ed: any) => ed.a === s.id || ed.b === s.id).length; return d === 1 ? uiText('editor.network.oneEdge', '1 edge') : uiText('editor.network.nEdges', '{n} edges', { n: d }); })() : ''),
       sec(uiText('editor.network.look', 'Look'), [
         choose(uiText('editor.network.shape', 'Shape'), 'shape', list.every((en: any) => isTriangle(en.o)) ? 'triangle' : c('shape'), shapeOpts()),
@@ -1036,8 +1036,8 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         num(uiText('editor.network.opacity', 'Opacity'), 'opacity', c('opacity'), '', { step: '0.1', min: 0, max: 1, ph: '1' }),
         choose(uiText('editor.network.shading', 'Shading'), 'shading', /shading\s*=\s*ball|ball color/.test(c('style')) ? 'ball' : '', [['', uiText('editor.network.none', 'None')], ['ball', uiText('editor.network.ball', 'Ball')]]),
         txt(uiText('editor.network.style', 'TikZ style'), 'style', c('style'), uiText('editor.network.egDashed', 'e.g. dashed')),
-        flags(uiText('editor.network.options', 'Options'), [['Pseudo', uiText('editor.network.hiddenShort', 'Hidden'), uiText('editor.network.pseudoTitle', 'Pseudo: not drawn, but its edges still meet it'), allFlag(list, 'Pseudo')],
-          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: the colours are written as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
+        flags(uiText('editor.network.options', 'Options'), [['Pseudo', uiText('editor.network.hiddenShort', 'Hidden'), uiText('editor.network.pseudoTitle', 'Pseudo: hidden; edges still meet it'), allFlag(list, 'Pseudo')],
+          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: colours as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
       ]),
       sec(uiText('editor.network.label', 'Label'), [
         segments(uiText('editor.network.shows', 'Shows'), 'labelmode', labelMode, [['id', uiText('editor.network.itsName', 'Its name')], ['text', uiText('editor.network.text', 'Text')], ['none', uiText('editor.network.none', 'None')]]),
@@ -1047,7 +1047,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         choose(uiText('editor.network.fontSize', 'Font size'), 'fontsize', c('fontsize'), fontOpts()),
         colRow(uiText('editor.network.fontColour', 'Font colour'), 'fontcolor', c('fontcolor'), { sw: '#000000' }),
         num(uiText('editor.network.fontScale', 'Font scale'), 'fontscale', c('fontscale'), '×', { step: '0.1', min: 0, ph: '1' }),
-        flags(uiText('editor.network.maths', 'Math style'), [['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: the label is set as math'), allFlag(list, 'Math')]]),
+        flags(uiText('editor.network.maths', 'Math style'), [['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: label as math'), allFlag(list, 'Math')]]),
       ]),
     ];
   }
@@ -1058,8 +1058,8 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       sec(list.length > 1 ? uiText('editor.network.nSelectedEdges', '{n} edges', { n: list.length }) : loops ? uiText('editor.network.loop', 'Loop') : uiText('editor.network.edge', 'Edge'), [
         ...(one && s.file != null ? [note(uiText('editor.network.fromFile', 'Row {row} of {file}: edits change that file', { row: s.row + 1, file: s.file }))] : []),
         flags(uiText('editor.network.options', 'Options'), [['Direct', uiText('editor.network.arrow', 'Arrow'), uiText('editor.network.directTitle', 'Direct: an arrow at its end'), allFlag(list, 'Direct')],
-          ['NotInBG', uiText('editor.network.inFront', 'In front'), uiText('editor.network.notInBgTitle', 'NotInBG: drawn over the vertices, not behind them'), allFlag(list, 'NotInBG')],
-          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: the colours are written as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
+          ['NotInBG', uiText('editor.network.inFront', 'In front'), uiText('editor.network.notInBgTitle', 'NotInBG: drawn over the vertices'), allFlag(list, 'NotInBG')],
+          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: colours as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
         ...(loops ? [choose(uiText('editor.network.loopSide', 'Loop at'), 'loopposition', c('loopposition'), [['', uiText('editor.network.right', 'Right')], ['90', uiText('editor.network.above', 'Above')], ['180', uiText('editor.network.left', 'Left')], ['270', uiText('editor.network.below', 'Below')], ['45', uiText('editor.network.aboveRight', 'Above right')], ['135', uiText('editor.network.aboveLeft', 'Above left')], ['225', uiText('editor.network.belowLeft', 'Below left')], ['315', uiText('editor.network.belowRight', 'Below right')]]),
           num(uiText('editor.network.loopSize', 'Loop size'), 'loopsize', c('loopsize', 'cm'), 'cm', { step: '0.1', min: 0.1, ph: '1', write: 'cm' }),
           num(uiText('editor.network.loopShape', 'Loop opening'), 'loopshape', c('loopshape'), '°', { step: '5', min: 0, ph: '90' })] : []),
@@ -1079,7 +1079,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         choose(uiText('editor.network.fontSize', 'Font size'), 'fontsize', c('fontsize'), fontOpts()),
         colRow(uiText('editor.network.fontColour', 'Font colour'), 'fontcolor', c('fontcolor'), { sw: '#404040' }),
         num(uiText('editor.network.fontScale', 'Font scale'), 'fontscale', c('fontscale'), '×', { step: '0.1', min: 0, ph: '1' }),
-        flags(uiText('editor.network.maths', 'Math style'), [['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: the label is set as math'), allFlag(list, 'Math')]]),
+        flags(uiText('editor.network.maths', 'Math style'), [['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: label as math'), allFlag(list, 'Math')]]),
       ]),
       ...(one && lines ? [{ kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.network.reverse', 'Reverse Direction'), attrs: { 'data-ne': 'rev' } }] }] : []),
     ];
@@ -1102,7 +1102,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         choose(uiText('editor.network.fontSize', 'Font size'), 'fontsize', c('fontsize'), fontOpts()),
         num(uiText('editor.network.rotation', 'Rotation'), 'rotation', c('rotation'), '°', { step: '15', ph: '0' }),
         txt(uiText('editor.network.style', 'TikZ style'), 'style', c('style'), uiText('editor.network.egBox', 'e.g. draw, fill=yellow')),
-        flags(uiText('editor.network.options', 'Options'), [['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: the colours are written as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
+        flags(uiText('editor.network.options', 'Options'), [['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: colours as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
       ]),
     ];
   }
@@ -1113,22 +1113,22 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         num('x', 'x', c('x'), '', { step: '0.25', ph: '0' }), num('y', 'y', c('y'), '', { step: '0.25', ph: '0' }),
         num(uiText('editor.network.width', 'Width'), 'width', c('width'), '', { step: '0.25', min: 0, ph: '5' }), num(uiText('editor.network.height', 'Height'), 'height', c('height'), '', { step: '0.25', min: 0, ph: '5' }),
         num(uiText('editor.network.layer', 'Layer'), 'layer', c('layer'), '', { step: '1', min: 1, ph: '1' }),
-        note(uiText('editor.network.planeNote', 'A plane lies on its layer\'s canvas (canvas is yx plane): without multilayer=3d its width runs up the page')),
+        note(uiText('editor.network.planeNote', 'Without multilayer=3d, a plane\'s width runs up the page')),
       ]),
       sec(uiText('editor.network.look', 'Look'), [
         colRow(uiText('editor.network.fill', 'Fill'), 'color', list.some((en) => flag(en.o, 'RGB')) ? '' : c('color'), { sw: '#abd7e6' }),
         num(uiText('editor.network.opacity', 'Opacity'), 'opacity', c('opacity'), '', { step: '0.1', min: 0, max: 1, ph: '0.3' }),
         num(uiText('editor.network.grid', 'Grid'), 'grid', c('grid'), '', { step: '0.25', min: 0, ph: uiText('editor.commonB.nonePlaceholder', 'none') }),
         txt(uiText('editor.network.borderStyle', 'Border style'), 'style', c('style'), uiText('editor.network.egDashed', 'e.g. dashed')),
-        flags(uiText('editor.network.options', 'Options'), [['NoFill', uiText('editor.network.noFill', 'No fill'), uiText('editor.network.noFillTitle', 'NoFill: only its border and grid'), allFlag(list, 'NoFill')],
+        flags(uiText('editor.network.options', 'Options'), [['NoFill', uiText('editor.network.noFill', 'No fill'), uiText('editor.network.noFillTitle', 'NoFill: border and grid only'), allFlag(list, 'NoFill')],
           ['NoBorder', uiText('editor.network.noBorder', 'No border'), uiText('editor.network.noBorderTitle', 'NoBorder: no line round it'), allFlag(list, 'NoBorder')],
-          ['InBG', uiText('editor.network.behind', 'Behind'), uiText('editor.network.inBgTitle', 'InBG: on the background layer, behind the edges'), allFlag(list, 'InBG')],
-          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: the colours are written as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
+          ['InBG', uiText('editor.network.behind', 'Behind'), uiText('editor.network.inBgTitle', 'InBG: behind the edges'), allFlag(list, 'InBG')],
+          ['RGB', 'RGB', uiText('editor.network.rgbTitle', 'RGB: colours as R,G,B (0–255)'), allFlag(list, 'RGB')]]),
       ]),
       sec(uiText('editor.network.image', 'Picture'), [
         image ? note({ code: image }, E.files[image] != null ? '' : ' · ' + uiText('editor.network.fileMissing', 'not loaded')) : note(uiText('editor.network.noImage', 'No picture on this plane')),
         { kind: 'actions' as const, class: 'row', buttons: [{ text: image ? uiText('editor.network.replaceImage', 'Replace…') : uiText('editor.network.addImage', 'Add Picture…'), attrs: { 'data-ne': 'image' } }, ...(image ? [{ text: uiText('editor.network.remove', 'Remove'), attrs: { 'data-ne': 'noimage', class: 'danger' } }] : [])] },
-        image ? flags(uiText('editor.network.options', 'Options'), [['ImageAndFill', uiText('editor.network.andFill', 'With fill'), uiText('editor.network.imageFillTitle', 'ImageAndFill: the fill under the picture too'), allFlag(list, 'ImageAndFill')]]) : null,
+        image ? flags(uiText('editor.network.options', 'Options'), [['ImageAndFill', uiText('editor.network.andFill', 'With fill'), uiText('editor.network.imageFillTitle', 'ImageAndFill: fill under the picture'), allFlag(list, 'ImageAndFill')]]) : null,
       ]),
     ];
   }
@@ -1146,10 +1146,10 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
         colRow(V ? uiText('editor.network.fill', 'Fill') : uiText('editor.network.colour', 'Colour'), 'color', flag(it.o, 'RGB') ? '' : c('color'), { dflt: uiText('editor.network.fromRows', 'rows') }),
         num(uiText('editor.network.opacity', 'Opacity'), 'opacity', c('opacity'), '', { step: '0.1', min: 0, max: 1, ph: uiText('editor.network.fromRows', 'rows') }),
         txt(uiText('editor.network.style', 'TikZ style'), 'style', c('style'), uiText('editor.network.egDashed', 'e.g. dashed')),
-        flags(uiText('editor.network.options', 'Options'), (V ? [['IdAsLabel', uiText('editor.network.namesShort', 'Names'), uiText('editor.network.idAsLabelTitle', 'IdAsLabel: each vertex labelled with its id'), flag(it.o, 'IdAsLabel')], ['NoLabel', uiText('editor.network.noLabels', 'No labels'), uiText('editor.network.noLabelTitle', 'NoLabel: no labels'), flag(it.o, 'NoLabel')],
-          ['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: the label is set as math'), flag(it.o, 'Math')], ['Pseudo', uiText('editor.network.hiddenShort', 'Hidden'), uiText('editor.network.pseudoTitle', 'Pseudo: not drawn, but its edges still meet it'), flag(it.o, 'Pseudo')], ['RGB', 'RGB', uiText('editor.network.rgbRowsTitle', 'RGB: the rows\' R, G and B columns give the colour'), flag(it.o, 'RGB')]]
-          : [['Direct', uiText('editor.network.arrow', 'Arrow'), uiText('editor.network.directTitle', 'Direct: an arrow at its end'), flag(it.o, 'Direct')], ['NoLabel', uiText('editor.network.noLabels', 'No labels'), uiText('editor.network.noLabelTitle', 'NoLabel: no labels'), flag(it.o, 'NoLabel')], ['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: the label is set as math'), flag(it.o, 'Math')],
-            ['NotInBG', uiText('editor.network.inFront', 'In front'), uiText('editor.network.notInBgTitle', 'NotInBG: drawn over the vertices, not behind them'), flag(it.o, 'NotInBG')], ['RGB', 'RGB', uiText('editor.network.rgbRowsTitle', 'RGB: the rows\' R, G and B columns give the colour'), flag(it.o, 'RGB')]]) as any),
+        flags(uiText('editor.network.options', 'Options'), (V ? [['IdAsLabel', uiText('editor.network.namesShort', 'Names'), uiText('editor.network.idAsLabelTitle', 'IdAsLabel: ids as labels'), flag(it.o, 'IdAsLabel')], ['NoLabel', uiText('editor.network.noLabels', 'No labels'), uiText('editor.network.noLabelTitle', 'NoLabel: no labels'), flag(it.o, 'NoLabel')],
+          ['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: label as math'), flag(it.o, 'Math')], ['Pseudo', uiText('editor.network.hiddenShort', 'Hidden'), uiText('editor.network.pseudoTitle', 'Pseudo: hidden; edges still meet it'), flag(it.o, 'Pseudo')], ['RGB', 'RGB', uiText('editor.network.rgbRowsTitle', 'RGB: colour from the R, G, B columns'), flag(it.o, 'RGB')]]
+          : [['Direct', uiText('editor.network.arrow', 'Arrow'), uiText('editor.network.directTitle', 'Direct: an arrow at its end'), flag(it.o, 'Direct')], ['NoLabel', uiText('editor.network.noLabels', 'No labels'), uiText('editor.network.noLabelTitle', 'NoLabel: no labels'), flag(it.o, 'NoLabel')], ['Math', uiText('editor.network.mathsShort', 'Math'), uiText('editor.network.mathTitle', 'Math: label as math'), flag(it.o, 'Math')],
+            ['NotInBG', uiText('editor.network.inFront', 'In front'), uiText('editor.network.notInBgTitle', 'NotInBG: drawn over the vertices'), flag(it.o, 'NotInBG')], ['RGB', 'RGB', uiText('editor.network.rgbRowsTitle', 'RGB: colour from the R, G, B columns'), flag(it.o, 'RGB')]]) as any),
         { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.network.editRows', 'Edit Rows…'), attrs: { 'data-ne': 'editcsv', 'data-file': it.file } }, { text: uiText('editor.network.deleteCommand', 'Delete'), attrs: { 'data-ne': 'delete', class: 'danger' } }] },
       ]),
     ];
@@ -1159,14 +1159,14 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       num(uiText('editor.network.layer', 'Layer'), 'layer', getOpt(it.o, 'layer') ?? '', '', { step: '1', min: 1, ph: '1' }),
       num('z', 'z', getOpt(it.o, 'z') ?? '', '', { step: '0.5', ph: uiText('editor.network.fromLayer', 'from the layer') }),
       num(uiText('editor.network.fillOpacity', 'Fill opacity'), 'opacity', getOpt(it.o, 'opacity') ?? '', '', { step: '0.1', min: 0, max: 1, ph: '1' }),
-      note(uiText('editor.network.layerEnvNote', 'What is inside is drawn on that layer\'s canvas: vertices without a layer of their own, and TikZ (\\draw, \\node …)')),
+      note(uiText('editor.network.layerEnvNote', 'Contents draw on this layer\'s canvas: vertices without a layer, and TikZ')),
       actionRow('ne', 'delete', uiText('editor.network.deleteLayerEnv', 'Remove Environment (Keep Contents)')),
     ])];
   }
   function rawRows(it: any) {
     return [sec(uiText('editor.network.tikzCode', 'TikZ'), [
       field(uiText('editor.network.code', 'Code'), 'raw', it.s, { class: 'mono' }),
-      note(uiText('editor.network.rawNote', 'Drawn as TikZ draws it where DiagramTeX can read it; exported as written')),
+      note(uiText('editor.network.rawNote', 'Plain TikZ, drawn where possible')),
       actionRow('ne', 'delete', uiText('editor.network.deleteCode', 'Delete Code')),
     ])];
   }
@@ -1225,7 +1225,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
       return txt(label, key, v, dflt);
     });
     const more = (cmd === 'SetCoordinates' ? E.M.pre || [] : E.M.items).filter((x: any) => x.k === 'set' && x.cmd === cmd).length;
-    return sec(title, [...rows, ...(more > 1 ? [note(uiText('editor.network.moreStyles', 'The code restyles them again further on: these are the first settings'))] : [])]);
+    return sec(title, [...rows, ...(more > 1 ? [note(uiText('editor.network.moreStyles', 'Restyled later in the code: these are the first settings'))] : [])]);
   }
   const argOf = (cmd: string) => setItem(cmd, false)?.arg ?? '';
   function layersInUse() {
@@ -1241,25 +1241,25 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     const bg = E.M.items.filter((x: any) => x.k === 'set' && (x.cmd === 'EdgesInBG' || x.cmd === 'EdgesNotInBG')).pop();
     return [
       sec(uiText('editor.network.picture', 'Picture'), [
-        segments(uiText('editor.network.multilayer', 'Multilayer'), 'multilayer', mode, [['', uiText('editor.network.off', 'Off')], ['2d', '2D'], ['3d', '3D', uiText('editor.network.ml3dTitle', 'multilayer=3d: each layer drawn as a plane in perspective')]]),
+        segments(uiText('editor.network.multilayer', 'Multilayer'), 'multilayer', mode, [['', uiText('editor.network.off', 'Off')], ['2d', '2D'], ['3d', '3D', uiText('editor.network.ml3dTitle', 'multilayer=3d: layers as planes in perspective')]]),
         num(uiText('editor.network.layerDistance', 'Layer distance'), 'A:SetLayerDistance', argOf('SetLayerDistance'), '', { step: '0.25', ph: '-2' }),
-        segments(uiText('editor.network.newOn', 'New items on'), 'activelayer', E.layer ?? '', [['', uiText('editor.network.noLayer', 'No layer')], ...layers.map((n) => [n, String(n)]), [next, '+' + next, uiText('editor.network.newLayerTitle', 'A new layer: items placed now go on layer {n}', { n: next })]]),
+        segments(uiText('editor.network.newOn', 'New items on'), 'activelayer', E.layer ?? '', [['', uiText('editor.network.noLayer', 'No layer')], ...layers.map((n) => [n, String(n)]), [next, '+' + next, uiText('editor.network.newLayerTitle', 'New layer: new items go on layer {n}', { n: next })]]),
         segments(uiText('editor.network.edges', 'Edges'), 'edgesbg', bg && bg.cmd === 'EdgesNotInBG' ? 'front' : 'back', [['back', uiText('editor.network.behindVertices', 'Behind vertices')], ['front', uiText('editor.network.inFront', 'In front')]]),
         txt(uiText('editor.network.unit', 'Unit'), 'A:SetDefaultUnit', argOf('SetDefaultUnit'), 'cm'),
         num(uiText('editor.network.distanceScale', 'Distance scale'), 'A:SetDistanceScale', argOf('SetDistanceScale'), '×', { step: '0.1', min: 0, ph: '1' }),
         txt(uiText('editor.network.planeWidth', 'Plane width'), 'A:SetPlaneWidth', argOf('SetPlaneWidth'), '5\\DefaultUnit'),
         txt(uiText('editor.network.planeHeight', 'Plane height'), 'A:SetPlaneHeight', argOf('SetPlaneHeight'), '5\\DefaultUnit'),
         // code written with a farther layer after a nearer one paints it over: edits sort it, or this does now
-        ...(N.layerOrder(N.parse(code())) ? [note(uiText('editor.network.outOfOrder', 'The code paints a farther layer over a nearer one. Any edit puts it in layer order.')), actionRow('ne', 'layerorder', uiText('editor.network.sortLayers', 'Put in Layer Order'), false)] : []),
+        ...(N.layerOrder(N.parse(code())) ? [note(uiText('editor.network.outOfOrder', 'Layers out of order in the code · Any edit sorts them')), actionRow('ne', 'layerorder', uiText('editor.network.sortLayers', 'Put in Layer Order'), false)] : []),
       ], uiText('editor.network.summary', '{v} vertices · {e} edges', { v: L.nodes.size, e: L.edges.length })),
       ...(mode === '3d' ? [sec(uiText('editor.network.axes3d', '3D axes'), [
         num(uiText('editor.network.xAngle', 'x angle'), 'C:xAngle', C3('xAngle'), '°', { step: '1', ph: '-12' }), num(uiText('editor.network.xLength', 'x length'), 'C:xLength', C3('xLength'), '', { step: '0.1', ph: '1' }),
         num(uiText('editor.network.yAngle', 'y angle'), 'C:yAngle', C3('yAngle'), '°', { step: '1', ph: '37' }), num(uiText('editor.network.yLength', 'y length'), 'C:yLength', C3('yLength'), '', { step: '0.1', ph: '1' }),
         num(uiText('editor.network.zAngle', 'z angle'), 'C:zAngle', C3('zAngle'), '°', { step: '1', ph: '90' }), num(uiText('editor.network.zLength', 'z length'), 'C:zLength', C3('zLength'), '', { step: '0.1', ph: '1' }),
-        note(uiText('editor.network.axesNote', '\\SetCoordinates, written before the picture: a layer\'s x runs along the y axis and its y along the x axis, as tikz-network draws it')),
+        note(uiText('editor.network.axesNote', '\\SetCoordinates: a layer\'s x runs along y, its y along x')),
       ])] : []),
-      sec(uiText('editor.network.autoLayout', 'Auto layout'), [{ kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.network.onCircle', 'On a Circle'), attrs: { 'data-ne': 'circle' } }, { text: uiText('editor.network.bySprings', 'By Springs'), attrs: { 'data-ne': 'spring', title: uiText('editor.network.springTitle', 'Auto layout: place the vertices by their edges (spring layout)') } }] },
-        note(uiText('editor.network.autoNote', 'Places the vertices written as \\Vertex (not those on layers or from data files). One undo step.'))]),
+      sec(uiText('editor.network.autoLayout', 'Auto layout'), [{ kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.network.onCircle', 'On a Circle'), attrs: { 'data-ne': 'circle' } }, { text: uiText('editor.network.bySprings', 'By Springs'), attrs: { 'data-ne': 'spring', title: uiText('editor.network.springTitle', 'Auto layout: place vertices by their edges') } }] },
+        note(uiText('editor.network.autoNote', 'Places \\Vertex vertices only (not on layers or from files) · One undo step'))]),
       styleSection('SetVertexStyle', uiText('editor.network.vertexStyle', 'Every vertex')),
       styleSection('SetEdgeStyle', uiText('editor.network.edgeStyle', 'Every edge')),
       styleSection('SetPlaneStyle', uiText('editor.network.planeStyle', 'Every plane')),
@@ -1286,7 +1286,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     });
     return sec(uiText('editor.network.dataFiles', 'Data files'), [...rows,
       { kind: 'actions' as const, class: 'row', buttons: [{ text: uiText('editor.network.addData', 'Add CSV File…'), attrs: { 'data-ne': 'adddata' } }] },
-      note(TD.files?.data?.can ? uiText('editor.network.dataNote', '\\Vertices and \\Edges read CSV files (a header row: id, x, y … or u, v …). The block keeps a copy for drawing and export; a file loaded from disk stays linked, read in again when it changes.') : uiText('editor.network.dataNoteCopy', '\\Vertices and \\Edges read CSV files (a header row: id, x, y … or u, v …). The block keeps a copy for drawing and export.'))]);
+      note(TD.files?.data?.can ? uiText('editor.network.dataNote', 'CSV with a header row: id, x, y … or u, v … · Files from disk stay linked and reload on change') : uiText('editor.network.dataNoteCopy', 'CSV with a header row: id, x, y … or u, v …'))]);
   }
   // what the code holds that the stage doesn't show as one thing to click
   function outlineSection() {
@@ -1313,7 +1313,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     else if (s && (s.k === 'vs' || s.k === 'es') && E.M.items[s.i]) sections = dataRows(E.M.items[s.i]);
     else if (s && s.k === 'layer' && E.M.items[s.i]) sections = layerRows(E.M.items[s.i]);
     else if (s && s.k === 'raw' && E.M.items[s.i]) sections = rawRows(E.M.items[s.i]);
-    else sections = [sec(uiText('ui.network', 'Network'), [note(uiText('editor.network.help', 'Place vertices from the left; drag them to move (⌥ places freely), and their edges follow. Select a vertex and drag its blue handle to another vertex for an edge, or back onto it for a loop. Double-click to label.'))]), ...pictureRows()];
+    else sections = [sec(uiText('ui.network', 'Network'), [note(uiText('editor.network.help', 'Place vertices from the left · Drag to move (⌥: freely) · Drag blue handle to a vertex: edge, to itself: loop · Double-click: label'))]), ...pictureRows()];
     // loose action rows become sections of their own
     renderView(props, FormPanel, { sections: sections.filter(Boolean).map((x: any) => (x.rows ? x : { class: 'sec', rows: [x] })) });
   }
@@ -1362,7 +1362,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     if (!bt || !E) return;
     const f = bt.dataset.fs, v = bt.dataset.v;
     if (f === 'multilayer') { edit(() => { ensureEnv(); const o = N.opts(E.M.env || '').filter((x: string) => kv(x).k !== 'multilayer'); if (v) o.unshift(`multilayer=${v}`); E.M.env = o.join(', '); }); if (v === '3d' && E.layer == null) { E.layer = firstLayer(); renderProps(); } fit(); return; }
-    if (f === 'activelayer') { E.layer = v ? Number(v) : null; if (E.layer == null) E.focus = false; draw(); renderProps(); setTip(E.layer ? uiText('editor.network.layerTip', 'New vertices, texts and planes go on layer {n}', { n: E.layer }) : ''); return; }
+    if (f === 'activelayer') { E.layer = v ? Number(v) : null; if (E.layer == null) E.focus = false; draw(); renderProps(); setTip(E.layer ? uiText('editor.network.layerTip', 'New items go on layer {n}', { n: E.layer }) : ''); return; }
     if (f === 'edgesbg') { edit(() => { ensureEnv(); E.M.items = E.M.items.filter((x: any) => !(x.k === 'set' && (x.cmd === 'EdgesInBG' || x.cmd === 'EdgesNotInBG'))); if (v === 'front') E.M.items.splice(0, 0, { k: 'set', cmd: 'EdgesNotInBG' }); }); return; }
     const list = targets();
     if (!list.length) return;

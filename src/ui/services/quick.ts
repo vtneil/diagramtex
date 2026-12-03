@@ -104,7 +104,7 @@ import { escapeHtml } from '../../core/html';
       blocks: blocks.map(([type, def]) => {
         const on = store.view === type, name = blockCaption(type, 'label', def.menu.label), all = store.items[type] || [], cur = on ? current(type)?.id : undefined, nm = on ? names(all) : [];
         return { type, name, title: blockCaption(type, 'title', def.menu.title), svg: def.menu.icon, open: on, count: all.length, countLabel: t('quick.draftCount', '{n} drafts', { n: all.length }),
-          drafts: on ? { newTitle: t('quick.newTip', 'Start a new {block}; the one open now stays in the list', { block: name }), newLabel: t('quick.new', 'New'),
+          drafts: on ? { newTitle: t('quick.newTip', 'Start a new {block}; this one stays in the list', { block: name }), newLabel: t('quick.new', 'New'),
             rows: all.map((d, i) => ({ id: d.id, name: nm[i], value: d.name || '', active: d.id === cur, title: t('quick.changed', 'Changed {time}', { time: when(d.t, true) }) })) } : undefined };
       }),
       icons: { dot: DOT }, deleteLabel: t('quick.delete', 'Delete this drawing'), nameLabel: t('quick.draftName', 'Draft name'),
@@ -129,7 +129,7 @@ import { escapeHtml } from '../../core/html';
   function blockModel(): QuickBlockModel {
     const [place, placeTip] = placeCaption();
     return { ...blockState, copied, copiedLabel: t('ui.copied', 'Copied'),
-      bar: { place, placeTip, exportLabel: t('ui.export', 'Export'), exportTip: t('quick.exportTip', 'Copy or download the drawing as a picture (PNG or SVG)'),
+      bar: { place, placeTip, exportLabel: t('ui.export', 'Export'), exportTip: t('quick.exportTip', 'Copy or download as PNG or SVG'),
         copyTikz: t('quick.copyTikz', 'Copy TikZ'), copyTikzTip: t('quick.copyTikzTip', 'Copy the drawing as TikZ code') } };
   }
   const renderBlock = () => renderView(host, QuickBlock, blockModel());
@@ -155,15 +155,15 @@ import { escapeHtml } from '../../core/html';
     // on the right of the editor's own tools: one bar, not two. A stretching gap before it pushes it right while it
     // fits; when it wraps, the gap stays behind on the first line and the bar starts at the left
     if (head && bar) head.append(Object.assign(document.createElement('span'), { className: 'qk-push' }), bar);
-    if (!ok) { docked = null; blockState = { unavailable: t('quick.blockUnavailable', 'This block can’t be edited here right now') }; renderBlock(); }
+    if (!ok) { docked = null; blockState = { unavailable: t('quick.blockUnavailable', 'Can’t edit this block here right now') }; renderBlock(); }
     saveStore();
   }
   // Add to …: named after the view the open file was left in
   function placeCaption() {
-    if (embedded) return [t('quick.openInApp', 'Open in DiagramTeX'), t('quick.openInAppTip', 'Carry on with this drawing in DiagramTeX: it is in Quick, with your other drafts')];
+    if (embedded) return [t('quick.openInApp', 'Open in DiagramTeX'), t('quick.openInAppTip', 'Continue in DiagramTeX, under Quick')];
     const m = TD.app.cmd.fileMode ? TD.app.cmd.fileMode() : 'diagram';
-    if (m === 'document') return [t('quick.addToDocument', 'Add to Document'), t('quick.addToDocumentTip', 'Leave Quick and add this drawing to the document, as a new diagram at the cursor')];
-    const tip = t('quick.placeTip', 'Leave Quick and add this drawing to the open file, in the middle of the view');
+    if (m === 'document') return [t('quick.addToDocument', 'Add to Document'), t('quick.addToDocumentTip', 'Add as a new diagram at the cursor')];
+    const tip = t('quick.placeTip', 'Add to the open file, centre of view');
     if (m === 'page') return [t('quick.addToPage', 'Add to Page'), tip];
     if (m === 'board') return [t('quick.addToBoard', 'Add to Whiteboard'), tip];
     return [t('quick.addToDiagram', 'Add to Diagram'), tip];
@@ -182,13 +182,13 @@ import { escapeHtml } from '../../core/html';
       formats: [{ value: 'png', label: 'PNG' }, { value: 'svg', label: 'SVG' }], format: fmt,
       onformat: (v) => { opts.fmt = v; save(); renderExport(); },
       rows: fmt === 'png' ? [
-        { kind: 'select', id: 'qkScale', label: t('quick.sharpness', 'Sharpness'), title: t('quick.sharpBlockTip', 'PNG sharpness: pixels per pixel of the drawing'),
+        { kind: 'select', id: 'qkScale', label: t('quick.sharpness', 'Sharpness'), title: t('quick.sharpBlockTip', 'PNG pixels per drawing pixel'),
           value: String(opts.scale), options: SCALES.map((x) => ({ value: String(x), label: x + '×' })), onchange: (v) => { opts.scale = +v; save(); } },
         { kind: 'check', label: t('exp.transparent', 'Transparent background'), checked: !!opts.transparent, onchange: (on) => { opts.transparent = on; save(); } },
       ] : [{ kind: 'meta', text: t('exp.vector', 'Vector, scales to any size') }],
       actions: [
         ...(canCopy ? [{ label: t('quick.copyFmt', 'Copy {fmt}', { fmt: F }), primary: true, attrs: { 'data-q': fmt }, onclick: run(fmt),
-          title: fmt === 'png' ? t('quick.copyBlockPngTip', 'Copy the drawing as a PNG picture') : t('quick.copyBlockSvgTip', 'Copy the drawing as SVG') }] : []),
+          title: fmt === 'png' ? t('quick.copyBlockPngTip', 'Copy as PNG') : t('quick.copyBlockSvgTip', 'Copy the drawing as SVG') }] : []),
         { label: t('quick.download', 'Download'), icon: 'download', attrs: { 'data-q': 'dl-' + fmt }, onclick: run('dl-' + fmt),
           title: fmt === 'png' ? t('quick.dlPng', 'Download as PNG') : t('quick.dlSvg', 'Download as SVG') },
       ],
@@ -229,14 +229,14 @@ import { escapeHtml } from '../../core/html';
       formulaLabel: t('quick.formula', 'Formula'), inputLabel: t('quick.input', 'Input'), input: TD.input ? TD.input.mode : 'latex',
       inputs: Object.entries<any>(TD.input ? TD.input.MODES : { latex: { name: 'LaTeX' } }).map(([value, v]) => ({ value, label: v.name })),
       sizeLabel: t('ui.size', 'Size'), sizes: SIZES().map(([value, label]) => ({ value, label })), size: opts.size,
-      sharpLabel: t('quick.sharp', 'PNG sharpness'), sharpTip: t('quick.sharpTip', 'PNG sharpness: pixels per pixel of the formula'), scales: SCALES, scale: +opts.scale,
+      sharpLabel: t('quick.sharp', 'PNG sharpness'), sharpTip: t('quick.sharpTip', 'PNG pixels per formula pixel'), scales: SCALES, scale: +opts.scale,
       transparentLabel: t('quick.transparent', 'Transparent'), transparent: !!opts.transparent,
       canCopy, copied, copiedLabel: t('ui.copied', 'Copied'),
       labels: {
-        copyPng: t('table.copyPng', 'Copy PNG'), copyPngTip: t('quick.copyPngTip', 'Copy the formula as a PNG picture ({key})', { key: (mac ? '⌘' : 'Ctrl+') + 'Enter' }),
+        copyPng: t('table.copyPng', 'Copy PNG'), copyPngTip: t('quick.copyPngTip', 'Copy as PNG ({key})', { key: (mac ? '⌘' : 'Ctrl+') + 'Enter' }),
         copySvg: t('quick.copySvg', 'Copy SVG'), copySvgTip: t('quick.copySvgTip', 'Copy the formula as SVG'),
         dlPngTip: t('quick.dlPng', 'Download as PNG'), dlSvgTip: t('quick.dlSvg', 'Download as SVG'),
-        foot: t('quick.foot', 'Paste the PNG into slides, documents or chats. The SVG keeps the maths as text, with its fonts loaded from the web.'), copyLatex: t('table.copyLatex', 'Copy LaTeX'),
+        foot: t('quick.foot', 'PNG: paste into slides or chats · SVG: keeps maths as text'), copyLatex: t('table.copyLatex', 'Copy LaTeX'),
       },
     };
   }
@@ -365,7 +365,7 @@ import { escapeHtml } from '../../core/html';
   // the sidebar list: Formula, the blocks, and the open block's drawings
   async function deleteDrawing(type: string, id: string) {
     const all = store.items[type] || [];
-    if (!(await TD.confirm(t('quick.deleteTitle', 'Delete this drawing?'), t('quick.deleteBody', 'It is kept only in this browser, so it can’t be brought back.'), { ok: t('quick.deleteOk', 'Delete'), danger: true }))) return;
+    if (!(await TD.confirm(t('quick.deleteTitle', 'Delete this drawing?'), t('quick.deleteBody', 'Stored only in this browser; can’t be undone'), { ok: t('quick.deleteOk', 'Delete'), danger: true }))) return;
     const i = all.findIndex((x) => x.id === id);
     if (i < 0) return;
     const wasOpen = all[i].id === store.cur[type];

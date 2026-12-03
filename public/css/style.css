@@ -873,6 +873,7 @@ figcaption { font-size: .92em; margin-top: .4em; }
 .blk-text { cursor: text; }
 .blk-diag { cursor: pointer; text-align: center; padding: 10px 8px; }
 .blk-diag .blk-body svg { max-width: 100%; height: auto; }
+.blk-diag .blk-body svg.true-size { max-width: none; } /* page boundary off: past the margins, as in the LaTeX */
 .blk-diag.active { border-color: var(--rule-soft); }
 .blk .ph { color: var(--pencil); font-style: italic; font-family: var(--font-ui); font-size: var(--fs-body); padding: 10px 0; }
 .blk-tools { position: absolute; right: 4px; top: -14px; display: none; gap: 0; background: var(--sheet-raised); border: 1px solid var(--rule-strong); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow-knob); z-index: 4; font-family: var(--font-ui); }
@@ -995,6 +996,13 @@ body.mode-page #gridRect, body.mode-page #gridPlane { opacity: .55; }
 #pageLayer .pg-shadow { fill: color-mix(in srgb, var(--canvas-ink) 10%, transparent); }
 #pageLayer .pg-margin { fill: none; stroke: var(--bluepen); stroke-opacity: .35; }
 #pageLabels .pg-num { fill: var(--pencil); font-family: var(--font-mono); }
+/* Classic's Diagram view: the Document's page boundary, soft (renderBoundary in app.ts). The paper's edge in faint
+   canvas pencil and the text block in blue-pen construction dashes, on the ordinary endless canvas; the view outside
+   the paper is greyed (#pageMask.soft). The page grows round the drawing, so the grey never covers any of it */
+#pageMask.soft { fill: var(--canvas-ink); fill-opacity: .07; }
+#pageLayer .pb-sheet { fill: none; stroke: var(--canvas-pencil); stroke-opacity: .5; }
+#pageLayer .pb-text { fill: none; stroke: var(--bluepen); stroke-opacity: .45; }
+#pageLabels .pb-num { fill: var(--canvas-pencil); font-family: var(--font-mono); } /* on the canvas, light in both appearances */
 #pageMask { fill: var(--paper); fill-opacity: .72; pointer-events: none; }
 .hide-grid #pageLayer .pg-margin { display: none; }
 #pagePrint { display: none; }

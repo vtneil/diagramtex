@@ -308,7 +308,7 @@ import { onLabelFontsChange } from '../domain/label-image';
     if (!E || !E.M.rows.some((r: any) => r.some((c: any) => c.broken))) return;
     const dropped = E.M.rows.some((r: any) => r.some((c: any) => c.broken && c.dirty));
     E.M = load(snap());
-    if (dropped) stageNote.flash(t('editor.qc.broken', "The braces in that part of the code don't pair: fix them in the code first. Until then it is kept as written."), 3200);
+    if (dropped) stageNote.flash(t('editor.qc.broken', "Braces don't pair: fix them in the code"), 3200);
   }
   // one edit: begin, change, commit, redraw
   function edit(fn: any) { begin(); fn(); commit(); clampSel(); draw(); keepInView(); renderProps(); }
@@ -367,7 +367,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   function blocked(key: any, r: any, c: any) {
     return ITEM[key].cells.some(([dr, code]: any) => (!code || Q.cell(code, () => {}).some((x: any) => MAIN.has(x.name))) && tallOver(r + dr, c));
   }
-  const coveredTip = () => setTip(t('editor.qc.tip.covered', 'A gate over several wires is there: place it on a free wire, or delete that gate first.'));
+  const coveredTip = () => setTip(t('editor.qc.tip.covered', 'A multi-wire gate is there: use a free wire or delete it'));
   // put a palette element with its top cell at (r, c); returns false when nothing changed
   function place(key: any, r: any, c: any) {
     const it = ITEM[key], M = E.M;
@@ -503,7 +503,7 @@ import { onLabelFontsChange } from '../domain/label-image';
     if (s && !E.arm) { put(k, s.r1, s.c1, true); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? (GROUPING.has(k) ? t('editor.qc.tip.armGroup', '{name}: drag across the cells it should cover. Esc when done.', { name: say(ITEM[k].name) }) : t('editor.qc.tip.arm', '{name}: click a cell to place it. Esc when done.', { name: say(ITEM[k].name) })) : '');
+    setTip(E.arm ? (GROUPING.has(k) ? t('editor.qc.tip.armGroup', '{name}: drag across the cells to cover · Esc when done', { name: say(ITEM[k].name) }) : t('editor.qc.tip.arm', '{name}: click a cell to place · Esc when done', { name: say(ITEM[k].name) })) : '');
   }
   function put(k: any, r: any, c: any, step: any) {
     if (blocked(k, r, c)) { coveredTip(); return; }
@@ -773,7 +773,7 @@ import { onLabelFontsChange } from '../domain/label-image';
       if (b.r1 === d.b.r1 && b.c1 === d.b.c1 && b.r2 === d.b.r2 && b.c2 === d.b.c2) return;
       const from = at(d.b.r1, d.b.c1), to = at(b.r1, b.c1);
       if (to !== from) {
-        if (!to || to.opaque) { setTip(t('editor.qc.tip.rawCell', "That cell is written as raw code: a group can't start there")); return; }
+        if (!to || to.opaque) { setTip(t('editor.qc.tip.rawCell', "Raw code cell: a group can't start here")); return; }
         setItems(from, from.items.filter((q: any) => q !== d.it)); setItems(to, [...to.items, d.it]);
       }
       setGroupDims(d.it, b.r2 - b.r1 + 1, b.c2 - b.c1 + 1); to.dirty = true;
@@ -1167,7 +1167,7 @@ import { onLabelFontsChange } from '../domain/label-image';
       return [numField(label, `E${axis}`, v.cm ?? '', 'cm', { min: '0', step: '0.05', placeholder: v.cm == null && v.raw ? v.raw : v.between ? '' : '0.5' }),
         switchRow(t('editor.qc.measured', 'Measured'), [['gap', t('editor.qc.gap', 'Gap')], ['pitch', pitch]].map(([k, n]) => ({ text: n, on: (k === 'pitch') === v.between, attrs: { 'data-qe': 'sepmode', 'data-axis': axis, 'data-v': k } })))];
     };
-    return section(t('ui.circuit', 'Circuit'), [...one('row', t('editor.qc.wireSpacing', 'Wire spacing'), t('editor.qc.wireToWire', 'Wire to wire')), ...one('col', t('editor.qc.stepSpacing', 'Step spacing'), t('editor.qc.stepToStep', 'Step to step')), note(t('editor.qc.help.spacing', 'Gap: the space between rows, which grow with what they hold. Wire to wire: every wire the same distance from the next.'))], 'sec');
+    return section(t('ui.circuit', 'Circuit'), [...one('row', t('editor.qc.wireSpacing', 'Wire spacing'), t('editor.qc.wireToWire', 'Wire to wire')), ...one('col', t('editor.qc.stepSpacing', 'Step spacing'), t('editor.qc.stepToStep', 'Step to step')), note(t('editor.qc.help.spacing', 'Gap: space between rows, which grow to fit · Wire to wire: equal spacing'))], 'sec');
   }
   function renderProps() {
     if (!E) return;
@@ -1181,7 +1181,7 @@ import { onLabelFontsChange } from '../domain/label-image';
     if (!b) { show([circuitProps()]); return; }
     if (!single()) {
       const n = (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);
-      show([section(t('editor.qc.nCells', '{n} cells', { n }), [note(t('editor.qc.help.range', 'Wires {r1}–{r2}, steps {c1}–{c2}.', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 })), note(t('editor.qc.help.rightClick', 'Right-click for wires and steps.'))], 'sec')]); return;
+      show([section(t('editor.qc.nCells', '{n} cells', { n }), [note(t('editor.qc.help.range', 'Wires {r1}–{r2}, steps {c1}–{c2}', { r1: b.r1 + 1, r2: b.r2 + 1, c1: b.c1 + 1, c2: b.c2 + 1 })), note(t('editor.qc.help.rightClick', 'Right-click: wires and steps'))], 'sec')]); return;
     }
     const cell = at(b.r1, b.c1), m = !cell.opaque && mainOf(cell), rows: FormRow[] = [];
     const sections: FormSection[] = [{ ...section(cell.opaque ? t('editor.qc.customCell', 'Custom cell') : m ? say(NAMES[m.name] || m.name) : cell.items.length ? t('editor.qc.cell', 'Cell') : t('editor.qc.emptyCell', 'Empty cell'), rows, 'sec'), summary: t('editor.qc.at', 'wire {r} · step {c}', { r: b.r1 + 1, c: b.c1 + 1 }) }];
@@ -1214,7 +1214,7 @@ import { onLabelFontsChange } from '../domain/label-image';
       const k = `${g.r}_${g.c}_${g.i}`, d = groupDims(g.it), st = styleOf(g.it), away = g.r !== b.r1 || g.c !== b.c1, off = /^none$/i.test((st.draw || '').trim());
       sections.push({ ...section(t('editor.qc.group', 'Group'), [field(t('ui.label', 'Label'), 'Gx' + k, g.it.a[0] || '', { 'data-tx': 'text' }), sg(t('editor.qc.labelAt', 'Label at'), 'gl', { 'data-g': k }, groupMode(g.it), AT()), ...offsetRows(g.it, 'G' + k), hidden(groupMode(g.it) === 'both', [field(t('editor.qc.bottomLabel', 'Bottom label'), 'Gb' + k, groupLow(g.it), { 'data-tx': 'text' }), ...offsetRows(lowerGroupLabel(g.it), 'B' + k)]), num(t('editor.qc.cat.wires', 'Wires'), 'Gw' + k, d.wires), num(t('editor.qc.steps', 'Steps'), 'Gs' + k, d.steps), hueSel(t('ui.fill', 'Fill'), 'Gf' + k, st.fill || '', true), sg(t('editor.qc.border', 'Border'), 'gb', { 'data-g': k }, off ? '0' : '1', [['1', t('editor.qc.shown', 'Shown')], ['0', t('ui.none', 'None')]]), hidden(!off, [hueSel(t('ui.line', 'Line'), 'Gd' + k, off ? '' : st.draw || st.color || '', false)])], 'sec'), titleSpan: true, ...(away ? { summary: t('editor.qc.fromAt', 'from wire {r} · step {c}', { r: g.r + 1, c: g.c + 1 }) } : {}), titleAction: remove('gdrop', { 'data-g': k }) });
     }
-    sections.push({ class: 'sec', rows: [field(t('editor.commonA.code', 'Code'), 'code', cellText(cell), { class: 'mono' }), ...(cell.opaque ? [note(t('editor.qc.help.opaque', 'This cell has commands the editor doesn’t draw; they are kept as written.'))] : [])] }); show(sections);
+    sections.push({ class: 'sec', rows: [field(t('editor.commonA.code', 'Code'), 'code', cellText(cell), { class: 'mono' }), ...(cell.opaque ? [note(t('editor.qc.help.opaque', 'Some commands here can\'t be drawn · Edit them in the code'))] : [])] }); show(sections);
   }
   props.addEventListener('focusin', (e: any) => { if (E && !isViewUpdating() && e.target.matches('input, select')) begin(); });
   props.addEventListener('focusout', (e: any) => { if (E && !isViewUpdating() && e.target.matches('input, select')) { commit(); renderProps(); } });

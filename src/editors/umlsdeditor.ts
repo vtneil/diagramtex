@@ -143,7 +143,7 @@ import { keepComments } from './keep-comments';
     return { path, list: l, i };
   }
   function addArrow(a: string, b: string, y: number, kind = E.kind) {
-    if (kind === 'mess' && a === b) { setTip(uiText('editor.umlsd.messOtherDrag', 'A message goes to another lifeline: drag to a different one')); return; }
+    if (kind === 'mess' && a === b) { setTip(uiText('editor.umlsd.messOtherDrag', 'Drag to a different lifeline')); return; }
     if (a === b) kind = 'callself';
     else if (kind === 'callself') kind = 'call';
     let ref: number[];
@@ -172,7 +172,7 @@ import { keepComments } from './keep-comments';
   // a call or message turned into another kind (a message has no body: one with messages inside stays a call)
   function setKind(it: any, kind: string) {
     if (!isArrow(it) || kindOf(it) === kind) return;
-    if (kind === 'mess' && it.body && it.body.length) { setTip(uiText('editor.umlsd.onlyEmptyCall', 'Only a call with nothing inside it can become a message')); return; }
+    if (kind === 'mess' && it.body && it.body.length) { setTip(uiText('editor.umlsd.onlyEmptyCall', 'Only an empty call can become a message')); return; }
     if (kind === 'mess' && it.a === it.b) { setTip(uiText('editor.umlsd.messOther', 'A message goes to another lifeline')); return; }
     edit(() => {
       if (kind === 'mess') { it.k = 'mess'; delete it.env; delete it.r; delete it.body; if (it.o && !/^\s*[\d.]+\s*$/.test(it.o)) it.o = null; return; }
@@ -275,7 +275,7 @@ import { keepComments } from './keep-comments';
     const s = selIt();
     if (isArrow(s)) setKind(s, k);
     buildPalette();
-    setTip(isArrow(s) ? '' : k === 'callself' ? uiText('editor.umlsd.armTipSelf', '{name}: drag from one lifeline to another (or down along one)', { name: caption(ITEM[k].name) }) : uiText('editor.umlsd.armTip', '{name}: drag from one lifeline to another', { name: caption(ITEM[k].name) }));
+    setTip(isArrow(s) ? '' : k === 'callself' ? uiText('editor.umlsd.armTipSelf', '{name}: drag between lifelines, or down one', { name: caption(ITEM[k].name) }) : uiText('editor.umlsd.armTip', '{name}: drag between lifelines', { name: caption(ITEM[k].name) }));
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -459,7 +459,7 @@ import { keepComments } from './keep-comments';
       // on its own lifeline: a self call once the pointer has gone down along it
       d.to = T ? (T.v !== d.from || sy - d.sy > 12 ? T.v : null) : null;
       const kind = KIND_TITLE(d.to === d.from ? 'callself' : E.kind === 'callself' ? 'call' : E.kind);
-      setTip(d.to ? uiText('editor.umlsd.dragTip', '{kind} from {from} to {to}', { kind, from: d.from, to: d.to }) : uiText('editor.umlsd.dropOnLifeline', 'Drop on a lifeline (on this one, lower down: a self call)'));
+      setTip(d.to ? uiText('editor.umlsd.dragTip', '{kind} from {from} to {to}', { kind, from: d.from, to: d.to }) : uiText('editor.umlsd.dropOnLifeline', 'Drop on a lifeline (same one, lower: self call)'));
       draw(); return;
     }
     if (d.mode === 'move') {
@@ -566,13 +566,13 @@ import { keepComments } from './keep-comments';
       show(it.thread ? uiText('editor.umlsd.thread', 'Thread') : uiText('editor.umlsd.instance', 'Instance'), `${it.v}${uses ? ` · ${uses === 1 ? uiText('editor.umlsd.oneMessage', '1 message') : uiText('editor.umlsd.nMessages', '{n} messages', { n: uses })}` : ''}`, [
         field(uiText('editor.umlsd.text', 'Text'), 'itext', it.t, { 'data-tx': 'text', placeholder: 'name:Class' }),
         field(uiText('editor.umlsd.name', 'Name'), 'ivar', it.v, { class: 'mono' }),
-        note(uiText('editor.umlsd.nameNote', 'The name messages refer to it by.')),
+        note(uiText('editor.umlsd.nameNote', 'Name used by messages')),
         segments(uiText('editor.umlsd.kind', 'Kind'), 'ikind', it.thread ? 'thread' : 'inst', [['inst', uiText('editor.umlsd.instance', 'Instance'), uiText('editor.umlsd.instanceTitle', 'passive until called ({cmd})', { cmd: '\\newinst' })], ['thread', uiText('editor.umlsd.thread', 'Thread'), uiText('editor.umlsd.threadTitle', 'active from the start ({cmd})', { cmd: '\\newthread' })]]),
         ...(it.thread ? [colorRow(uiText('editor.umlsd.colour', 'Colour'), 'icol', it.o ? U.unbrace(it.o) : '', uiText('editor.umlsd.grey30', 'Grey 30%'))]
           : [numField(uiText('editor.umlsd.gap', 'Gap'), 'igap', U.num(gapOf(it)), 'cm', { step: '0.1', min: '0' })]),
         moves(true),
         actions([{ text: it.thread ? uiText('editor.umlsd.deleteThread', 'Delete Thread') : uiText('editor.umlsd.deleteInstance', 'Delete Instance'), attrs: { class: 'danger', 'data-ue': 'del' } }]),
-        ...(uses ? [note(uiText('editor.umlsd.deleteInstNote', 'Deleting it takes out its messages too (what they hold stays).'))] : []),
+        ...(uses ? [note(uiText('editor.umlsd.deleteInstNote', 'Deleting also removes its messages (not their contents)'))] : []),
       ]);
       return;
     }
@@ -587,10 +587,10 @@ import { keepComments } from './keep-comments';
         it.k === 'mess'
           ? numField(uiText('editor.umlsd.delay', 'Delay'), 'adelay', it.o || '0', uiText('editor.umlsd.levels', 'levels'), { step: '1', min: '0' })
           : numField(uiText('editor.umlsd.length', 'Length'), 'alevel', it.o || '1', uiText('editor.umlsd.levels', 'levels'), { step: '1', min: '0' }),
-        note(it.k === 'mess' ? uiText('editor.umlsd.delayNote', 'A delay draws it sloping down: it arrives that many levels later.') : uiText('editor.umlsd.lengthNote', 'How many levels it lasts after what it holds.')),
+        note(it.k === 'mess' ? uiText('editor.umlsd.delayNote', 'Delay: arrives this many levels later') : uiText('editor.umlsd.lengthNote', 'Levels it lasts after its contents')),
         moves(false),
         actions([{ text: uiText('editor.umlsd.putInBlock', 'Put in a Block'), attrs: { 'data-ue': 'wrap' } }, { text: uiText('editor.umlsd.delete', 'Delete'), attrs: { class: 'danger', 'data-ue': 'del' } }]),
-        ...(it.body && it.body.length ? [note(uiText('editor.umlsd.keepsNote', 'Deleting it keeps what it holds.'))] : []),
+        ...(it.body && it.body.length ? [note(uiText('editor.umlsd.keepsNote', 'Deleting keeps its contents'))] : []),
       ]);
       return;
     }
@@ -601,12 +601,12 @@ import { keepComments } from './keep-comments';
         colorRow(uiText('editor.umlsd.captionFill', 'Caption fill'), 'bcol', it.o ? U.unbrace(it.o) : '', uiText('editor.umlsd.white', 'White')),
         moves(false),
         actions([{ text: uiText('editor.umlsd.deleteBlock', 'Delete Block'), attrs: { class: 'danger', 'data-ue': 'del' } }]),
-        note(uiText('editor.umlsd.keepsNote', 'Deleting it keeps what it holds.')),
+        note(uiText('editor.umlsd.keepsNote', 'Deleting keeps its contents')),
       ]);
       return;
     }
     if (it) {
-      const what: Record<string, string> = { pre: uiText('editor.umlsd.preNote', '{cmd}: what follows starts a level earlier', { cmd: '\\prelevel' }), post: uiText('editor.umlsd.postNote', '{cmd}: what follows starts a level later', { cmd: '\\postlevel' }), bias: uiText('editor.umlsd.biasNote', '{cmd}: where calls meet a lifeline from here on', { cmd: `\\setthreadbias{${it.v}}` }), style: uiText('editor.umlsd.styleNote', 'A style, as written in the code'), flag: uiText('editor.umlsd.flagNote', 'A switch, as written in the code'), unit: uiText('editor.umlsd.unitNote', '{cmd}: one level is {n} cm', { cmd: '\\unitfactor', n: it.v }), raw: uiText('editor.umlsd.rawNote', 'Code kept as written') };
+      const what: Record<string, string> = { pre: uiText('editor.umlsd.preNote', '{cmd}: next starts a level earlier', { cmd: '\\prelevel' }), post: uiText('editor.umlsd.postNote', '{cmd}: next starts a level later', { cmd: '\\postlevel' }), bias: uiText('editor.umlsd.biasNote', '{cmd}: where calls meet a lifeline from here on', { cmd: `\\setthreadbias{${it.v}}` }), style: uiText('editor.umlsd.styleNote', 'A style, as written in the code'), flag: uiText('editor.umlsd.flagNote', 'A switch, as written in the code'), unit: uiText('editor.umlsd.unitNote', '{cmd}: one level is {n} cm', { cmd: '\\unitfactor', n: it.v }), raw: uiText('editor.umlsd.rawNote', 'Code kept as written') };
       show(uiText('editor.commonB.code', 'Code'), '', [note(what[it.k] || ''), moves(false), actions([{ text: uiText('editor.umlsd.delete', 'Delete'), attrs: { class: 'danger', 'data-ue': 'del' } }])]);
       return;
     }
@@ -614,9 +614,9 @@ import { keepComments } from './keep-comments';
     renderView(props, FormPanel, { sections: [
       { ...section(captions["ui.sequence.diagram"], [
         segments(uiText('editor.umlsd.names', 'Names'), 'under', under ? 'on' : 'off', [['on', uiText('editor.umlsd.underlined', 'Underlined'), uiText('editor.umlsd.underlinedTitle', 'instances, as UML writes them')], ['off', uiText('editor.umlsd.plain', 'Plain'), '\\pgfumlsdunderlinefalse']]),
-        note(uiText('editor.umlsd.help', 'Add instances from the left. Drag from one lifeline to another for a message of the kind chosen under Messages; on one lifeline, drag down for a self call. A message drawn inside an activation goes inside that call. Drag an instance sideways to reorder; double-click any text to edit it.')),
+        note(uiText('editor.umlsd.help', 'Drag between lifelines: message · Drag down one lifeline: self call · Drag instance sideways: reorder · Double-click text: edit')),
       ], 'sec'), summary: countText(L.order.length, L.lines.filter((l: any) => !l.ret).length) },
-      section(uiText('editor.commonB.code', 'Code'), [note(uiText('editor.umlsd.codeNote1', 'Written for '), { code: 'pgf-umlsd' }, uiText('editor.umlsd.codeNote2', '. '), { code: '\\prelevel' }, ', ', { code: '\\postlevel' }, ', ', { code: '\\setthreadbias' }, uiText('editor.umlsd.codeNote3', ' and '), { code: '\\tikzstyle{inststyle}' }, uiText('editor.umlsd.codeNote4', ' are read and drawn; edit them in the code.'))], 'sec'),
+      section(uiText('editor.commonB.code', 'Code'), [note(uiText('editor.umlsd.codeNote1', 'Written for '), { code: 'pgf-umlsd' }, uiText('editor.umlsd.codeNote2', '. '), { code: '\\prelevel' }, ', ', { code: '\\postlevel' }, ', ', { code: '\\setthreadbias' }, uiText('editor.umlsd.codeNote3', ' and '), { code: '\\tikzstyle{inststyle}' }, uiText('editor.umlsd.codeNote4', ' are drawn · edit in code'))], 'sec'),
     ] });
   }
   const gapOf = (it: any) => { const v = String(it.o ?? '').trim(); if (!v) return 0.2; const m = /^(-?[\d.]+)\s*(cm|mm|pt)?$/.exec(v); if (!m) return 0.2; const n = parseFloat(m[1]); return m[2] === 'mm' ? n / 10 : m[2] === 'pt' ? n / CMPT : n; };

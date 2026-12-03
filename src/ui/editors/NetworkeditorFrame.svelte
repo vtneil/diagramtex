@@ -9,7 +9,7 @@
         <Separator />
         <IconButton icon="undo" data-ne="undo" title={t("editor.commonB.undo", "Undo ({key})", { key: "Ctrl+Z" }, $locale)} />
         <IconButton icon="redo" data-ne="redo" title={t("editor.commonB.redo", "Redo ({key})", { key: "Ctrl+Shift+Z" }, $locale)} />
-        <IconButton icon="layoutSpring" data-ne="spring" title={t("editor.network.springTitle", "Auto layout: place the vertices by their edges (spring layout)", {}, $locale)} />
+        <IconButton icon="layoutSpring" data-ne="spring" title={t("editor.network.springTitle", "Auto layout: place vertices by their edges", {}, $locale)} />
         <IconButton icon="importFile" data-ne="adddata" title={t("editor.network.addDataTitle", "Add a CSV data file of vertices or edges", {}, $locale)} />
         <IconButton icon="fit" data-ne="fit" title={t("ui.fit.the.diagram.in.view.0", "Fit the diagram in view (0)", {}, $locale)} />
   {/snippet}

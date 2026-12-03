@@ -42,7 +42,7 @@
   {@render step('row', m.rows, t('doc.tb.rows', 'Rows', {}, $locale), t('doc.tb.rowLess', 'Remove the last row', {}, $locale), t('doc.tb.rowFewer', 'Fewer rows', {}, $locale), t('doc.tb.rowAdd', 'Add a row', {}, $locale), t('doc.tb.rowMore', 'More rows', {}, $locale))}
   {@render step('col', m.cols, t('doc.tb.cols', 'Columns', {}, $locale), t('doc.tb.colLess', 'Remove the last column', {}, $locale), t('doc.tb.colFewer', 'Fewer columns', {}, $locale), t('doc.tb.colAdd', 'Add a column', {}, $locale), t('doc.tb.colMore', 'More columns', {}, $locale))}
   <span class="sep"></span>
-  <Button data-tb="hdr" class={['txt', m.header && 'on'].filter(Boolean).join(' ')} aria-pressed={m.header} title={t('doc.tb.headerTip', 'Set the first row as a header (bold, with a rule under it)', {}, $locale)}>{t('doc.tb.header', 'Header row', {}, $locale)}</Button>
+  <Button data-tb="hdr" class={['txt', m.header && 'on'].filter(Boolean).join(' ')} aria-pressed={m.header} title={t('doc.tb.headerTip', 'First row as header (bold, ruled)', {}, $locale)}>{t('doc.tb.header', 'Header row', {}, $locale)}</Button>
   <span class="sep"></span>
   {#each [['l', t('doc.tb.alLeft', 'Align columns left', {}, $locale)], ['c', t('doc.tb.alCenter', 'Align columns centre', {}, $locale)], ['r', t('doc.tb.alRight', 'Align columns right', {}, $locale)]] as [k, tip] (k)}
     <IconButton icon={ALIGN_ICON[k as 'l']} data-tb={'al:' + k} on={m.align === k} aria-pressed={m.align === k} title={tip} />
@@ -50,9 +50,9 @@
   <Select data-tb="borders" title={t('table.rules', 'Rules', {}, $locale)} aria-label={t('table.rules', 'Rules', {}, $locale)} value={m.borders}
     options={[{ value: 'all', label: t('table.border.all', 'All borders', {}, $locale) }, { value: 'header', label: t('doc.tb.headerRules', 'Top, header, bottom', {}, $locale) }, { value: 'none', label: t('table.border.none', 'No borders', {}, $locale) }]} />
 {:else if m.kind === 'image'}
-  <label class="rng" title={t('doc.img.widthTip', 'Width as a share of the text width', {}, $locale)}>{t('ui.width', 'Width', {}, $locale)} <Slider data-im="width" min="0.1" max="1" step="0.05" defaultValue={0.6} value={m.width} readout={Math.round(m.width * 100) + '%'} /></label>
+  <label class="rng" title={t('doc.img.widthTip', 'Share of the text width', {}, $locale)}>{t('ui.width', 'Width', {}, $locale)} <Slider data-im="width" min="0.1" max="1" step="0.05" defaultValue={0.6} value={m.width} readout={Math.round(m.width * 100) + '%'} /></label>
   <span class="sep"></span>
   <TextField data-im="caption" value={m.caption} placeholder={t('doc.img.caption', 'Caption (optional)', {}, $locale)} aria-label={t('doc.img.caption', 'Caption (optional)', {}, $locale)} spellcheck="true" />
   <Button data-im="replace" class="txt">{t('ui.replace', 'Replace…', {}, $locale)}</Button>
-  <Button data-im="download" class="txt" title={t('doc.img.saveTip', 'Save the picture next to your .tex, under this name', {}, $locale)}>{t('doc.img.save', 'Save {name}', { name: m.name }, $locale)}</Button>
+  <Button data-im="download" class="txt" title={t('doc.img.saveTip', 'Saved beside your .tex under this name', {}, $locale)}>{t('doc.img.save', 'Save {name}', { name: m.name }, $locale)}</Button>
 {/if}

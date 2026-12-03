@@ -253,3 +253,306 @@ T.test('bytefield editor: ⌘A selects every row with fields; dragging from a fi
   }
   T.eq(got, null, 'nothing changed, nothing saved');
 });
+
+// the manual's helpers (\bitlabel, \memsection, \colorbitbox), measured with pdflatex in an lrbox (bytefield 2.9)
+const REG = '\\begin{bytefield}[bitwidth=1em]{4}\n  \\bitlabel{1}{Carry} & \\bitlabel{1}{R} & \\bitlabel{2}{I/O privilege} \\\\\n  \\bitheader{0-3} \\\\\n  \\bitbox{1}{0} & \\bitbox{1}{1} & \\bitbox{2}{0}\n\\end{bytefield}';
+const MEM = '\\begin{bytefield}{24}\n  \\memsection{ffff ffff}{0040 0000}{15}{-- free --} \\\\\n  \\memsection{003f ffff}{002f c000}{4}{SFR}\n\\end{bytefield}';
+
+T.test('bytefield: \\bitlabel is a row of labels turned 45° from their bits\' centres, 4ex high', () => {
+  T.eq(BF.write(BF.parse(REG)), REG, 'unchanged');
+  const Lo = L(REG);
+  T.eq(Lo.warnings.length, 0, Lo.warnings.join('; '));
+  near(Lo.pt.h, 45.44434, 0.01, 'height (pdflatex: 45.44434pt; 20.44438pt without the labels)');
+  near(L(REG.replace(/^.*bitlabel.*\n/m, '')).pt.h, 20.44438, 0.01, 'without the labels');
+  const turned = Lo.texts.filter((t) => t.rot === 45);
+  T.eq(turned.map((t) => t.t), ['Carry', 'R', 'I/O privilege'], 'three turned labels');
+  const PT = 1 / TD.PT_PER_PX, base = Lo.rows[0].base, bw = 10 * PT;
+  // each starts at its bits' centre on the row's foot and rises to the right
+  [[0, 1], [1, 1], [2, 2]].forEach(([a, w], i) => { const c = (a + w / 2) * bw; T.ok(turned[i].x > c && turned[i].y < base, `${turned[i].t} up and right of its bits`); });
+  T.ok(Lo.bb.y < Lo.rows[0].top - 5, 'the slanted text reaches above the row');
+  const M = BF.parse(REG); M.items[0].text = 'CF'; M.items[0].dirty = true;
+  T.ok(BF.write(M).includes('\\bitlabel{1}{CF} & \\bitlabel{1}{R}'), 'an edit writes \\bitlabel');
+});
+
+T.test('bytefield: \\memsection is a row n·11pt high, addresses beside a 16-bit box', () => {
+  T.eq(BF.write(BF.parse(MEM)), MEM, 'unchanged');
+  const Lo = L(MEM);
+  T.eq(Lo.warnings.length, 0, Lo.warnings.join('; '));
+  near(Lo.pt.h, 209, 0.01, 'height (pdflatex: 209pt)');
+  near(Lo.pt.w, 229.30908, 0.01, 'width (pdflatex: 229.30908pt, 26 bits)');
+  // the bit height it sets is the row's own
+  near(L(MEM.replace(/^.*ffff ffff.*\n/m, '').replace('{SFR}', '{SFR} \\\\\n  \\bitbox{8}{x}')).pt.h, 61.22217, 0.01, 'a row after it (pdflatex: 61.22217pt)');
+  const PT = 1 / TD.PT_PER_PX, tt = Lo.texts.filter((t) => t.st.font === 'cmtt');
+  T.eq(tt.map((t) => t.t), ['ffff ffff', '0040 0000', '003f ffff', '002f c000'], 'the addresses, in typewriter');
+  // pdflatex: the end address's baseline 9.05pt under the top, the start's 2.94pt over the foot (cmtt, 6.11pt tall)
+  near(tt[0].y, 6 * PT, 0.3, 'end address'); near(tt[1].y, (165 - 6) * PT, 0.3, 'start address');
+  const boxes = Lo.boxes.filter((b) => b.k === 'memsection');
+  T.eq(boxes.map((b) => b.sub), [0, 1, 0, 1], 'two boxes each');
+  T.ok(Lo.lines.join('').length > 0 && Lo.texts.some((t) => t.t === 'SFR'), 'the caption');
+  T.eq(BF.summary(Lo), '24 bits · 2 fields', 'one field each');
+});
+
+T.test('bytefield: \\colorbitbox and \\colorwordbox are filled boxes, written back as they were until they need more', () => {
+  const src = '\\begin{bytefield}{16}\n  \\colorbitbox{lightcyan}{8}{A} & \\colorbitbox[lrt]{red}{8}{B} \\\\\n  \\colorwordbox{yellow}{1}{C}\n\\end{bytefield}';
+  T.eq(BF.write(BF.parse(src)), src, 'unchanged');
+  const Lo = L(src);
+  T.eq(Lo.warnings.length, 0, Lo.warnings.join('; '));
+  T.eq(Lo.fills.map((f) => f.c), ['lightcyan', 'red', 'yellow'], 'filled');
+  T.eq(Lo.boxes.map((b) => b.k), ['bitbox', 'bitbox', 'wordbox']);
+  const M = BF.parse(src), [a, b] = M.items.filter((x) => x.k === 'bitbox');
+  a.text = 'A2'; a.dirty = true; b.dirty = true;
+  const out = BF.write(M);
+  T.ok(out.includes('\\colorbitbox{lightcyan}{8}{A2}'), 'still \\colorbitbox:\n' + out);
+  T.ok(out.includes('\\bitbox[lrt]{8}[bgcolor=red]{B}'), 'with its own borders, the package\'s box and bgcolor:\n' + out);
+});
+
+T.test('bytefield: the export defines the manual\'s helpers it uses, and compiles', () => {
+  const s = T.make('bytefield');
+  s.src = REG.replace('{4}', '{16}') + '';
+  const t = T.make('bytefield', { set: { x: 0, y: 300 } });
+  t.src = MEM.replace('{24}', '{26}').replace('\\end{bytefield}', ' \\\\\n  \\colorbitbox{lightgray}{26}{gap}\n\\end{bytefield}');
+  const out = TD.toTikz([s, t], { standalone: true });
+  for (const k of ['bitlabel', 'memsection', 'colorbitbox']) T.ok(out.includes(`\\newcommand{\\${k}}`), `${k} defined:\n` + out);
+  T.ok(!/\\providecommand/.test(out) && !out.includes('\\newcommand{\\colorwordbox}'), 'only in the preamble, only what is used');
+  T.ok(/\\usepackage\{[^}]*rotating/.test(out), 'rotating for \\turnbox');
+  T.tex('bytefield-macros', out);
+  // a snippet goes into your document: the definitions go inside the node, where your own win
+  const snip = TD.toTikz([s], { standalone: false });
+  T.ok(snip.includes('\\providecommand{\\bitlabel}'), 'in the node:\n' + snip);
+  T.eq(BF.macrosIn('% \\bitlabel{1}{x}\n\\bitbox{1}{y}'), [], 'a comment uses nothing');
+  // TeX's box leaves the turned labels out: the node is grown to hold them, so a cropped picture keeps them
+  const Lo = L(s.src);
+  T.ok(Lo.over.top > 10 && Lo.over.right === 0, `room above: ${JSON.stringify(Lo.over)}`);
+  T.ok(L(REG).over.right > 10, `four bits: room to the right too: ${JSON.stringify(L(REG).over)}`);
+  T.ok(out.includes(`\\rule{0pt}{${TD.util.r2(Lo.pt.h + Lo.over.top)}pt}\\hspace*{${Lo.over.right}pt}`), 'the strut and space:\n' + out);
+  T.eq(L(MEM).over, { top: 0, right: 0 }, 'nothing turned, nothing added');
+  // and both read back as the bit field alone, in the same place
+  s.x = 120; s.y = 80;
+  for (const [what, tex] of [['standalone', TD.toTikz([s], { standalone: true })], ['snippet', doc(`\\begin{tikzpicture}\n${TD.toTikz([s], { standalone: false }).replace(/^[\s\S]*?\\begin\{tikzpicture\}[^\n]*\n|\\end\{tikzpicture\}[\s\S]*$/g, '')}\\end{tikzpicture}`)]]) {
+    const back = TD.importLatex(tex).blocks.flatMap((b) => b.shapes || []).filter((x) => x.type === 'bytefield');
+    T.eq(back.length, 1, `${what}: one bit field`);
+    T.eq(back[0].src, s.src, `${what}: the same code`);
+    near(back[0].x, s.x, 0.5, `${what}: x`); near(back[0].y, s.y, 0.5, `${what}: y`);
+  }
+});
+
+T.test('bytefield editor: a bit header goes over any row, numbered on; bit labels over it; palette items drop where they are let go', async () => {
+  const ED = TD.bytefieldEditor;
+  // the manual's multi-line register, before its second header
+  const src = '\\begin{bytefield}[endianness=big,bitwidth=2em]{16}\n  \\bitheader{0-15} \\\\\n  \\bitbox{1}{\\tiny Enable} & \\bitbox{7}{Reserved} & \\bitbox{8}{Bus} \\\\\n  \\bitbox{5}{Device} & \\bitbox{3}{Function} & \\bitbox{6}{Register} & \\bitbox{2}{00}\n\\end{bytefield}';
+  ED.open(bf(src), () => {});
+  await new Promise((r) => setTimeout(r, 50));
+  const E = ED._state(), svg = document.querySelector('#bfModal .bf-svg'), R = svg.getBoundingClientRect();
+  const code = () => document.querySelector('#bfModal .cz-code textarea').value;
+  const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+  const pick = (txt) => { E.sel = { t: 'box', ii: E.M.items.findIndex((x) => x.text === txt), sub: null }; };
+  try {
+    pick('Device'); key('h');
+    T.ok(code().includes('\\bitheader[lsb=16]{16-31} \\\\\n  \\bitbox{1}'), 'the first header numbers the high bits:\n' + code());
+    T.ok(code().includes('\\bitheader{0-15} \\\\\n  \\bitbox{5}{Device}'), 'the new one the low bits, over Device:\n' + code());
+    T.eq(L(code()).warnings.length, 0);
+    const bus = ED._lay().boxes.find((b) => E.M.items[b.ii].text === 'Bus');
+    pick('Bus'); key('ArrowLeft'); key('ArrowRight');
+    T.ok(/Bits 16–23/.test(document.querySelector('#bfModal .cz-tip').textContent), 'Bus is bits 16–23 under its header: ' + document.querySelector('#bfModal .cz-tip').textContent);
+    T.ok(bus, 'Bus drawn');
+    key('z', { metaKey: true });
+    T.eq(code(), src, 'one undo step');
+    // labels over Enable's row go over its header, one a field
+    pick('Reserved'); key('t');
+    T.ok(code().includes('\\bitlabel{1}{} & \\bitlabel{7}{} & \\bitlabel{8}{} \\\\\n  \\bitheader{0-15}'), 'a row of labels:\n' + code());
+    // dragged from the palette: a bit label into the labels row, after its first label
+    const drag = async (k, x, y) => {
+      const b = document.querySelector(`#bfModal .qe-item[data-item="${k}"]`), br = b.getBoundingClientRect();
+      const pe = (t, cx, cy) => b.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: cx, clientY: cy, button: 0, pointerId: 7 }));
+      pe('pointerdown', br.left + 5, br.top + 5); pe('pointermove', br.left + 20, br.top + 20); pe('pointermove', R.left + x, R.top + y);
+      T.ok(document.querySelector('#bfModal .bf-svg .ze-draft'), `${k}: the drop guide shows`);
+      pe('pointerup', R.left + x, R.top + y);
+    };
+    const lbl = ED._lay().boxes.filter((b) => b.k === 'bitlabel').map((b) => ED._scr(b));
+    await drag('bitlabel', lbl[0].x + lbl[0].w - 1, lbl[0].y + lbl[0].h / 2);
+    T.ok(code().includes('\\bitlabel{1}{} & \\bitlabel{1}{} & \\bitlabel{7}{}'), 'dropped between the first two:\n' + code());
+    // a memory section under the last row
+    const rows = ED._lay().rows, last = ED._scr({ x: 0, y: rows[rows.length - 1].base, w: 0, h: 0 });
+    await drag('memsection', 40, last.y + 4);
+    T.ok(/\\bitbox\{2\}\{00\} \\\\\n {2}\\memsection\{ffff\}\{0000\}\{4\}\{\}\n\\end\{bytefield\}/.test(code()), 'a new last row:\n' + code());
+    T.eq(E.M.items[E.sel.ii].k, 'memsection', 'and selected');
+    T.ok(!document.querySelector('#bfModal .bf-svg .ze-draft'), 'the guide goes');
+  } finally {
+    key('Enter', { metaKey: true }); // Done
+  }
+});
+
+// the manual's other figures (§2.3–2.6), with the definitions it gives them written before the environment; sizes
+// from pdflatex (an lrbox round each), positions with dvisvgm
+const DEFS = {
+  wordline: '\\newcommand{\\wordline}[2]{\\color[rgb]{0.7,0.7,0.7}\\hrulefill}\n',
+  fake: '\\newcommand{\\fakesixtyfourbits}[1]{%\n  \\tiny\n  \\ifnum#1=1234567890\n    #1\n  \\else\n    \\ifnum#1>9\n      \\count32=#1\n      \\advance\\count32 by 48\n      \\the\\count32%\n    \\else\n      \\ifnum#1<4\n        #1%\n      \\else\n        \\ifnum#1=6\n          $\\cdots$%\n        \\fi\n      \\fi\n    \\fi\n  \\fi\n}\n',
+  colours: '\\definecolor{lightcyan}{rgb}{0.84,1,1}\n\\definecolor{lightgreen}{rgb}{0.64,1,0.71}\n\\definecolor{lightred}{rgb}{1,0.7,0.71}\n',
+};
+const FIG = {
+  perword: DEFS.wordline + '\\begin{bytefield}[bitwidth=4em]{8}\n  \\bitheader[lsb=1,bitformatting=\\small]{1-8} \\\\\n  \\wordbox[lrt]{7}[perword=\\wordline]{Descriptive text (60 bytes)} \\\\\n  \\bitbox[lrb]{4}{} & \\bitbox{4}{subsys data offset} \\\\\n  \\bitbox{4}{subsys data offset} & \\bitbox{2}{version} & \\bitbox{2}{endian indicator} \\\\\n\\end{bytefield}',
+  omitted: DEFS.fake + '\\begin{bytefield}[%\n    bitwidth=\\widthof{\\tiny Fwd~},\n    bitformatting=\\fakesixtyfourbits,\n    endianness=big]{16}\n  \\bitheader{0-15} \\\\\n  \\bitbox{1}{\\tiny F/E} & \\bitbox{1}{\\tiny T0} & \\bitbox{1}{\\tiny T1}\n  & \\bitbox{1}{\\tiny Fwd} & \\bitbox{12}{Data value}\n\\end{bytefield}',
+  map: '\\begin{bytefield}[bitheight=4\\baselineskip]{32}\n  \\begin{rightwordgroup}{Partition 2}\n    \\bitbox[]{8}{\\texttt{0x7FFFFFFF} \\\\[2\\baselineskip]\n      \\texttt{0x00400000}} &\n    \\bitbox{24}{\\descbox{$\\sim$2\\,GB area private to process,\n      process code, and data.}{Read/writable.}}\n  \\end{rightwordgroup}\n\\end{bytefield}',
+  fills: DEFS.colours + '\\begin{bytefield}[bitheight=\\widthof{~Sign~},\n                  boxformatting={\\centering\\small}]{32}\n  \\bitheader[endianness=big]{31,23,0} \\\\\n  \\bitbox{1}[bgcolor=lightcyan]{\\rotatebox{90}{Sign}} &\n  \\bitbox{8}[bgcolor=lightgreen]{Exponent} &\n  \\bitbox{23}[bgcolor=lightred]{Mantissa}\n\\end{bytefield}',
+};
+
+T.test('bytefield: the manual\'s figures: perword rules, a bitformatting command, \\descbox, \\widthof, \\definecolor', () => {
+  const PT = 1 / TD.PT_PER_PX;
+  for (const [k, src] of Object.entries(FIG)) { T.eq(BF.write(BF.parse(src)), src, `${k}: unchanged`); T.eq(L(src).warnings, [], `${k}: no warnings`); }
+  // perword=\wordline: a grey rule at the foot of each of the seven words; the header's height is measured before
+  // its own bitformatting=\small (pdflatex: 169.22173pt)
+  let Lo = L(FIG.perword);
+  near(Lo.pt.h, 169.22173, 0.01, 'perword figure height');
+  T.eq(Lo.rules.length, 7, 'seven rules'); T.ok(Lo.rules.every((r) => r.c === '#b3b3b3'), 'grey');
+  T.ok(L(FIG.perword.replace(DEFS.wordline, '')).warnings.some((w) => /wordline isn't defined/.test(w)), 'undefined: warned');
+  // bitformatting=\fakesixtyfourbits worked out for each number; bitwidth=\widthof{\tiny Fwd~} (pdflatex: 243.67pt)
+  Lo = L(FIG.omitted);
+  T.eq(Lo.texts.filter((t) => t.head).sort((p, q) => p.x - q.x).map((t) => t.t), ['63', '62', '61', '60', '59', '58', '$\\cdots$', '3', '2', '1', '0'], 'the numbers it prints, left to right');
+  near(Lo.pt.w, 243.67041, 2, 'width'); near(Lo.pt.h, 20.44438, 0.01, 'height');
+  // \descbox (the manual's, defined by the export): its parts at the top and foot of a 3.8\baselineskip parbox;
+  // the addresses 36pt apart (12pt + \\[2\baselineskip]); dvisvgm: top part 1.2pt in, foot part 1.2pt up
+  Lo = L(FIG.map);
+  near(Lo.pt.h, 48, 0.01, 'bitheight=4\\baselineskip is 48pt in the options');
+  T.ok(!Lo.texts.some((t) => /descbox|\\\\/.test(t.t)), 'no code shown');
+  const [hi, lo] = Lo.texts.filter((t) => /0x/.test(t.t));
+  near((lo.y - hi.y) / PT, 36, 0.1, 'addresses 36pt apart');
+  const top = Lo.texts.find((t) => /GB area/.test(t.t)), foot = Lo.texts.find((t) => t.t === 'Read/writable.');
+  T.ok(top.st.align === 'left' && top.y < foot.y && foot.y / PT > 40, 'ragged right, top and foot');
+  T.ok(!/\n/.test(top.t), 'a line break in the code is a space');
+  near(L(FIG.map.replace('{bitheight=4\\baselineskip}', '{32}').replace('{32}\n', '{32}\n  \\bytefieldsetup{bitheight=4\\baselineskip}\n')).pt.h, 44, 0.01, 'and 44pt inside (pdflatex)');
+  // \definecolor before the environment; \widthof{~Sign~} (pdflatex: 28.77782pt high)
+  Lo = L(FIG.fills);
+  T.eq(Lo.fills.map((f) => f.hex), ['#d6ffff', '#a3ffb5', '#ffb3b5'], 'the defined colours');
+  near(Lo.pt.h, 28.77782, 0.3, 'height');
+  // all of it compiles, \descbox defined by the export
+  const shapes = Object.values(FIG).map((src, i) => { const s = T.make('bytefield', { set: { x: 0, y: i * 300 } }); s.src = src; return s; });
+  const out = TD.toTikz(shapes, { standalone: true });
+  T.ok(out.includes('\\newcommand{\\descbox}'), 'descbox defined');
+  T.tex('bytefield-manual', out);
+  // a document's \definecolor comes with the bit field that uses it
+  const back = TD.importLatex(doc(`\\begin{figure}\n${FIG.fills.replace(DEFS.colours, '')}\n\\end{figure}`).replace('\\begin{document}', DEFS.colours + '\\definecolor{unused}{rgb}{0,0,0}\n\\begin{document}')).blocks.flatMap((b) => b.shapes || []).filter((x) => x.type === 'bytefield');
+  T.eq(back.length, 1);
+  T.ok(back[0].src.startsWith(DEFS.colours.trim()) && !back[0].src.includes('unused'), 'the colours it uses, before it:\n' + back[0].src);
+  T.eq(L(back[0].src).fills.map((f) => f.hex), ['#d6ffff', '#a3ffb5', '#ffb3b5']);
+});
+
+T.test('bytefield editor: copy, cut, paste and duplicate fields, rows and word groups as bytefield code', async () => {
+  const ED = TD.bytefieldEditor;
+  const src = '\\begin{bytefield}{16}\n  \\bitheader{0-15} \\\\\n  \\bitbox{4}{A} & \\bitbox{4}{B} & \\bitbox{8}{C} \\\\\n  \\begin{rightwordgroup}{G}\n    \\wordbox{1}{D}\n  \\end{rightwordgroup} \\\\\n  \\bitbox{16}{E}\n\\end{bytefield}';
+  ED.open(bf(src), () => {});
+  await new Promise((r) => setTimeout(r, 50));
+  const E = ED._state(), code = () => document.querySelector('#bfModal .cz-code textarea').value;
+  const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+  const ii = (txt) => E.M.items.findIndex((x) => x.text === txt);
+  const tip = () => document.querySelector('#bfModal .cz-tip').textContent;
+  try {
+    // two fields of a row: their code, joined by &
+    E.sel = { t: 'box', ii: ii('A'), sub: null, fo: { ii: ii('B'), sub: null } };
+    T.eq(ED._copyText(), '\\bitbox{4}{A} & \\bitbox{4}{B}');
+    key('c', { metaKey: true });
+    T.ok(/Copied 2 fields/.test(tip()), tip());
+    // pasted into a row of bit boxes: after the selected field, and selected
+    E.sel = { t: 'box', ii: ii('C'), sub: null };
+    ED._paste(E.clip);
+    T.ok(code().includes('\\bitbox{8}{C} & \\bitbox{4}{A} & \\bitbox{4}{B} \\\\'), 'joined the row:\n' + code());
+    T.eq(ED._rows(), [1, 1], 'the pasted fields selected');
+    key('z', { metaKey: true });
+    T.eq(code(), src, 'one undo step');
+    // fields of two rows: rows of their own under the selected row
+    E.sel = { t: 'box', ii: ii('D'), sub: null, fo: { ii: ii('E'), sub: null } };
+    T.eq(ED._copyText(), '\\wordbox{1}{D} \\\\\n\\bitbox{16}{E}', 'a row a line');
+    E.sel = { t: 'box', ii: ii('E'), sub: null };
+    ED._paste('\\bitbox{8}{C} \\\\\n\\wordbox{1}{D}');
+    T.ok(/\\bitbox\{16\}\{E\} \\\\\n {2}\\bitbox\{8\}\{C\} \\\\\n {2}\\wordbox\{1\}\{D\}\n\\end\{bytefield\}/.test(code()), 'new rows at the end:\n' + code());
+    T.eq(L(code()).warnings, []);
+    key('z', { metaKey: true });
+    // ⌘D duplicates a word box into a row under it
+    E.sel = { t: 'box', ii: ii('D'), sub: null };
+    key('d', { metaKey: true });
+    T.eq((code().match(/\\wordbox\{1\}\{D\}/g) || []).length, 2, 'duplicated:\n' + code());
+    key('z', { metaKey: true });
+    // a word group copies with what it holds; cut takes all of it, paste brings it back whole
+    E.sel = { t: 'group', beg: E.M.items.findIndex((x) => x.k === 'gbeg') };
+    key('x', { metaKey: true });
+    T.ok(!/rightwordgroup|\{D\}/.test(code()) && L(code()).warnings.length === 0, 'cut:\n' + code());
+    E.sel = { t: 'box', ii: ii('E'), sub: null };
+    ED._paste(E.clip);
+    T.ok(/\\begin\{rightwordgroup\}\{G\}\n\s*\\wordbox\{1\}\{D\}\n\s*\\end\{rightwordgroup\}/.test(code()) && L(code()).groups.length === 1, 'pasted whole:\n' + code());
+    T.eq(L(code()).warnings, []);
+    // plain text pastes into the selected field's label; text that is neither says so
+    E.sel = { t: 'box', ii: ii('A'), sub: null };
+    ED._paste('Opcode');
+    T.ok(code().includes('\\bitbox{4}{Opcode}'), 'the label');
+    E.sel = null; ED._paste('nothing here');
+    T.ok(/No bit field code/.test(tip()), tip());
+    // the paste event on the stage does the same
+    if (typeof DataTransfer === 'function') {
+      const dt = new DataTransfer(); dt.setData('text/plain', '\\bitbox{2}{Z}');
+      E.sel = { t: 'box', ii: ii('Opcode'), sub: null };
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+      if (/\{Z\}/.test(code())) T.ok(code().includes('\\bitbox{4}{Opcode} & \\bitbox{2}{Z}'), 'pasted by the event:\n' + code());
+    }
+  } finally {
+    key('Enter', { metaKey: true });
+  }
+});
+
+T.test('bytefield: a label\'s size and turn read and write as the manual writes them', () => {
+  const F = TD.bytefield;
+  T.eq(F.labelParts('\\rotatebox{90}{\\small OK}'), { size: 'small', turn: 90, body: 'OK' });
+  T.eq(F.labelParts('\\tiny F/E'), { size: 'tiny', turn: 0, body: 'F/E' });
+  T.eq(F.labelParts('\\normalsize A'), { size: '', turn: 0, body: 'A' });
+  T.eq(F.labelParts('\\rotatebox{-90}{x}').turn, 270);
+  T.eq(F.labelWith({ size: 'small', turn: 90, body: 'OK' }), '\\rotatebox{90}{\\small OK}');
+  T.eq(F.labelWith({ size: '', turn: 0, body: 'OK' }), 'OK');
+  // the manual's narrow fields: OK in one bit turns, F/E at the manual's bit width is \tiny
+  const bw = F.len('\\widthof{\\tiny Fwd~}');
+  T.eq(F.fitLabel('OK', F.BITWIDTH, 2 * F.EX * 2 + 10), { size: 'small', turn: 90, over: false });
+  T.eq(F.fitLabel('F/E', bw, 2 * F.EX * 2 + 10).size, 'tiny');
+  T.eq(F.fitLabel('Opcode', 8 * F.BITWIDTH, 20), { size: '', turn: 0, over: false });
+  T.eq(F.fitLabel('', 20, 20), null);
+  // drawn turned and at its size
+  const Lo = L('\\begin{bytefield}{4}\n  \\bitbox{1}{\\rotatebox{90}{\\small OK}} & \\bitbox{3}{\\tiny F/E}\n\\end{bytefield}');
+  const ok = Lo.texts.find((t) => t.t === 'OK'), fe = Lo.texts.find((t) => t.t === 'F/E');
+  T.ok(ok && ok.rot === 90 && fe && !fe.rot, 'OK turned, F/E not');
+  T.ok(fe.st.size < ok.st.size, 'tiny is smaller than small');
+});
+
+T.test('bytefield editor: Text size, Turn and Fit Text set a field\'s label', async () => {
+  const ED = TD.bytefieldEditor;
+  const src = '\\begin{bytefield}{16}\n  \\bitbox{1}{OK} & \\bitbox{7}{Opcode} & \\bitbox{8}{Very long label text here}\n\\end{bytefield}';
+  ED.open(bf(src), () => {});
+  await new Promise((r) => setTimeout(r, 50));
+  const E = ED._state(), code = () => document.querySelector('#bfModal .cz-code textarea').value;
+  const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));
+  const ii = (re) => E.M.items.findIndex((x) => re.test(x.text));
+  const $ = (s) => document.querySelector('#bfModal ' + s);
+  const sel = (re) => { E.sel = { t: 'box', ii: ii(re), sub: null }; ED._render(); };
+  try {
+    sel(/Opcode/);
+    const s = $('select[data-f="tsize"]');
+    T.ok(s, 'a Text size row');
+    s.focus(); s.value = 'scriptsize';
+    s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); s.blur();
+    T.ok(code().includes('\\bitbox{7}{\\scriptsize Opcode}'), 'sized:\n' + code());
+    $('[data-fs="tturn"][data-v="90"]').click();
+    T.ok(code().includes('\\bitbox{7}{\\rotatebox{90}{\\scriptsize Opcode}}'), 'turned:\n' + code());
+    $('[data-fs="tturn"][data-v="0"]').click();
+    T.ok(code().includes('\\bitbox{7}{\\scriptsize Opcode}'), 'back:\n' + code());
+    // Fit Text: the largest size that fits, or turned
+    sel(/^OK$/);
+    $('[data-be="tfit"]').click();
+    T.ok(code().includes('\\bitbox{1}{\\rotatebox{90}{\\small OK}}'), 'OK turned to fit:\n' + code());
+    T.ok(/turned 90/.test(document.querySelector('#bfModal .cz-tip').textContent));
+    // every field of a range at once, in one undo step
+    E.sel = { t: 'box', ii: ii(/OK/), sub: null, fo: { ii: ii(/Very/), sub: null } }; ED._render();
+    const before = code();
+    $('[data-fs="tturn"][data-v="270"]').click();
+    T.eq((code().match(/\\rotatebox\{270\}/g) || []).length, 3, 'all three:\n' + code());
+    key('z', { metaKey: true });
+    T.eq(code(), before, 'one undo step');
+    T.eq(L(code()).warnings, []);
+  } finally {
+    key('Enter', { metaKey: true });
+  }
+});

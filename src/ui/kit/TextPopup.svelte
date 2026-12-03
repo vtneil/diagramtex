@@ -59,8 +59,8 @@
   let ml: { destroy(): void } | null = null;
 
   const shown = $derived(placeholder ?? (
-    kind === 'code' ? t('ed.code', 'quantikz code — Enter for a new line, {mod}Enter or Esc to finish', { mod }, $locale)
-    : kind === 'para' ? t('ed.para', 'Paragraph, $math$ — Enter for a new line, {mod}Enter or Esc to finish', { mod }, $locale)
+    kind === 'code' ? t('ed.code', 'quantikz code — Enter: new line · {mod}Enter or Esc: done', { mod }, $locale)
+    : kind === 'para' ? t('ed.para', 'Paragraph, $math$ — Enter: new line · {mod}Enter or Esc: done', { mod }, $locale)
     : math ? t('input.ph.math', 'Maths, without $ — Enter to finish', {}, $locale)
     : t('input.ph.text', 'Text, $math$ — Enter to finish', {}, $locale)));
   const w = $derived(width ?? (kind === 'code' ? 520 : kind === 'para' ? 360 : useMl ? 320 : 300));

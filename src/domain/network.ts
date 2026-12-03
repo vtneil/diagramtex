@@ -1120,7 +1120,7 @@ function arrange(M: any, at: number[], how: 'front' | 'forward' | 'backward' | '
 TD.network = { parse, write, layout, layerOrder, arrange, draw, getOpt, setOpt, flag, val, opts, unbrace, kv, num, csv, csvText, dataFiles, autoLayout, fullCode, inv, mul, DIR_DEG, FONT_PT, itemCode, csvData };
 // Application integration belongs to the block, alongside its model and panel.
 TD.blocks.register('network', {
-  menu: { order: 11, group: 'computing', label: 'Network', title: 'Network of vertices and edges, written with tikz-network', icon: '<svg viewBox="0 0 32 24"><path d="M8 7l14-2M8 7l4 11M22 5l-10 13M22 5l5 12M12 18l15-1"/><circle cx="8" cy="7" r="2.6" class="a1"/><circle cx="22" cy="5" r="2.6" class="a1"/><circle cx="12" cy="18" r="2.6" class="a1"/><circle cx="27" cy="17" r="2.6" class="a1"/></svg>' },
+  menu: { order: 11, group: 'computing', label: 'Network', title: 'Vertices and edges (tikz-network)', icon: '<svg viewBox="0 0 32 24"><path d="M8 7l14-2M8 7l4 11M22 5l-10 13M22 5l5 12M12 18l15-1"/><circle cx="8" cy="7" r="2.6" class="a1"/><circle cx="22" cy="5" r="2.6" class="a1"/><circle cx="12" cy="18" r="2.6" class="a1"/><circle cx="27" cy="17" r="2.6" class="a1"/></svg>' },
   fixed: true,
   geometry: [['x', 'x'], ['y', 'y']],
   editor: { get: () => TD.networkEditor, alias: 'networkOpen', layout: (s: any) => TD.network.layout(s), apply: (t: any, r: any) => { t.src = r.src; if (r.files) t.files = r.files; } },

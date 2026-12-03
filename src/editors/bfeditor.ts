@@ -9,14 +9,18 @@ import { mountFrame } from '../ui/mount-frame';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
+import { paletteDrag } from './palette-drag';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
+import { keyLabel } from '../ui/kit/keys';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
 import { editorStage, fitView } from './editor-stage';
 import { keepComments } from './keep-comments';
 // Bit field editor: the overlay that opens on a bit field block. A palette of fields (bit boxes, word
-// boxes, bits, skipped words, the bit header) and word groups; the field drawn as the package draws it over
+// boxes, bits, skipped words, the bit header, the manual's bit labels and memory sections) and word groups, placed
+// by a click (after the selection) or dragged onto the stage (into a row, or between rows); the field drawn as the
+// package draws it over
 // a grid of its bit columns, where a click selects a field, a drag on the line between two fields moves it
 // a bit at a time, a drag on a word box's bottom changes its rows, and a double-click edits a label; the
 // selected field's, group's or whole field's properties; and beside them the bytefield code, live both
@@ -28,8 +32,12 @@ import { keepComments } from './keep-comments';
   const $ = (s: any, r: any = document) => r.querySelector(s);
   const INK = '#1c1b19';
   const PX = TD.PX_PER_CM;
-  const BOXES = new Set(['bitbox', 'bitboxes', 'wordbox']);
-  const CONTENT = new Set(['bitbox', 'bitboxes', 'wordbox', 'bitheader', 'skip']);
+  const BOXES = new Set(['bitbox', 'bitboxes', 'wordbox', 'bitlabel', 'memsection']);
+  const CONTENT = new Set([...BOXES, 'bitheader', 'skip']);
+  // fields some bits wide: resized, split and merged a bit at a time (with their own kind)
+  const BITW = new Set(['bitbox', 'bitlabel']);
+  // the fields that share a row with a new one of a kind
+  const KIN: Record<string, Set<string>> = { bitbox: new Set(['bitbox', 'bitboxes']), bitboxes: new Set(['bitbox', 'bitboxes']), bitlabel: new Set(['bitlabel']) };
 
   // ---------------------------------------------------------------- palette
   const mini = (d: any, w = 46, h = 30, extra = '') => `<svg class="zxmini bf-mini" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}"/>${extra}</svg>`;
@@ -39,7 +47,9 @@ import { keepComments } from './keep-comments';
       ['wordbox', 'Word box', mini('M3 5h40v20H3z'), 'W', 'A field the width of the whole row, one or more rows tall'],
       ['bitboxes', 'Bits', mini('M3 9h40v12H3zM8 9v12M13 9v12M18 9v12M23 9v12M28 9v12M33 9v12M38 9v12'), 'I', 'One box per bit, each with its own label (\\bitboxes)'],
       ['skip', 'Skipped', mini('M3 5h40M3 25h40M3 5l40 7M43 25L3 18M3 25v-7M43 5v7'), 'K', 'Skipped words: rows left out, drawn as the package\'s slanted lines (\\skippedwords)'],
-      ['bitheader', 'Header', mini('M3 21h40M5 10v6M41 10v6M23 12v4M14 13v3M32 13v3'), 'H', 'Bit header: the bit numbers above the first row'],
+      ['bitheader', 'Header', mini('M3 21h40M5 10v6M41 10v6M23 12v4M14 13v3M32 13v3'), 'H', 'Bit header: the bit numbers above a row, numbered on from the other headers'],
+      ['bitlabel', 'Bit label', mini('M3 27h40M6 24l9-9M18 24l13-13M34 24l7-7'), 'T', 'Bit labels: names turned over their bits, a row above the bit header (the manual\'s \\bitlabel; the export defines it)'],
+      ['memsection', 'Memory', mini('M19 4h24v22H19zM3 7h12M3 23h12'), 'A', 'Memory section: a memory-map row, its end and start addresses beside a box (the manual\'s \\memsection; the export defines it)'],
     ]],
     ['Groups', [
       ['gr', 'Right', mini('M3 6h22v18H3zM29 6q3 0 3 3v3q0 3 3 3q-3 0-3 3v3q0 3-3 3M37 15h6'), 'R', 'Right word group: a brace and label to the right of the selected rows'],
@@ -51,15 +61,18 @@ import { keepComments } from './keep-comments';
   // the palette as shown (PAL keeps the English for search): [name, tooltip]
   const palTitle = (title: any) => (title === 'Fields' ? t('editor.bf.pal.fields', 'Fields') : t('editor.bf.pal.groups', 'Groups'));
   const palText = (k: string): [string, string] => (({
-    bitbox: () => [t('editor.bf.bitBox', 'Bit box'), t('editor.bf.pal.bitboxTip', 'A field some bits wide, in the row')],
-    wordbox: () => [t('editor.bf.wordBox', 'Word box'), t('editor.bf.pal.wordboxTip', 'A field the width of the whole row, one or more rows tall')],
-    bitboxes: () => [t('editor.bf.bits', 'Bits'), t('editor.bf.pal.bitboxesTip', 'One box per bit, each with its own label (\\bitboxes)')],
-    skip: () => [t('editor.bf.pal.skip', 'Skipped'), t('editor.bf.pal.skipTip', 'Skipped words: rows left out, drawn as the package\'s slanted lines (\\skippedwords)')],
-    bitheader: () => [t('editor.bf.pal.header', 'Header'), t('editor.bf.pal.headerTip', 'Bit header: the bit numbers above the first row')],
-    gr: () => [t('ui.right', 'Right'), t('editor.bf.pal.grTip', 'Right word group: a brace and label to the right of the selected rows')],
-    gl: () => [t('ui.left', 'Left'), t('editor.bf.pal.glTip', 'Left word group: a brace and label to the left of the selected rows')],
+    bitbox: () => [t('editor.bf.bitBox', 'Bit box'), t('editor.bf.pal.bitboxTip', 'Field a few bits wide')],
+    wordbox: () => [t('editor.bf.wordBox', 'Word box'), t('editor.bf.pal.wordboxTip', 'Full-width field, one or more rows')],
+    bitboxes: () => [t('editor.bf.bits', 'Bits'), t('editor.bf.pal.bitboxesTip', 'One labelled box per bit')],
+    skip: () => [t('editor.bf.pal.skip', 'Skipped'), t('editor.bf.pal.skipTip', 'Skipped words: rows left out')],
+    bitheader: () => [t('editor.bf.pal.header', 'Header'), t('editor.bf.pal.headerTip', 'Bit header: bit numbers above a row')],
+    bitlabel: () => [t('editor.bf.pal.bitLabel', 'Bit label'), t('editor.bf.pal.bitLabelTip', 'Bit labels: names slanted over their bits')],
+    memsection: () => [t('editor.bf.pal.memory', 'Memory'), t('editor.bf.pal.memoryTip', 'Memory section: memory-map row with addresses')],
+    gr: () => [t('ui.right', 'Right'), t('editor.bf.pal.grTip', 'Right word group: brace right of selected rows')],
+    gl: () => [t('ui.left', 'Left'), t('editor.bf.pal.glTip', 'Left word group: brace left of selected rows')],
   } as Record<string, () => [string, string]>)[k]?.() ?? [ITEM[k].name, ITEM[k].tip]);
   const rowsText = (n: any) => (n === 1 ? t('editor.bf.oneRow', '1 row') : t('editor.bf.nRows', '{n} rows', { n: String(n) }));
+  const linesText = (n: any) => (n === 1 ? t('editor.bf.oneLine', '1 line high') : t('editor.bf.nLines', '{n} lines high', { n: String(n) }));
 
   // ---------------------------------------------------------------- model
   // M = TD.bytefield.parse(src) plus { raw, dirty }: the code is M.raw until something is edited
@@ -82,7 +95,10 @@ import { keepComments } from './keep-comments';
   const contentIn = (r: any) => E.M.items.slice(r.a, r.b).map((it: any, k: any) => [it, r.a + k]).filter(([it]: any) => CONTENT.has(it.k));
   const bitsOf = () => F.bitsOf(E.M);
   // how many bits a row's fields take
-  const usedIn = (r: any) => contentIn(r).reduce((n: any, [it]: any) => n + (it.k === 'bitbox' ? +it.w || 0 : it.k === 'bitboxes' ? (+it.w || 0) * F.tokens(it.text).length : bitsOf()), 0);
+  const usedIn = (r: any) => contentIn(r).reduce((n: any, [it]: any) => n + (BITW.has(it.k) ? +it.w || 0 : it.k === 'bitboxes' ? (+it.w || 0) * F.tokens(it.text).length : it.k === 'memsection' ? 26 : bitsOf()), 0);
+  // a row of nothing but bit labels
+  const labelRow = (R: any) => { const c = R ? contentIn(R) : []; return c.length > 0 && c.every(([it]: any) => it.k === 'bitlabel'); };
+  const headerRow = (R: any) => { const c = R ? contentIn(R) : []; return c.length > 0 && c.every(([it]: any) => it.k === 'bitheader'); };
   const num = (v: any) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
   const nstr = (n: any) => String(Math.round(n * 1000) / 1000);
 
@@ -164,20 +180,20 @@ import { keepComments } from './keep-comments';
   function split(ii: any, bits: any) {
     const it = E.M.items[ii];
     if (!it) return;
-    if (it.k === 'bitbox') {
+    if (BITW.has(it.k)) {
       const w = num(it.w);
-      if (!(w! >= 2) || w !== Math.round(w!)) { setTip(t('editor.bf.tip.split2', 'A field must be at least 2 whole bits to split')); return; }
+      if (!(w! >= 2) || w !== Math.round(w!)) { setTip(t('editor.bf.tip.split2', 'Split needs a field of 2+ bits')); return; }
       if (bits && w > 64) { setTip(t('editor.bf.tip.tooMany', 'Too many bits to split one by one')); return; }
       edit(() => {
         const ws = bits ? Array(w).fill(1) : [Math.ceil(w / 2), Math.floor(w / 2)];
         it.w = String(ws[0]); touch(it);
-        E.M.items.splice(ii + 1, 0, ...ws.slice(1).map((x) => mk('bitbox', { w: String(x), text: '', sides: it.sides, opts: it.opts }, FIELDPRE)));
+        E.M.items.splice(ii + 1, 0, ...ws.slice(1).map((x) => mk(it.k, { w: String(x), text: '', sides: it.sides, opts: it.opts, mac: it.mac, col: it.col }, FIELDPRE)));
       });
       return;
     }
     if (it.k === 'wordbox') {
       const n = num(it.w);
-      if (!(n! >= 2) || n !== Math.round(n!)) { setTip(t('editor.bf.tip.split2rows', 'A word box must be at least 2 rows to split')); return; }
+      if (!(n! >= 2) || n !== Math.round(n!)) { setTip(t('editor.bf.tip.split2rows', 'Split needs a word box of 2+ rows')); return; }
       edit(() => {
         it.w = String(Math.ceil(n / 2)); touch(it);
         E.M.items.splice(ii + 1, 0, BR(), mk('wordbox', { w: String(Math.floor(n / 2)), text: '', sides: it.sides, opts: it.opts }, ROWPRE));
@@ -192,7 +208,7 @@ import { keepComments } from './keep-comments';
       });
       return;
     }
-    setTip(t('editor.bf.tip.onlySplit', 'Only bit boxes and word boxes split'));
+    setTip(t('editor.bf.tip.onlySplit', 'Only bit and word boxes split'));
   }
   // the content item next to ii in its row (dir ±1)
   function neighbour(ii: any, dir: any) {
@@ -203,7 +219,7 @@ import { keepComments } from './keep-comments';
   function merge(ii: any, dir: any) {
     const jj = neighbour(ii, dir), a = E.M.items[ii], b = jj != null ? E.M.items[jj] : null;
     if (!b) { setTip(dir > 0 ? t('editor.bf.tip.noAfter', 'No field after it in the row') : t('editor.bf.tip.noBefore', 'No field before it in the row')); return; }
-    if (a.k !== 'bitbox' || b.k !== 'bitbox') { setTip(t('editor.bf.tip.onlyMerge', 'Only bit boxes merge')); return; }
+    if (!BITW.has(a.k) || b.k !== a.k) { setTip(t('editor.bf.tip.onlyMerge', 'Only bit boxes or bit labels merge')); return; }
     const L = dir > 0 ? a : b, R = dir > 0 ? b : a, li = dir > 0 ? ii : jj, ri = dir > 0 ? jj : ii;
     edit(() => {
       L.w = nstr((num(L.w) || 0) + (num(R.w) || 0));
@@ -216,39 +232,22 @@ import { keepComments } from './keep-comments';
   function insertField(ii: any, after: any) {
     const it = E.M.items[ii], R = rowsOf()[rowOfItem(ii)];
     const room = bitsOf() - usedIn(R);
-    if (it.k === 'wordbox' || it.k === 'skip' || it.k === 'bitheader') { insertRow(rowOfItem(ii), after, mk('bitbox', { w: String(Math.min(8, bitsOf())), text: '' })); return; }
-    const w = room > 0 ? Math.min(room, 8) : 1;
+    if (it.k === 'wordbox' || it.k === 'skip' || it.k === 'bitheader' || it.k === 'memsection') { insertRow(rowOfItem(ii), after, mk('bitbox', { w: String(Math.min(8, bitsOf())), text: '' })); return; }
+    const lbl = it.k === 'bitlabel', w = lbl ? 1 : room > 0 ? Math.min(room, 8) : 1;
     edit(() => {
-      const nw = mk('bitbox', { w: String(w), text: '' }, after ? FIELDPRE : it.pre);
+      const nw = mk(lbl ? 'bitlabel' : 'bitbox', { w: String(w), text: '' }, after ? FIELDPRE : it.pre);
       if (!after) it.pre = FIELDPRE, touch(it);
       E.M.items.splice(after ? ii + 1 : ii, 0, nw);
     });
     E.sel = { t: 'box', ii: after ? ii + 1 : ii, sub: null }; renderProps(); draw();
-    if (room <= 0) setTip(t('editor.bf.tip.wider', 'The row is now wider than {n} bits', { n: bitsOf() }));
+    if (room <= 0) setTip(t('editor.bf.tip.wider', 'Row now wider than {n} bits', { n: bitsOf() }));
   }
-  // a new row holding item, before or after row r; returns the new item's index
+  // a new row holding item (or items, side by side), before or after row r; returns the first item's index
   function insertRow(r: any, after: any, item: any) {
-    let at;
-    edit(() => {
-      const rows = rowsOf(), R = rows[r] || rows[rows.length - 1], items = E.M.items;
-      item.pre = ROWPRE;
-      if (!after) {
-        // above: before any word group that starts on the row
-        at = R.a;
-        items.splice(at, 0, item, BR());
-      } else if (R.br != null) {
-        // below: after the row's \\, ended by one of its own
-        at = R.br + 1;
-        items.splice(at, 0, item, BR());
-      } else {
-        const has = contentIn(R).length;
-        // the last row: after its group ends
-        if (has) { items.push(BR()); }
-        at = items.length;
-        items.push(item);
-      }
-    });
-    E.sel = CONTENT.has(item.k) ? { t: 'box', ii: at, sub: null } : E.sel;
+    let at: any;
+    const list = Array.isArray(item) ? item : [item];
+    edit(() => { at = placeRow(r, after, list); });
+    E.sel = CONTENT.has(list[0].k) ? { t: 'box', ii: at, sub: null } : E.sel;
     renderProps(); draw();
     return at;
   }
@@ -322,39 +321,143 @@ import { keepComments } from './keep-comments';
     }
     return null;
   }
+  // insertRow's change, inside the caller's edit: the items' index
+  function placeRow(r: any, after: any, list: any[]) {
+    let at;
+    const rows = rowsOf(), R = rows[r] || rows[rows.length - 1], items = E.M.items;
+    list.forEach((it: any, k: any) => (it.pre = k ? FIELDPRE : ROWPRE));
+    if (!items.length) { items.push(...list); return 0; }
+    if (!after) {
+      // above: before any word group that starts on the row
+      at = R.a;
+      items.splice(at, 0, ...list, BR());
+    } else if (R.br != null) {
+      // below: after the row's \\, ended by one of its own
+      at = R.br + 1;
+      items.splice(at, 0, ...list, BR());
+    } else {
+      // the last row: after its group ends
+      if (contentIn(R).length) items.push(BR());
+      at = items.length;
+      items.push(...list);
+    }
+    return at;
+  }
   // the palette's items go after the selection, or at the end
   function add(k: any) {
     const s = selItem(), rows = rowsOf();
     const r = s ? rowOfItem(E.sel.ii) : rows.length - 1;
     if (k === 'gr' || k === 'gl') {
       const sr = selRowRange();
-      if (!sr) { setTip(t('editor.bf.tip.selectRows', 'Select the rows to group first (⇧-click for more than one)')); return; }
+      if (!sr) { setTip(t('editor.bf.tip.selectRows', 'Select rows to group first (⇧-click for more)')); return; }
       groupRows(k === 'gr' ? 'r' : 'l', sr[0], sr[1]);
       return;
     }
-    if (k === 'bitheader') {
-      if (E.M.items.some((it: any) => it.k === 'bitheader')) setTip(t('editor.bf.tip.header', 'The field already has a bit header: this adds another'));
-      const n = bitsOf();
-      const spec = n <= 16 ? `0-${n - 1}` : Array.from<any, any>({ length: Math.ceil(n / 8) }, (_, i) => [i * 8, Math.min(n - 1, i * 8 + 7)]).flat().filter((v, i, a) => a.indexOf(v) === i).join(',');
-      insertRow(0, false, mk('bitheader', { spec }));
-      return;
-    }
+    if (k === 'bitheader') { addHeader(s ? r : firstFieldRow()); return; }
+    if (k === 'bitlabel' && !(s && labelRow(rows[r]))) { addLabels(s ? r : firstFieldRow()); return; }
     if (k === 'wordbox') { insertRow(r, true, mk('wordbox', { w: '1', text: '' })); return; }
+    if (k === 'memsection') { insertRow(r, true, newMem()); memWide(); return; }
     if (k === 'skip') { insertRow(r, true, mk('skip', { len: null })); return; }
     // a bit box (or bits) joins the row when there's room, else starts a new one
     const R = rows[r] || rows[rows.length - 1], c = contentIn(R), room = bitsOf() - usedIn(R);
-    const boxRow = c.length && c.every(([it]: any) => it.k === 'bitbox' || it.k === 'bitboxes');
-    const make = (w: any) => (k === 'bitboxes' ? mk('bitboxes', { w: '1', text: '0'.repeat(Math.max(1, Math.min(8, w))), star: false }) : mk('bitbox', { w: String(w), text: '' }));
-    if (boxRow && room > 0) {
+    const boxRow = c.length && c.every(([it]: any) => KIN[k].has(it.k));
+    if (boxRow && (room > 0 || k === 'bitlabel')) {
       const after = s && R === rows[rowOfItem(E.sel.ii)] ? E.sel.ii : c[c.length - 1][1];
-      const it = make(Math.min(8, room));
+      const it = make(k, Math.min(8, Math.max(1, room)));
       it.pre = FIELDPRE;
       edit(() => E.M.items.splice(after + 1, 0, it));
       E.sel = { t: 'box', ii: after + 1, sub: null }; renderProps(); draw();
       return;
     }
-    if (!c.length && R.br == null && E.M.items.length === 0) { const it = make(Math.min(8, bitsOf())); edit(() => { it.pre = ROWPRE; E.M.items.push(it); }); E.sel = { t: 'box', ii: 0, sub: null }; renderProps(); draw(); return; }
-    insertRow(r, true, make(Math.min(8, bitsOf())));
+    if (!c.length && R.br == null && E.M.items.length === 0) { const it = make(k, Math.min(8, bitsOf())); edit(() => { it.pre = ROWPRE; E.M.items.push(it); }); E.sel = { t: 'box', ii: 0, sub: null }; renderProps(); draw(); return; }
+    insertRow(r, true, make(k, Math.min(8, bitsOf())));
+  }
+  // a new field of kind k, w bits wide (a bit label is one bit)
+  const make = (k: any, w: any) => (k === 'bitboxes' ? mk('bitboxes', { w: '1', text: '0'.repeat(Math.max(1, Math.min(8, w))), star: false }) : k === 'bitlabel' ? mk('bitlabel', { w: '1', text: '' }) : mk('bitbox', { w: String(w), text: '' }));
+  const newMem = () => mk('memsection', { hi: 'ffff', lo: '0000', n: '4', text: '' });
+  // the first row with fields (not a header or labels row), or the first row
+  function firstFieldRow() {
+    const rows = rowsOf(), i = rows.findIndex((R) => contentIn(R).length && !headerRow(R) && !labelRow(R));
+    return i < 0 ? 0 : i;
+  }
+  // the row a bit header or a row of labels belongs over: r, or the field row under a header or labels row at r
+  function fieldRowFrom(r: any) {
+    const rows = rowsOf();
+    while (r < rows.length - 1 && (headerRow(rows[r]) || labelRow(rows[r]))) r++;
+    return r;
+  }
+
+  // ---------------------------------------------------------------- bit headers on any row
+  // Rows read down the page: in little endian (bit 0 at the left) each header below another numbers the next bits
+  // up, in big endian the next bits down (the manual's register split over two rows: [lsb=16]{16-31} over
+  // {0-15}). A new header takes the lsb next to the nearest header above it (or below); one that would go under
+  // the field's lowest bit takes it instead, and the headers on the other side move up by a row's bits.
+  const headerSpec = (lsb: number, n: number) => (n <= 16 ? `${lsb}-${lsb + n - 1}` : Array.from<any, any>({ length: Math.ceil(n / 8) }, (_, i) => [lsb + i * 8, lsb + Math.min(n - 1, i * 8 + 7)]).flat().filter((v, i, a) => a.indexOf(v) === i).join(','));
+  // a header's numbers moved by d (left as written unless they are numbers and ranges)
+  function shiftSpec(spec: string, d: number) {
+    const parts = String(spec).split(',').map((p) => /^\s*(-?\d+)\s*(?:-\s*(-?\d+)\s*)?$/.exec(p));
+    if (!parts.every(Boolean)) return spec;
+    return parts.map((m) => (m![2] != null ? `${+m![1] + d}-${+m![2] + d}` : String(+m![1] + d))).join(',');
+  }
+  // a new header for the field row r: the item, and the lsb changes it makes to the others ([item, lsb][])
+  function headerFor(r: any) {
+    const L = lay(), c = L.cfg, n = bitsOf(), items = E.M.items;
+    const heads = items.map((it: any, i: any) => [it, i]).filter(([it]: any) => it.k === 'bitheader').map(([it, i]: any) => {
+      const l = F.getKey(it.opts, 'lsb');
+      return { it, row: rowOfItem(i), lsb: l != null && Number.isFinite(parseInt(l, 10)) ? parseInt(l, 10) : c.lsb };
+    });
+    const big = c.endian === 'b', down = big ? -n : n;
+    const above = heads.filter((h: any) => h.row < r).pop(), below = heads.find((h: any) => h.row >= r);
+    let lsb = above ? above.lsb + down : below ? below.lsb - down : c.lsb;
+    const moves: any[] = [];
+    if (lsb < c.lsb) {
+      const d = c.lsb - lsb;
+      lsb = c.lsb;
+      for (const h of heads) moves.push([h.it, h.lsb + d, d]);
+    }
+    const it = mk('bitheader', { spec: headerSpec(lsb, n), opts: lsb !== c.lsb ? `lsb=${lsb}` : null });
+    return { it, moves };
+  }
+  function addHeader(r: any) {
+    r = fieldRowFrom(r);
+    const rows = rowsOf(), up = rows[r - 1];
+    if (up && headerRow(up)) {
+      const ii = contentIn(up)[0][1];
+      E.sel = { t: 'box', ii, sub: null }; draw(); renderProps();
+      setTip(t('editor.bf.tip.hasHeader', 'This row already has a bit header'));
+      return;
+    }
+    placeHeader(r);
+  }
+  // a header over the field row r, as one undo step with the lsb it moves on the others
+  function placeHeader(r: any, gap = r) {
+    const { it, moves } = headerFor(r), base = lay().cfg.lsb;
+    let at: any;
+    edit(() => {
+      for (const [h, l, d] of moves) { h.opts = F.setKey(h.opts, 'lsb', l === base ? null : String(l)); h.spec = shiftSpec(h.spec, d); touch(h); }
+      at = gap >= rowsOf().length ? placeRow(rowsOf().length - 1, true, [it]) : placeRow(gap, false, [it]);
+    });
+    E.sel = { t: 'box', ii: at, sub: null }; renderProps(); draw();
+    setTip(moves.length ? t('editor.bf.tip.headersMoved', 'Other bit headers moved up a row') : '');
+  }
+  // a row of labels over the field row r (over its bit header, when it has one): one a field, as wide
+  function addLabels(r: any) {
+    r = fieldRowFrom(r);
+    const rows = rowsOf();
+    insertRow(r > 0 && headerRow(rows[r - 1]) ? r - 1 : r, false, labelsFor(r));
+    setTip(t('editor.bf.tip.labels', 'Double-click: name label · Arrows: move along row'));
+  }
+  // new labels for the field row r: one a field, as wide (one a bit, or a byte past 16 bits, over a row without)
+  function labelsFor(r: any) {
+    const R = rowsOf()[r], n = bitsOf(), ws: number[] = [];
+    for (const [it] of R ? contentIn(R) : []) {
+      if (BITW.has(it.k)) ws.push(num(it.w) || 1);
+      else if (it.k === 'bitboxes') for (const _ of F.tokens(it.text)) ws.push(num(it.w) || 1);
+      else if (it.k === 'memsection') ws.push(10, 16);
+      else if (it.k === 'wordbox') ws.push(n);
+    }
+    if (!ws.length) for (let i = 0; i < n; i += n <= 16 ? 1 : 8) ws.push(Math.min(n <= 16 ? 1 : 8, n - i));
+    return ws.map((w) => mk('bitlabel', { w: nstr(w), text: '' }));
   }
   // every row with fields (a bit header row at either end is left out), as a row range
   function selectAll() {
@@ -365,7 +468,7 @@ import { keepComments } from './keep-comments';
     const a = bs[0], z = bs[bs.length - 1];
     E.sel = { t: 'box', ii: a.ii, sub: a.sub, fo: { ii: z.ii, sub: z.sub }, all: true };
     const n = fr[fr.length - 1] - fr[0] + 1;
-    setTip(n === 1 ? t('editor.bf.tip.rowSelected', '1 row selected · R or L groups them, ⌫ deletes them') : t('editor.bf.tip.rowsSelected', '{n} rows selected · R or L groups them, ⌫ deletes them', { n }));
+    setTip(n === 1 ? t('editor.bf.tip.rowSelected', '1 row selected · R/L: group · ⌫: delete') : t('editor.bf.tip.rowsSelected', '{n} rows selected · R/L: group · ⌫: delete', { n }));
     draw(); renderProps();
   }
   // A selection is a field (the anchor) and, for a range, the field at its other end (fo): it covers every
@@ -423,6 +526,97 @@ import { keepComments } from './keep-comments';
     const n = rr![1] - rr![0] + 1;
     setTip(n > 1 ? t('editor.bf.tip.fieldsRows', '{n} fields in {rows} rows selected', { n: bs.length, rows: n }) : t('editor.bf.tip.fields', '{n} fields selected', { n: bs.length }));
   }
+  // ---------------------------------------------------------------- clipboard
+  // Copying writes the selection's bytefield code to the clipboard: the selected fields, a row at a time (a row's
+  // fields joined by &, rows by \\), or a word group with everything in it. Pasting reads bytefield code (from this
+  // editor or anywhere else): fields of one row that suit the selected row join it after the selected field, anything
+  // else goes in as rows under the selected row (or at the end). Plain text pastes into the selected field's label.
+  const codeOfItem = (it: any) => (it.dirty || it.src == null ? F.fmt(it) : it.src);
+  function copyText() {
+    const g = selGroup();
+    if (g) return E.M.items.slice(g.beg, g.end + 1).map((it: any, k: any) => (k ? it.pre : '') + codeOfItem(it)).join('');
+    const bs = selBoxes();
+    if (!bs.length) return null;
+    const byRow = new Map<number, number[]>();
+    for (const b of bs) { const r = rowOfItem(b.ii); if (!byRow.has(r)) byRow.set(r, []); if (!byRow.get(r)!.includes(b.ii)) byRow.get(r)!.push(b.ii); }
+    return [...byRow.keys()].sort((p, q) => p - q).map((r) => byRow.get(r)!.sort((p, q) => p - q).map((ii) => codeOfItem(E.M.items[ii])).join(' & ')).join(' \\\\\n');
+  }
+  const clipCount = () => { const g = selGroup(); return g ? 0 : new Set(selBoxes().map((b: any) => b.ii)).size; };
+  function copySel(cut = false) {
+    const text = copyText();
+    if (text == null) return false;
+    const n = clipCount();
+    navigator.clipboard?.writeText(text).catch(() => {});
+    E.clip = text;
+    const g = selGroup();
+    if (cut && g) {
+      // the group goes with everything in it, and the line breaks left doubled or at an end
+      edit(() => {
+        const items = E.M.items;
+        items.splice(g.beg, g.end - g.beg + 1);
+        for (let i = items.length - 1; i >= 0; i--) if (items[i].k === 'br' && (i === 0 || i === items.length - 1 || items[i - 1].k === 'br')) items.splice(i, 1);
+      });
+      E.sel = null; renderProps(); draw();
+      setTip(t('editor.bf.tip.cutGroup', 'Cut the word group'));
+      return true;
+    }
+    if (cut) { act('delete'); setTip(n === 1 ? t('editor.bf.tip.cutOne', 'Cut 1 field') : n ? t('editor.bf.tip.cutN', 'Cut {n} fields', { n }) : t('editor.bf.tip.cutGroup', 'Cut the word group')); }
+    else setTip(n === 1 ? t('editor.bf.tip.copiedOne', 'Copied 1 field') : n ? t('editor.bf.tip.copiedN', 'Copied {n} fields', { n }) : t('editor.bf.tip.copiedGroup', 'Copied the word group'));
+    return true;
+  }
+  function pasteText(text: string) {
+    const P0 = F.parse(/\\begin\s*\{bytefield\}/.test(text) ? text : `\\begin{bytefield}{${bitsOf()}}${text}\\end{bytefield}`);
+    // its items, without a \\ at either end
+    const items = P0.items.slice();
+    while (items.length && items[0].k === 'br') items.shift();
+    while (items.length && items[items.length - 1].k === 'br') items.pop();
+    if (!items.some((it: any) => CONTENT.has(it.k))) {
+      const it = selItem();
+      if (it && BOXES.has(it.k) && text.trim()) {
+        edit(() => { if (it.k === 'memsection' && E.sel.sub === 0) { it.hi = text.trim(); touch(it); } else setText(E.sel.ii, E.sel.sub, text.trim()); });
+        setTip(t('editor.bf.tip.pastedLabel', 'Pasted into the label'));
+        return;
+      }
+      setTip(t('editor.bf.tip.pasteNone', 'No bit field code to paste'));
+      return;
+    }
+    for (const it of items) it.dirty = false;
+    const s = selItem(), rows = rowsOf(), R = s ? rows[rowOfItem(E.sel.ii)] : null;
+    const kin = items.every((it: any) => KIN[it.k]) && R && contentIn(R).every(([x]: any) => items.every((it: any) => KIN[it.k].has(x.k)));
+    let a = 0, z = 0;
+    if (kin && !items.some((it: any) => it.k === 'br')) {
+      // into the selected row, after the selected field
+      edit(() => {
+        items.forEach((it: any) => (it.pre = FIELDPRE));
+        E.M.items.splice(E.sel.ii + 1, 0, ...items);
+        a = E.sel.ii + 1; z = a + items.length - 1;
+      });
+    } else {
+      // rows of their own, under the selected row (or at the end); each row on a line of its own
+      edit(() => {
+        let afterBr = true;
+        for (const it of items) { if (it.k === 'br') { it.pre = ' '; afterBr = true; } else { it.pre = afterBr || /^g(beg|end)$/.test(it.k) ? ROWPRE : FIELDPRE; afterBr = it.k === 'gbeg'; } }
+        const all = E.M.items, RR = R || rows[rows.length - 1], even = evenlyIndented(all);
+        if (!all.length) { a = 0; all.push(...items); }
+        else if (RR.br != null) { a = RR.br + 1; all.splice(a, 0, ...items, BR()); }
+        else { if (contentIn(RR).length || RR.b > RR.a) all.push(BR()); a = all.length; all.push(...items); }
+        z = a + items.length - 1;
+        if (even) reindent(all); // (code laid out evenly stays so)
+      });
+    }
+    // the pasted fields, selected
+    const ins = E.M.items.slice(a, z + 1).map((it: any, k: any) => [it, a + k]).filter(([it]: any) => CONTENT.has(it.k) && it.k !== 'bitheader');
+    const first = ins[0] || [null, a], last = ins[ins.length - 1] || first;
+    E.sel = { t: 'box', ii: first[1], sub: null, ...(last[1] !== first[1] ? { fo: { ii: last[1], sub: null } } : {}) };
+    draw(); renderProps();
+    const n = items.filter((it: any) => CONTENT.has(it.k)).length;
+    setTip(n === 1 ? t('editor.bf.tip.pastedOne', 'Pasted 1 field') : t('editor.bf.tip.pastedN', 'Pasted {n} fields', { n }));
+  }
+  function duplicate() { const text = copyText(); if (text == null) return; E.clip = text; pasteText(text); }
+  // the menu's Paste reads the clipboard itself, which the browser may not allow: then the keys do it
+  function pasteFromMenu() {
+    navigator.clipboard?.readText().then((x) => { if (E && x) pasteText(x); }).catch(() => (E && E.clip ? pasteText(E.clip) : setTip(t('editor.bf.tip.pasteKeys', 'Press {key} to paste', { key: keyLabel('Ctrl+V') }))));
+  }
   function setText(ii: any, sub: any, v: any) {
     const it = E.M.items[ii];
     if (it.k === 'bitboxes' && sub != null) {
@@ -431,6 +625,55 @@ import { keepComments } from './keep-comments';
       it.text = tk.map((t: any) => (t.length === 1 || /^\\[A-Za-z]+$/.test(t) ? t : `{${t}}`)).join('');
     } else it.text = v;
     touch(it);
+  }
+  // a field's label: one bit of a \bitboxes, or the item's text
+  const labelOf = (it: any, sub: any) => (it.k === 'bitboxes' && sub != null ? F.tokens(it.text)[sub] || '' : it.text ?? '');
+  // the fields Text size, Turn and Fit act on: every selected box with a label (a memory section's is its caption)
+  const TEXTED = new Set(['bitbox', 'bitboxes', 'wordbox', 'memsection']);
+  function textBoxes() {
+    const seen = new Set<string>(), out: any[] = [];
+    for (const b of selBoxes()) {
+      const it = E.M.items[b.ii];
+      if (b.k === 'skip' || !TEXTED.has(it.k)) continue;
+      const sub = it.k === 'bitboxes' ? b.sub : it.k === 'memsection' ? 1 : null, key = `${b.ii}:${sub}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ ii: b.ii, sub, b: it.k === 'memsection' ? lay().boxes.find((q: any) => q.ii === b.ii && q.sub === 1) || b : b });
+    }
+    return out;
+  }
+  // set the size or the turn of every one of them, keeping the rest of each label
+  function restyle(ch: { size?: string; turn?: number }) {
+    const tb = textBoxes();
+    if (!tb.length) return;
+    edit(() => { for (const { ii, sub } of tb) setText(ii, sub, F.labelWith({ ...F.labelParts(labelOf(E.M.items[ii], sub)), ...ch })); });
+  }
+  // the largest size each label fits its field at, or turned 90° when it fits no other way (the manual's advice
+  // for narrow fields)
+  function fitText() {
+    const tb = textBoxes().filter(({ ii, sub }) => F.labelParts(labelOf(E.M.items[ii], sub)).body.trim());
+    if (!tb.length) { setTip(t('editor.bf.tip.fitNone', 'No label to fit')); return; }
+    const got = tb.map(({ ii, sub, b }) => ({ ii, sub, r: F.fitLabel(labelOf(E.M.items[ii], sub), b.w * TD.PT_PER_PX, b.h * TD.PT_PER_PX, b.fs || F.EM) }));
+    edit(() => { for (const { ii, sub, r } of got) if (r) setText(ii, sub, F.labelWith({ ...F.labelParts(labelOf(E.M.items[ii], sub)), size: r.size, turn: r.turn })); });
+    const SZ: Record<string, string> = sizeNames();
+    const one = got.length === 1 ? got[0].r : null;
+    if (got.some((g) => g.r && g.r.over)) setTip(got.length === 1 ? t('editor.bf.tip.fitOver', 'Too long even at Tiny: turned 90°') : t('editor.bf.tip.fitOverN', '{n} labels fitted · some too long even at Tiny', { n: got.length }));
+    else if (one) setTip(one.turn ? t('editor.bf.tip.fitTurned', 'Fitted at {size}, turned 90°', { size: SZ[one.size] }) : t('editor.bf.tip.fitted', 'Fitted at {size}', { size: SZ[one.size] }));
+    else setTip(t('editor.bf.tip.fittedN', '{n} labels fitted', { n: got.length }));
+  }
+  const sizeNames = (): Record<string, string> => ({ '': t('editor.bf.size.normal', 'Normal'), small: t('editor.bf.size.small', 'Small'), footnotesize: t('editor.bf.size.footnote', 'Footnote'), scriptsize: t('editor.bf.size.script', 'Script'), tiny: t('editor.bf.size.tiny', 'Tiny') });
+  // the panel's Text size and Turn rows for a label
+  function styleRows(text: any) {
+    const p = F.labelParts(text), SZ = sizeNames();
+    const options: [string, string][] = Object.entries(SZ);
+    if (!(p.size in SZ)) options.push([p.size, `\\${p.size}`]);
+    const turns: [string, string][] = [['0', '0°'], ['90', '90°'], ['270', '270°']];
+    if (!turns.some(([v]) => +v === p.turn)) turns.push([String(p.turn), `${p.turn}°`]);
+    return [
+      row(t('editor.bf.textSize', 'Text size'), { kind: 'select', attrs: { 'data-f': 'tsize' }, options, value: p.size }),
+      segments(t('editor.bf.turn', 'Turn'), 'tturn', String(p.turn), turns),
+      actionRow('be', 'tfit', t('editor.bf.fitText', 'Fit Text'), false),
+    ];
   }
 
   // ---------------------------------------------------------------- palette
@@ -441,12 +684,80 @@ import { keepComments } from './keep-comments';
       items: items.map(([k, name, , key, tp]: any) => { const [label, tip] = palText(k); return { id: k, label, title: tip, key, alt: name, keywords: `${tp} ${title} ${palTitle(title)}`, svg: fitMini(ITEM[k].mini, 64, 40, 1.6) }; }),
     })));
   }
-  list.addEventListener('click', (e: any) => { const b = e.target.closest('.qe-item'); if (b) add(b.dataset.item); });
   function setTip(t: any) { stageNote.set(t); }
+  // a tap (or Enter or Space) places an item after the selection; dragged onto the stage, it goes where it is let go
+  const palDrag = paletteDrag(list, {
+    keyboard: true,
+    ready: () => !!E,
+    pick: (k) => add(k),
+    start: (d) => { E.dnd = { k: d.k, at: null }; },
+    move: (d, e) => { const at = overStage(e) ? dropAt(d.k, e) : null; if (JSON.stringify(at) !== JSON.stringify(E.dnd?.at)) { E.dnd = { k: d.k, at }; draw(); } },
+    drop: (d, e) => { const at = overStage(e) ? dropAt(d.k, e) : null; E.dnd = null; if (at) dropItem(d.k, at); else draw(); },
+    cancel: () => { E.dnd = null; draw(); },
+  });
+
+  // ---------------------------------------------------------------- dropping from the palette
+  // Where a dragged item goes: { t: 'field', r, ii, after, x, y1, y2 } between two fields of a row of its kind
+  // (bit boxes and bits, or bit labels), { t: 'row', r, y } a new row before row r (r = the number of rows: after
+  // the last), or { t: 'grp', r } the row a word group goes round. Screen px, for the guide.
+  function dropAt(k: any, e: any) {
+    const [sx, sy] = pos(e), L = lay(), rows = rowsOf(), G = L.rows;
+    if (!G.length) return { t: 'row', r: 0, y: sy };
+    const band = G.findIndex((g: any) => { const [, a] = S(0, g.top), [, b] = S(0, g.base); return sy >= a && sy <= b; });
+    if (k === 'gr' || k === 'gl') return band >= 0 && contentIn(rows[band]).some(([it]: any) => FIELD(it)) ? { t: 'grp', r: band } : null;
+    const kin = KIN[k];
+    if (kin && band >= 0) {
+      const c = contentIn(rows[band]);
+      if (c.length && c.every(([it]: any) => kin.has(it.k))) {
+        // the fields' edges, each field whole (a \bitboxes is one)
+        const spans = c.map(([, ii]: any) => { const bs = L.boxes.filter((b: any) => b.ii === ii); return { ii, x1: Math.min(...bs.map((b: any) => b.x)), x2: Math.max(...bs.map((b: any) => b.x + b.w)) }; });
+        const edges = [{ x: spans[0].x1, ii: spans[0].ii, after: false }, ...spans.map((q: any) => ({ x: q.x2, ii: q.ii, after: true }))];
+        let best = edges[0], bd = Infinity;
+        for (const q of edges) { const d = Math.abs(S(q.x, 0)[0] - sx); if (d < bd) { bd = d; best = q; } }
+        const [x, y1] = S(best.x, G[band].top), [, y2] = S(0, G[band].base);
+        return { t: 'field', r: band, ii: best.ii, after: best.after, x, y1, y2 };
+      }
+    }
+    // between rows: the nearest edge
+    let r = 0, bd = Infinity, y = 0;
+    for (let i = 0; i <= G.length; i++) {
+      const ly = i === 0 ? G[0].top : i === G.length ? G[G.length - 1].base : (G[i - 1].base + G[i].top) / 2, yy = S(0, ly)[1], d = Math.abs(yy - sy);
+      if (d < bd) { bd = d; r = i; y = yy; }
+    }
+    return { t: 'row', r, y };
+  }
+  function dropItem(k: any, at: any) {
+    const rows = rowsOf(), n = bitsOf();
+    setTip('');
+    if (at.t === 'grp') { groupRows(k === 'gr' ? 'r' : 'l', at.r, at.r); return; }
+    if (at.t === 'field') {
+      const it = make(k, Math.min(8, Math.max(1, n - usedIn(rows[at.r])))), nx = at.after ? at.ii + 1 : at.ii;
+      edit(() => {
+        const old = E.M.items[at.ii];
+        if (at.after) it.pre = FIELDPRE; else { it.pre = old.pre; old.pre = FIELDPRE; touch(old); }
+        E.M.items.splice(nx, 0, it);
+      });
+      E.sel = { t: 'box', ii: nx, sub: null }; renderProps(); draw();
+      return;
+    }
+    // a new row before row at.r: a header numbers the field row under it; labels follow that row's fields
+    const below = Math.min(at.r, rows.length - 1);
+    if (k === 'bitheader') { placeHeader(fieldRowFrom(below), at.r); return; }
+    let list: any[];
+    if (k === 'bitlabel') list = labelsFor(fieldRowFrom(below));
+    else if (k === 'wordbox') list = [mk('wordbox', { w: '1', text: '' })];
+    else if (k === 'skip') list = [mk('skip', { len: null })];
+    else if (k === 'memsection') list = [newMem()];
+    else list = [make(k, Math.min(8, n))];
+    if (at.r >= rows.length) insertRow(rows.length - 1, true, list); else insertRow(at.r, false, list);
+    if (k === 'memsection') memWide();
+  }
+  // the manual's \memsection is 26 bits wide (10 + 16) whatever the field's width
+  const memWide = () => { if (bitsOf() < 26) setTip(t('editor.bf.tip.wider', 'Row now wider than {n} bits', { n: bitsOf() })); };
 
   // ---------------------------------------------------------------- geometry
   // the pointer on the stage, and the wheel's pan and zoom: src/editors/editor-stage.ts
-  const { rect, pos } = editorStage(svg, stage, { view: () => E?.view, zoom: [12, 600], redraw: () => { draw(); if (LB) LB.pop.place(); } });
+  const { rect, pos, overStage } = editorStage(svg, stage, { view: () => E?.view, zoom: [12, 600], redraw: () => { draw(); if (LB) LB.pop.place(); } });
   // layout px ↔ screen
   const S = (x: any, y: any) => [E.view.ox + (x / PX) * E.view.k, E.view.oy + (y / PX) * E.view.k];
   const toL = (sx: any, sy: any) => [((sx - E.view.ox) / E.view.k) * PX, ((sy - E.view.oy) / E.view.k) * PX];
@@ -463,8 +774,8 @@ import { keepComments } from './keep-comments';
     for (const b of L.boxes) {
       const s = scr(b);
       if (b.k === 'bitheader' || x < s.x - near || x > s.x + s.w + near || y < s.y - near || y > s.y + s.h + near) continue;
-      if ((b.k === 'bitbox' || b.k === 'bitboxes') && Math.abs(x - (s.x + s.w)) <= near && y > s.y && y < s.y + s.h) return { t: 'box', b, edge: 'r' };
-      if (b.k === 'wordbox' && Math.abs(y - (s.y + s.h)) <= near && x > s.x && x < s.x + s.w) return { t: 'box', b, edge: 'b' };
+      if ((b.k === 'bitbox' || b.k === 'bitboxes' || b.k === 'bitlabel') && Math.abs(x - (s.x + s.w)) <= near && y > s.y && y < s.y + s.h) return { t: 'box', b, edge: 'r' };
+      if ((b.k === 'wordbox' || b.k === 'memsection') && Math.abs(y - (s.y + s.h)) <= near && x > s.x && x < s.x + s.w) return { t: 'box', b, edge: 'b' };
     }
     for (const b of L.boxes) {
       const s = scr(b);
@@ -484,15 +795,21 @@ import { keepComments } from './keep-comments';
 
   // the bits a box covers, as the header numbers them
   function bitRange(b: any) {
+    // numbered as the bit header over its row numbers them
     const L = lay(), c = L.cfg, bwpx = c.bw / TD.PT_PER_PX, a = Math.round((b.x - L.cols[0]) / bwpx), w = Math.round(b.w / bwpx), N = L.bits;
-    if (c.endian === 'b') return [N - 1 + c.lsb - (a + w - 1), N - 1 + c.lsb - a];
-    return [c.lsb + a, c.lsb + a + w - 1];
+    // (a row of bit labels names the bits of the header under it)
+    const below = labelRow(rowsOf()[b.row]) && L.rows[b.row + 1] && L.rows[b.row + 1].head;
+    const nm = below || (L.rows[b.row] && L.rows[b.row].num) || { lsb: c.lsb, endian: c.endian };
+    if (nm.endian === 'b') return [N - 1 + nm.lsb - (a + w - 1), N - 1 + nm.lsb - a];
+    return [nm.lsb + a, nm.lsb + a + w - 1];
   }
   function boxTip(b: any) {
     const it = E.M.items[b.ii];
     if (!it) return '';
     if (b.k === 'skip') return t('editor.bf.skippedWords', 'Skipped words');
-    const txt = F.shown(b.sub != null ? F.tokens(it.text)[b.sub] : it.text).replace(/\n/g, ' ');
+    if (b.k === 'memsection') { const txt = F.shown(it.text).replace(/\n/g, ' '); return `${t('editor.bf.memSection', 'Memory section')} · ${F.shown(it.hi)} – ${F.shown(it.lo)} · ${linesText(num(it.n))}${txt ? ` · ${txt}` : ''}`; }
+    const txt = F.shown(b.sub != null && it.k === 'bitboxes' ? F.tokens(it.text)[b.sub] : it.text).replace(/\n/g, ' ');
+    if (b.k === 'bitlabel') return `${t('editor.bf.pal.bitLabel', 'Bit label')} · ${bitsHead(b)}${txt ? ` · ${txt}` : ''}`;
     if (b.k === 'wordbox') return `${t('editor.bf.wordBox', 'Word box')} · ${rowsText(num(it.w))}${txt ? ` · ${txt}` : ''}`;
     const n = bitRange(b)[1] - bitRange(b)[0] + 1;
     return `${bitsHead(b)} · ${n === 1 ? t('editor.bf.oneBit', '1 bit') : t('editor.bf.nBits', '{n} bits', { n })}${txt ? ` · ${txt}` : ''}`;
@@ -544,7 +861,23 @@ import { keepComments } from './keep-comments';
     const hv = E.hover;
     if (hv && hv.t === 'box' && !E.drag) { const s = scr(hv.b); out += `<rect class="bf-hov" x="${r2(s.x)}" y="${r2(s.y)}" width="${r2(s.w)}" height="${r2(s.h)}"/>`; }
     if (hv && hv.t === 'group' && !E.drag) { const s = scr(hv.g); out += `<rect class="bf-hov" x="${r2(s.x)}" y="${r2(s.y)}" width="${r2(s.w)}" height="${r2(s.h)}" rx="3"/>`; }
+    // a field with no lines of its own (a bit label, a memory section's addresses, a [] box): its outline, faint
+    let ghost = '';
+    for (const b of L.boxes) {
+      const it = E.M.items[b.ii];
+      if (!it || b.k === 'bitheader' || b.k === 'skip') continue;
+      const sd = it.k === 'bitlabel' || (it.k === 'memsection' && b.sub === 0) ? F.sides('') : it.k === 'memsection' ? F.sides(null) : F.sides(it.sides);
+      if (sd.l || sd.r || sd.t || sd.b) continue;
+      const q = scr(b);
+      ghost += `M${r2(q.x)},${r2(q.y)}h${r2(q.w)}v${r2(q.h)}h${r2(-q.w)}z`;
+    }
+    if (ghost) out += `<path class="bf-ghost" d="${ghost}"/>`;
     out += `<g transform="${tr}">${F.draw({ type: 'bytefield', x: L.bb.x, y: L.bb.y, src: snapCode(), color: INK }, { export: true, editor: true })}</g>`;
+    // an item dragged from the palette: the line where it goes, or the row a group goes round
+    const da = E.dnd && E.dnd.at;
+    if (da && da.t === 'row') { const [xa] = S(x0, 0), [xb] = S(x0 + L.bits * bwpx, 0); out += `<path class="ze-draft" d="M${r2(xa - 12)},${r2(da.y)}H${r2(xb + 12)}"/>`; }
+    if (da && da.t === 'field') out += `<path class="ze-draft" d="M${r2(da.x)},${r2(da.y1 - 6)}V${r2(da.y2 + 6)}"/>`;
+    if (da && da.t === 'grp') { const g = L.rows[da.r]; if (g) { const [xa, ya] = S(g.x0, g.top), [xb, yb] = S(g.x1, g.base); out += `<rect class="ze-draft" x="${r2(xa - 3)}" y="${r2(ya - 3)}" width="${r2(xb - xa + 6)}" height="${r2(yb - ya + 6)}" rx="3"/>`; } }
     // the selection: the field (and the rest of a ⇧-click range of rows), or the group
     const s = E.sel;
     if (s && s.t === 'box') {
@@ -598,10 +931,12 @@ import { keepComments } from './keep-comments';
       if (h.edge === 'r') {
         begin();
         const nx = neighbour(b.ii, 1), nit = nx != null ? E.M.items[nx] : null;
-        E.drag = { mode: 'w', ii: b.ii, sx, b, w0: num(it.w) || 1, nx: nit && nit.k === 'bitbox' && !e.altKey ? nx : null, nw0: nit ? num(nit.w) : null, moved: false };
+        E.drag = { mode: 'w', ii: b.ii, sx, b, w0: num(it.w) || 1, nx: nit && nit.k === (it.k === 'bitlabel' ? 'bitlabel' : 'bitbox') && !e.altKey ? nx : null, nw0: nit ? num(nit.w) : null, moved: false };
       } else if (h.edge === 'b') {
         begin();
-        E.drag = { mode: 'h', ii: b.ii, sy, b, n0: num(it.w) || 1, moved: false };
+        // a word box in rows, a memory section in lines
+        const key = it.k === 'memsection' ? 'n' : 'w';
+        E.drag = { mode: 'h', ii: b.ii, sy, b, key, n0: num(it[key]) || 1, moved: false };
       } else E.drag = { mode: 'sel', sx, sy, box: { ii: b.ii, sub: b.sub, row: b.row }, idle: true };
       draw(); renderProps(); return;
     }
@@ -618,7 +953,7 @@ import { keepComments } from './keep-comments';
     if (!d) {
       const h = hit(e), key = h ? (h.t === 'box' ? `b${h.b.ii}:${h.b.sub}:${h.edge}` : `g${h.g.beg}:${h.edge}`) : '';
       svg.style.cursor = h && h.edge ? (h.edge === 'r' ? 'ew-resize' : 'ns-resize') : '';
-      if (key !== E.hoverKey) { E.hoverKey = key; E.hover = h; draw(); setTip(h ? (h.t === 'box' ? boxTip(h.b) + (h.edge === 'r' ? ` · ${t('editor.bf.tip.dragResize', 'drag to resize')}` : h.edge === 'b' ? ` · ${t('editor.bf.tip.dragRows', 'drag to change its rows')}` : '') : `${t('editor.bf.wordGroup', 'Word group')} · ${F.shown(h.g.text).replace(/\n/g, ' ') || t('editor.bf.noLabel', 'no label')}${h.edge ? ` · ${h.edge === 't' ? t('editor.bf.tip.dragFirst', 'drag to change its first row') : t('editor.bf.tip.dragLast', 'drag to change its last row')}` : ''}`) : ''); }
+      if (key !== E.hoverKey) { E.hoverKey = key; E.hover = h; draw(); setTip(h ? (h.t === 'box' ? boxTip(h.b) + (h.edge === 'r' ? ` · ${t('editor.bf.tip.dragResize', 'drag to resize')}` : h.edge === 'b' ? ` · ${h.b.k === 'memsection' ? t('editor.bf.tip.dragHeight', 'drag to change its height') : t('editor.bf.tip.dragRows', 'drag to change its rows')}` : '') : `${t('editor.bf.wordGroup', 'Word group')} · ${F.shown(h.g.text).replace(/\n/g, ' ') || t('editor.bf.noLabel', 'no label')}${h.edge ? ` · ${h.edge === 't' ? t('editor.bf.tip.dragFirst', 'drag to change its first row') : t('editor.bf.tip.dragLast', 'drag to change its last row')}` : ''}`) : ''); }
       return;
     }
     if (d.mode === 'pan') {
@@ -678,7 +1013,7 @@ import { keepComments } from './keep-comments';
       d.at = k;
       d.items0.forEach((it: any, i: any) => (it.pre = d.pre0[i])); // a placement may re-indent: start again from the code as it was
       const placed = want[0] === s1 && want[1] === s2 ? d.items0.slice() : placeGroup(d.items0, d.bo, d.eo, want[0], want[1]);
-      if (!placed) { setTip(t('editor.bf.tip.nest', 'A word group can\'t cross another on its side: they nest')); return; }
+      if (!placed) { setTip(t('editor.bf.tip.nest', 'Word groups on one side must nest')); return; }
       E.M.items = placed; E.M.dirty = true;
       E.sel = { t: 'group', beg: placed.indexOf(d.bo) };
       const n = want[1] - want[0] + 1;
@@ -687,10 +1022,10 @@ import { keepComments } from './keep-comments';
       return;
     }
     if (d.mode === 'h') {
-      const L = lay(), bh = L.cfg.bh / TD.PT_PER_PX, [, ly] = toL(0, sy), [, l0] = toL(0, d.sy);
+      const L = lay(), bh = (d.key === 'n' ? 11 : L.cfg.bh) / TD.PT_PER_PX, [, ly] = toL(0, sy), [, l0] = toL(0, d.sy);
       const n = Math.max(1, d.n0 + Math.round((ly - l0) / bh)), it = E.M.items[d.ii];
-      if (num(it.w) !== n) { it.w = String(n); touch(it); d.moved = true; draw(); renderProps(); }
-      setTip(boxTip(boxOf(d.ii)));
+      if (num(it[d.key]) !== n) { it[d.key] = String(n); touch(it); d.moved = true; draw(); renderProps(); }
+      setTip(boxTip(boxOf(d.ii, d.b.sub)));
     }
   });
   const up = () => {
@@ -713,8 +1048,10 @@ import { keepComments } from './keep-comments';
     if (s.t === 'box') {
       it = E.M.items[s.ii];
       if (!it || !BOXES.has(it.k)) return false;
-      get = () => (it.k === 'bitboxes' && s.sub != null ? F.tokens(it.text)[s.sub] || '' : it.text);
-      set = (v: any) => setText(s.ii, s.sub, v);
+      // a memory section's address column edits its end address (the panel has both)
+      const addr = it.k === 'memsection' && s.sub === 0;
+      get = () => (addr ? it.hi : it.k === 'bitboxes' && s.sub != null ? F.tokens(it.text)[s.sub] || '' : it.text);
+      set = (v: any) => (addr ? (it.hi = v, touch(it)) : setText(s.ii, s.sub, v));
     } else {
       it = E.M.items[s.beg];
       if (!it) return false;
@@ -741,7 +1078,12 @@ import { keepComments } from './keep-comments';
 
   // ---------------------------------------------------------------- context menu
   // the menu rows' icons: inserting and deleting rows and fields are the grids' three-bar icons (src/ui/kit/icons.ts)
-  const MI: Record<string, IconName> = { del: 'delete', above: 'rowAbove', below: 'rowBelow', rowdel: 'rowDelete', before: 'colBefore', after: 'colAfter' };
+  const MI: Record<string, IconName> = { del: 'delete', above: 'rowAbove', below: 'rowBelow', rowdel: 'rowDelete', before: 'colBefore', after: 'colAfter', cut: 'cut', copy: 'copy', paste: 'paste', dup: 'duplicate' };
+  const clipRows = (sel: boolean): MenuEntry[] => [
+    ...(sel ? [mItem('cut', t('ui.cut', 'Cut'), 'cut', keyLabel('Ctrl+X')), mItem('ccopy', t('ui.copy', 'Copy'), 'copy', keyLabel('Ctrl+C'))] : []),
+    mItem('paste', t('ui.paste', 'Paste'), 'paste', keyLabel('Ctrl+V')),
+    ...(sel ? [mItem('dup', t('ui.duplicate', 'Duplicate'), 'dup', keyLabel('Ctrl+D'))] : []),
+  ];
   const mItem = (act: string, label: string, icon?: string | null, key?: string, danger?: boolean, off?: boolean) => menuRow(act, label, icon ? MI[icon] : null, key, { danger: !!danger, disabled: !!off });
   const closeMenu = closeEditorMenu;
   svg.addEventListener('contextmenu', (e: any) => {
@@ -754,28 +1096,36 @@ import { keepComments } from './keep-comments';
       const keep = isRange() && selBoxes().some((q: any) => q.ii === h.b.ii && q.sub === h.b.sub);
       if (!keep) E.sel = { t: 'box', ii: h.b.ii, sub: h.b.sub };
       const b = keep ? boxOf(E.sel.ii, E.sel.sub) : h.b, it = E.M.items[b.ii];
-      const box = BOXES.has(it.k), bit = it.k === 'bitbox', w = num(it.w);
+      const box = BOXES.has(it.k), bit = BITW.has(it.k), w = num(it.w);
       if (box) menuRows.push(mItem('label', t('editor.commonA.menu.editLabel', 'Edit Label…'), null, '↩'));
+      if (TEXTED.has(it.k) && b.k !== 'skip') menuRows.push(mItem('tturn', t('editor.bf.menu.turnText', 'Turn Text')), mItem('tfit', t('editor.bf.fitText', 'Fit Text')));
       if (bit) menuRows.push(mItem('half', t('editor.bf.menu.half', 'Split in Half'), null, 'S', false, !(w! >= 2 && w === Math.round(w!))), mItem('bits', t('editor.bf.menu.bits', 'Split into Bits'), null, '', false, !(w! >= 2 && w === Math.round(w!) && w <= 64)));
       if (it.k === 'wordbox') menuRows.push(mItem('half', t('editor.bf.menu.rows', 'Split into Rows'), null, 'S', false, !(w! >= 2 && w === Math.round(w!))));
       if (it.k === 'bitboxes') menuRows.push(mItem('half', t('editor.bf.menu.boxes', 'Split into Bit Boxes'), null, 'S'));
       if (bit) {
         const nx = neighbour(b.ii, 1), pv = neighbour(b.ii, -1);
-        menuRows.push(mItem('mnext', t('editor.bf.menu.mergeNext', 'Merge with Next'), null, 'M', false, !(nx != null && E.M.items[nx].k === 'bitbox')), mItem('mprev', t('editor.bf.menu.mergePrev', 'Merge with Previous'), null, '⇧M', false, !(pv != null && E.M.items[pv].k === 'bitbox')));
+        menuRows.push(mItem('mnext', t('editor.bf.menu.mergeNext', 'Merge with Next'), null, 'M', false, !(nx != null && E.M.items[nx].k === it.k)), mItem('mprev', t('editor.bf.menu.mergePrev', 'Merge with Previous'), null, '⇧M', false, !(pv != null && E.M.items[pv].k === it.k)));
       }
       menuRows.push('-');
-      if (it.k === 'bitbox' || it.k === 'bitboxes') menuRows.push(mItem('fbefore', t('editor.bf.menu.fieldBefore', 'Insert Field Before'), 'before'), mItem('fafter', t('editor.bf.menu.fieldAfter', 'Insert Field After'), 'after'));
+      if (it.k === 'bitbox' || it.k === 'bitboxes' || it.k === 'bitlabel') menuRows.push(mItem('fbefore', t('editor.bf.menu.fieldBefore', 'Insert Field Before'), 'before'), mItem('fafter', t('editor.bf.menu.fieldAfter', 'Insert Field After'), 'after'));
       menuRows.push(mItem('rabove', t('editor.commonA.menu.rowAbove', 'Insert Row Above'), 'above'), mItem('rbelow', t('editor.commonA.menu.rowBelow', 'Insert Row Below'), 'below'));
+      // over the field row: a bit header, and a row of labels (a header or labels row means the row under it)
+      if (it.k !== 'bitheader' && it.k !== 'bitlabel') menuRows.push(mItem('hdr', t('editor.bf.menu.headerAbove', 'Insert Bit Header Above')), mItem('lbl', t('editor.bf.menu.labelsAbove', 'Insert Bit Labels Above')));
       menuRows.push('-', mItem('gright', t('editor.bf.menu.groupRight', 'Group Rows Right'), null, 'R'), mItem('gleft', t('editor.bf.menu.groupLeft', 'Group Rows Left'), null, 'L'));
+      menuRows.push('-', ...clipRows(true));
       const dl = rangeDelLabel();
       if (dl) menuRows.push('-', mItem('fdel', dl, wholeRows() ? 'rowdel' : 'del', '⌫', true));
       else {
-        menuRows.push('-', mItem('fdel', it.k === 'wordbox' || it.k === 'skip' ? t('editor.commonA.menu.deleteRow', 'Delete Row') : t('editor.bf.deleteField', 'Delete Field'), it.k === 'wordbox' || it.k === 'skip' ? 'rowdel' : 'del', '⌫', true));
-        if (it.k !== 'wordbox' && it.k !== 'skip' && it.k !== 'bitheader') menuRows.push(mItem('rdel', t('editor.commonA.menu.deleteRow', 'Delete Row'), 'rowdel', '', true));
+        const whole = it.k === 'wordbox' || it.k === 'skip' || it.k === 'memsection';
+        menuRows.push('-', mItem('fdel', whole ? t('editor.commonA.menu.deleteRow', 'Delete Row') : t('editor.bf.deleteField', 'Delete Field'), whole ? 'rowdel' : 'del', '⌫', true));
+        if (!whole && it.k !== 'bitheader') menuRows.push(mItem('rdel', t('editor.commonA.menu.deleteRow', 'Delete Row'), 'rowdel', '', true));
       }
     } else if (h && h.t === 'group') {
       E.sel = { t: 'group', beg: h.g.beg };
-      menuRows.push(mItem('label', t('editor.commonA.menu.editLabel', 'Edit Label…'), null, '↩'), mItem('gflip', h.g.side === 'r' ? t('editor.bf.menu.toLeft', 'Move to the Left') : t('editor.bf.menu.toRight', 'Move to the Right')), '-', mItem('gdel', t('editor.bf.deleteGroup', 'Delete Group'), 'del', '⌫', true));
+      menuRows.push(mItem('label', t('editor.commonA.menu.editLabel', 'Edit Label…'), null, '↩'), mItem('gflip', h.g.side === 'r' ? t('editor.bf.menu.toLeft', 'Move to the Left') : t('editor.bf.menu.toRight', 'Move to the Right')), '-', ...clipRows(true), '-', mItem('gdel', t('editor.bf.deleteGroup', 'Delete Group'), 'del', '⌫', true));
+    } else {
+      // empty space: paste (under the selected row, or at the end) and select every field
+      menuRows.push(...clipRows(false), mItem('all', t('ctx.selectAll', 'Select All'), null, keyLabel('Ctrl+A')));
     }
     if (!menuRows.length) { closeMenu(); return; }
     draw(); renderProps();
@@ -803,6 +1153,17 @@ import { keepComments } from './keep-comments';
       if (it.k === 'skip') {
         show(t('editor.bf.skippedWords', 'Skipped words'), '', [field(t('ui.height', 'Height'), 'len', it.len ?? '', { placeholder: '2ex' }), codeRow(code), actionRow('be', 'fdel', delN || t('editor.commonA.menu.deleteRow', 'Delete Row'))]); return;
       }
+      if (it.k === 'bitlabel') {
+        show(t('editor.bf.pal.bitLabel', 'Bit label'), b ? bitsHead(b) : '', [field(t('ui.label', 'Label'), 'text', it.text, { 'data-tx': 'text', placeholder: 'none' }), numField(t('editor.bf.bits', 'Bits'), 'w', it.w, '', { min: '0', step: '1' }), codeRow(code),
+          note(t('editor.bf.help.bitLabel', 'Drag right edge: resize · Double-click: edit')), actionRow('be', 'fdel', delN || t('editor.bf.deleteField', 'Delete Field'))]);
+        return;
+      }
+      if (it.k === 'memsection') {
+        show(t('editor.bf.memSection', 'Memory section'), linesText(num(it.n)), [field(t('editor.bf.caption', 'Caption'), 'text', it.text, { 'data-tx': 'text', placeholder: 'none' }), ...styleRows(it.text), field(t('editor.bf.endAddress', 'End address'), 'mhi', it.hi, { 'data-tx': 'text', placeholder: 'ffff ffff' }), field(t('editor.bf.startAddress', 'Start address'), 'mlo', it.lo, { 'data-tx': 'text', placeholder: '0000 0000' }),
+          numField(t('ui.height', 'Height'), 'mn', it.n, t('editor.bf.linesUnit', 'lines'), { min: '1', step: '1' }), codeRow(code),
+          note(t('editor.bf.help.memory', 'Drag bottom edge: change height')), actionRow('be', 'fdel', delN || t('editor.commonA.menu.deleteRow', 'Delete Row'))]);
+        return;
+      }
       const sd = F.sides(it.sides), word = it.k === 'wordbox', many = it.k === 'bitboxes';
       const label = many && E.sel.sub != null ? F.tokens(it.text)[E.sel.sub] || '' : it.text;
       const title = word ? t('editor.bf.wordBox', 'Word box') : many ? t('editor.bf.bits', 'Bits') : t('editor.bf.bitBox', 'Bit box');
@@ -810,16 +1171,16 @@ import { keepComments } from './keep-comments';
       const BORDERS = [['l', 'L', t('editor.bf.border.left', 'Left line')], ['r', 'R', t('editor.bf.border.right', 'Right line')], ['t', 'T', t('editor.bf.border.top', 'Top line')], ['b', 'B', t('editor.bf.border.bottom', 'Bottom line')]];
       const flags = switchRow(t('editor.bf.borders', 'Borders'), BORDERS.map(([key, text, title]) => ({ text, title, on: !!sd[key], attrs: { 'data-fb': key } })), { many: true });
       show(title, small, [field(many ? t('editor.bf.bitLabel', 'Bit {n} label', { n: E.sel.sub != null ? E.sel.sub + 1 : '' }) : t('ui.label', 'Label'), 'text', label, { 'data-tx': 'text', placeholder: 'none' }),
-        ...(many ? [field(t('editor.bf.allLabels', 'All labels'), 'all', it.text, { 'data-tx': 'text' })] : []), numField(word ? t('editor.bf.rows', 'Rows') : many ? t('editor.bf.bitsEach', 'Bits each') : t('editor.bf.bits', 'Bits'), 'w', it.w, '', { min: '0', step: '1' }), flags,
-        { ...row(captions["ui.fill"], texColour(TD.texColor.unwrap(F.getKey(it.opts, 'bgcolor')), { 'data-f': 'bg' }, { nullable: true, defaultLabel: t('ui.none', 'None'), title: t('ui.fill', 'Fill') })), controlClass: 'ctl tc' },
+        ...(many ? [field(t('editor.bf.allLabels', 'All labels'), 'all', it.text, { 'data-tx': 'text' })] : []), ...(b && b.k === 'skip' ? [] : styleRows(label)), numField(word ? t('editor.bf.rows', 'Rows') : many ? t('editor.bf.bitsEach', 'Bits each') : t('editor.bf.bits', 'Bits'), 'w', it.w, '', { min: '0', step: '1' }), flags,
+        { ...row(captions["ui.fill"], texColour(TD.texColor.unwrap(it.mac ? it.col : F.getKey(it.opts, 'bgcolor')), { 'data-f': 'bg' }, { nullable: true, defaultLabel: t('ui.none', 'None'), title: t('ui.fill', 'Fill') })), controlClass: 'ctl tc' },
         field(t('ui.options', 'Options'), 'opts', it.opts || '', { placeholder: 'boxformatting=…' }), codeRow(code),
-        note(multi ? (rr![1] > rr![0] ? t('editor.bf.help.multiRows', '{n} fields selected, rows {r1}–{r2}: R or L groups the rows. This panel edits the first.', { n: nsel, r1: rr![0] + 1, r2: rr![1] + 1 }) : t('editor.bf.help.multi', '{n} fields selected. This panel edits the first.', { n: nsel })) : word ? t('editor.bf.help.word', 'Drag its bottom edge to change its rows; double-click to edit its label. Drag across fields, ⇧-click or ⇧-arrow to select a range.') : t('editor.bf.help.bit', 'Drag its right edge to move the line between it and the next field (⌥ for this field alone); double-click to edit its label. Drag across fields, ⇧-click or ⇧-arrow to select a range.')),
+        note(multi ? (rr![1] > rr![0] ? t('editor.bf.help.multiRows', '{n} fields, rows {r1}–{r2} · R/L: group rows · Editing the first', { n: nsel, r1: rr![0] + 1, r2: rr![1] + 1 }) : t('editor.bf.help.multi', '{n} fields selected · Editing the first', { n: nsel })) : word ? t('editor.bf.help.word', 'Drag bottom edge: rows · Double-click: label · Drag, ⇧-click or ⇧-arrow: select range') : t('editor.bf.help.bit', 'Drag right edge: move divider (⌥: this field only) · Double-click: label · Drag, ⇧-click or ⇧-arrow: select range')),
         actionRow('be', 'fdel', delN || (word ? t('editor.commonA.menu.deleteRow', 'Delete Row') : t('editor.bf.deleteField', 'Delete Field')))]); return;
     }
     if (g) {
       const gi = M.items[g.beg];
       show(t('editor.bf.wordGroup', 'Word group'), g.side === 'r' ? t('editor.bf.side.right', 'right') : t('editor.bf.side.left', 'left'), [field(t('ui.label', 'Label'), 'gtext', gi.text, { 'data-tx': 'text', placeholder: 'none' }), segments(t('editor.bf.side', 'Side'), 'gside', g.side, [['l', t('ui.left', 'Left')], ['r', t('ui.right', 'Right')]]),
-        field(t('ui.options', 'Options'), 'gopts', gi.opts || '', { placeholder: 'rightcurly=., …' }), note(t('editor.bf.help.break', 'A '), { code: '\\\\' }, t('editor.bf.help.breakRest', ' in the label breaks the line.')), actionRow('be', 'gdel', t('editor.bf.deleteGroup', 'Delete Group'))]); return;
+        field(t('ui.options', 'Options'), 'gopts', gi.opts || '', { placeholder: 'rightcurly=., …' }), note(t('editor.bf.help.break', ''), { code: '\\\\' }, t('editor.bf.help.breakRest', ': line break')), actionRow('be', 'gdel', t('editor.bf.deleteGroup', 'Delete Group'))]); return;
     }
     const o = M.head.opts, c = L.cfg;
     show(t('editor.bf.title', 'Bit field'), F.summary(L), [numField(t('editor.bf.bitsWide', 'Bits wide'), 'bits', M.head.bits, '', { min: '1', step: '1' }),
@@ -827,7 +1188,7 @@ import { keepComments } from './keep-comments';
       segments(t('editor.bf.endianness', 'Endianness'), 'end', F.getKey(o, 'endianness') || '', ENDS()), numField(t('editor.bf.lowestBit', 'Lowest bit'), 'lsb', F.getKey(o, 'lsb'), '', { step: '1', placeholder: '0' }),
       field(t('editor.bf.bitNumbers', 'Bit numbers'), 'bitformatting', F.getKey(o, 'bitformatting') || '', { placeholder: '\\tiny' }),
       field(t('editor.bf.fieldText', 'Field text'), 'boxformatting', F.getKey(o, 'boxformatting') || '', { placeholder: '\\centering' }),
-      note(t('editor.bf.help.field', 'Click a field to edit it; drag the line between two fields to move it; right-click for more. '), { kbd: 'S' }, t('editor.bf.help.splits', ' splits, '), { kbd: 'M' }, t('editor.bf.help.merges', ' merges, arrow keys move between fields.')),
+      note(t('editor.bf.help.field', 'Click: edit · Drag divider: move · Right-click: more · '), { kbd: 'S' }, t('editor.bf.help.splits', ': split · '), { kbd: 'M' }, t('editor.bf.help.merges', ': merge · Arrows: move between fields')),
     ]);
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });
@@ -839,9 +1200,15 @@ import { keepComments } from './keep-comments';
     const opt = (o: any, k: any, val: any) => F.setKey(o, k, val === '' ? null : val);
     if (it) {
       if (f === 'text') setText(E.sel.ii, E.sel.sub, v);
+      else if (f === 'tsize') { for (const { ii, sub } of textBoxes()) setText(ii, sub, F.labelWith({ ...F.labelParts(labelOf(M.items[ii], sub)), size: v })); }
       else if (f === 'all') { it.text = v; touch(it); }
       else if (f === 'w') { if ((num(v))! > 0) { it.w = nstr(num(v)); touch(it); } }
+      // \colorbitbox keeps its colour argument; with no fill it is the package's own box
+      else if (f === 'bg' && it.mac) { if (v) it.col = TD.texColor.wrap(v); else { it.mac = null; it.col = null; } touch(it); }
       else if (f === 'bg') { it.opts = opt(it.opts, 'bgcolor', TD.texColor.wrap(v)); touch(it); }
+      else if (f === 'mhi') { it.hi = v; touch(it); }
+      else if (f === 'mlo') { it.lo = v; touch(it); }
+      else if (f === 'mn') { if ((num(v))! > 0) { it.n = nstr(num(v)); touch(it); } }
       else if (f === 'opts') { it.opts = v.trim() || null; touch(it); }
       else if (f === 'spec') { it.spec = v; touch(it); }
       else if (f === 'hlsb') { it.opts = opt(it.opts, 'lsb', v.trim()); touch(it); }
@@ -876,6 +1243,7 @@ import { keepComments } from './keep-comments';
     const bt = ev.target.closest('[data-fs]');
     if (!bt) return;
     const f = bt.dataset.fs, v = bt.dataset.v, M = E.M;
+    if (f === 'tturn') { restyle({ turn: +v }); return; }
     edit(() => {
       if (f === 'end') { M.head.opts = F.setKey(M.head.opts, 'endianness', v || null); M.head.dirty = true; }
       else if (f === 'hend') { const it = selItem(); it.opts = F.setKey(it.opts, 'endianness', v || null); touch(it); }
@@ -907,9 +1275,11 @@ import { keepComments } from './keep-comments';
       if (g && a !== 'fdel' && a !== 'rdel') deleteGroup(g);
       else if (it && isRange()) deleteRange();
       else if (it && a === 'rdel') deleteRows(rr![0], rr![1]);
-      else if (it) { if (it.k === 'wordbox' || it.k === 'skip') deleteRow(rowOfItem(s.ii)); else deleteField(s.ii); }
+      else if (it) { if (it.k === 'wordbox' || it.k === 'skip' || it.k === 'memsection') deleteRow(rowOfItem(s.ii)); else deleteField(s.ii); }
     }
     else if (a === 'label') editLabel();
+    else if (a === 'tfit') fitText();
+    else if (a === 'tturn') restyle({ turn: textBoxes().every(({ ii, sub }) => F.labelParts(labelOf(E.M.items[ii], sub)).turn) ? 0 : 90 });
     else if (a === 'half' && it) split(s.ii, false);
     else if (a === 'bits' && it) split(s.ii, true);
     else if (a === 'mnext' && it) merge(s.ii, 1);
@@ -920,7 +1290,14 @@ import { keepComments } from './keep-comments';
     else if (a === 'rbelow' && it) insertRow(rowOfItem(s.ii), true, mk('wordbox', { w: '1', text: '' }));
     else if (a === 'gright' || a === 'gleft') add(a === 'gright' ? 'gr' : 'gl');
     else if (a === 'gflip' && g) flipGroup(g);
+    else if (a === 'hdr' && it) addHeader(rowOfItem(s.ii));
+    else if (a === 'lbl' && it) addLabels(rowOfItem(s.ii));
     else if (a === 'copy') copyCode(b, codeTa.value);
+    else if (a === 'ccopy') copySel();
+    else if (a === 'cut') copySel(true);
+    else if (a === 'paste') pasteFromMenu();
+    else if (a === 'dup') duplicate();
+    else if (a === 'all') selectAll();
     updateTools();
   }
   // the drawing writes the code, except while it is being typed in; typing is read back after a pause
@@ -977,6 +1354,7 @@ import { keepComments } from './keep-comments';
       undo,
       redo,
       escape: () => {
+        if (palDrag.cancel()) return true;
         if (E.sel) { E.sel = null; draw(); renderProps(); return true; }
         return false;
       },
@@ -985,6 +1363,9 @@ import { keepComments } from './keep-comments';
     const { mod } = keys;
     if (mod && (e.key === 'f' || e.key === 'k')) { e.preventDefault(); search.focus(); search.select(); return; } // ⌘F or ⌘K: the palette's search
     if (mod && (e.key === 'a' || e.key === 'A') && !e.shiftKey) { e.preventDefault(); selectAll(); return; }
+    // ⌘C, ⌘X and ⌘D on the selection; ⌘V is left to the browser's paste event (below), which reads the clipboard
+    if (mod && !e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'x') && E.sel) { e.preventDefault(); copySel(e.key === 'x'); return; }
+    if (mod && !e.shiftKey && e.key === 'd' && E.sel) { e.preventDefault(); duplicate(); return; }
     if (mod) return;
     const it = selItem(), g = selGroup();
     if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); act('delete'); return; }
@@ -1000,6 +1381,15 @@ import { keepComments } from './keep-comments';
     add(k);
   }, true);
   window.addEventListener('keyup', (e) => { if (E && e.key === ' ') E.space = false; }, true);
+  // pasting onto the stage: bytefield code, or text for the selected field's label
+  window.addEventListener('paste', (e: ClipboardEvent) => {
+    if (!E || root.hidden || session.elsewhere(e as any) || document.querySelector('.td-dialog')) return;
+    const tg = e.target as Element;
+    if (tg && tg.closest && tg.closest('input, textarea, select, [contenteditable], .td-pop-ml, .td-pop-ta')) return;
+    const text = e.clipboardData?.getData('text/plain') || '';
+    e.preventDefault(); e.stopPropagation();
+    if (text.trim()) pasteText(text);
+  }, true);
   window.addEventListener('blur', () => { if (E) E.space = false; }); // Space let go in another window
   TD.editorSession.watchSize(root, () => { if (E && !root.hidden) draw(); });
 
@@ -1025,5 +1415,5 @@ import { keepComments } from './keep-comments';
     if (session.resumed()) draw(); // back where it was left (Quick)
     else { fit(); requestAnimationFrame(() => { if (E) fit(); }); }
   }
-  TD.bytefieldEditor = { open, dockable: true, close: () => session.detach(), _state: () => E, _placeGroup: placeGroup, _groupSpan: groupSpan, _rows: () => selRowRange(), _scr: (b: any) => scr(b), _lay: () => lay() };
+  TD.bytefieldEditor = { open, dockable: true, close: () => session.detach(), _state: () => E, _paste: (x: string) => pasteText(x), _copyText: () => copyText(), _placeGroup: placeGroup, _groupSpan: groupSpan, _rows: () => selRowRange(), _scr: (b: any) => scr(b), _lay: () => lay(), _render: () => { draw(); renderProps(); } };
 })();

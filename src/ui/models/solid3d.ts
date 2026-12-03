@@ -27,7 +27,7 @@ TD.panels.solid = {
           row(msg('sol3.showD', 'Show D'), check('showBase', s.showBase)), row(msg('sol3.dropLines', 'Drop lines'), check('dropLines', s.dropLines)), row(msg('f3.hiddenEdges', 'Hidden edges'), check('hiddenEdges', s.hiddenEdges))], 'sec'),
         section(captions["ui.labels"], [row(captions["ui.solid"], input('solidLabel', s.solidLabel, { 'data-tx': 'text', placeholder: '(none)' })), row(msg('sol3.base', 'Base'), input('baseLabel', s.baseLabel, { 'data-tx': 'text', placeholder: '(none)' })),
           row(msg('sol3.topCallout', 'Top callout'), input('topLabel', s.topLabel, { 'data-tx': 'text', placeholder: '(none)' })), row(msg('sol3.bottomCallout', 'Bottom callout'), input('bottomLabel', s.bottomLabel, { 'data-tx': 'text', placeholder: '(none)' })),
-          help(msg('sol3.help.surfaces', 'Surfaces use '), { code: p }, ', ', { code: q }, ', ', { code: 'pi' }, ', ', { code: '^' }, msg('sol3.help.funcs', ', sin, cos, exp, sqrt… (radians). r(θ) uses '), { code: 't' }, msg('f3.help.plain', '. Exported as plain TikZ.'))], 'sec'),
+          help(msg('sol3.help.surfaces', 'Surfaces use '), { code: p }, ', ', { code: q }, ', ', { code: 'pi' }, ', ', { code: '^' }, msg('sol3.help.funcs', ', sin, cos, exp, sqrt… (radians). r(θ) uses '), { code: 't' }, msg('f3.help.plain', ''))], 'sec'),
       ] };
     },
     apply(s, t) {

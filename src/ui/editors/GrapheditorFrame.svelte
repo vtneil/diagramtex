@@ -9,7 +9,7 @@
         <Separator />
         <IconButton icon="undo" data-ge="undo" title={t("editor.commonB.undo", "Undo ({key})", { key: "Ctrl+Z" }, $locale)} />
         <IconButton icon="redo" data-ge="redo" title={t("editor.commonB.redo", "Redo ({key})", { key: "Ctrl+Shift+Z" }, $locale)} />
-        <IconButton icon="layoutSpring" data-ge="spring" title={t("editor.graph.layoutTool", "Auto layout: spread the nodes out by their edges", {}, $locale)} />
+        <IconButton icon="layoutSpring" data-ge="spring" title={t("editor.graph.layoutTool", "Auto layout: spread nodes by edges", {}, $locale)} />
         <IconButton icon="fit" data-ge="fit" title={t("ui.fit.the.diagram.in.view.0", "Fit the diagram in view (0)", {}, $locale)} />
   {/snippet}
 </EditorFrame>

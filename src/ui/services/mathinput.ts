@@ -15,8 +15,8 @@ import { themeField, liftSuggestions } from './mathlive-theme';
   'use strict';
   const KEY = 'diagramtex.input';
   const MODES: Record<string, any> = {
-    latex: { name: 'LaTeX', note: msg('input.latex.note', 'Type text and $maths$ as LaTeX source.') },
-    mathlive: { name: 'MathLive', note: msg('input.mathlive.note', 'Edit maths visually. $ switches between text and maths.') },
+    latex: { name: 'LaTeX', note: msg('input.latex.note', 'Type LaTeX: text and $maths$') },
+    mathlive: { name: 'MathLive', note: msg('input.mathlive.note', 'Visual maths · $ switches text/maths') },
   };
   let mode = 'latex';
   try { const v = localStorage.getItem(KEY); if (v && MODES[v]) mode = v; } catch (e: any) { /* storage blocked */ }

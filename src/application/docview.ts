@@ -264,10 +264,12 @@ import { createDocHistory } from './doc-history';
   }
 
   const PX_PER_CM = 40;
-  const diagramWidthCm = (shapes: any) => {
+  const diagramSizeCm = (shapes: any) => {
     const b = TD.bboxOf(shapes.flatMap((s: any) => { const q = TD.bbox(s); return [{ x: q.x, y: q.y }, { x: q.x + q.w, y: q.y + q.h }]; }), 0);
-    return b.w / PX_PER_CM;
+    return { w: b.w / PX_PER_CM, h: b.h / PX_PER_CM };
   };
+  /** the scale the page gives a diagram (TD.pageFit): 1 at its true size */
+  const diagramFit = (P: any, shapes: any) => { const z = diagramSizeCm(shapes); return TD.pageFit(P, z.w, z.h); };
   const cm = (v: any) => `${+(+v).toFixed(2)}cm`;
   function geometryOpts(P: any) {
     const paper = TD.PAPERS[P.paper];
@@ -336,14 +338,16 @@ import { createDocHistory } from './doc-history';
       const W = TD.tikzWhole(b.shapes.filter((s: any) => !s.hidden), X);
       const pic = W ? [W.open + W.pre.map((c: any) => '\n  ' + c.replace(/\n/g, '\n  ')).join('') + W.body + W.close]
         : [TD.tikzOpen(b.shapes), ...TD.tikzLines(b.shapes, X).map((l: any) => '  ' + l.replace(/\n/g, '\n  ')), '\\end{tikzpicture}'];
-      // wider than the text block: scale down to \linewidth, as the page preview does
-      const wide = diagramWidthCm(b.shapes) > P.textW + 0.01;
-      if (wide) needGraphicx = needBox = true;
+      // bigger than the text block, with the page boundary on: scaled down to \linewidth or \textheight, whichever
+      // is tighter, as the page preview does (TD.pageFit)
+      const z = diagramSizeCm(b.shapes), fit = TD.pageFit(P, z.w, z.h) < 1;
+      if (fit) needGraphicx = needBox = true;
+      const size = z.w * P.textH >= z.h * P.textW ? '{\\linewidth}{!}' : '{!}{\\textheight}';
       // the picture goes into a box first and the box is scaled: inside \resizebox's argument, the & of a
       // tikz-cd or quantikz matrix would already be read and break the compile
-      body.push('\\begin{center}', ...(wide ? ['\\begin{lrbox}{\\dtxbox}%'] : []),
+      body.push('\\begin{center}', ...(fit ? ['\\begin{lrbox}{\\dtxbox}%'] : []),
         ...pic,
-        ...(wide ? ['\\end{lrbox}%', '\\resizebox{\\linewidth}{!}{\\usebox{\\dtxbox}}'] : []), '\\end{center}', '');
+        ...(fit ? ['\\end{lrbox}%', `\\resizebox${size}{\\usebox{\\dtxbox}}`] : []), '\\end{center}', '');
     });
     const pre = TD.preamble(X);
     const defs = [...X.colors].map(([hex, name]) => `\\definecolor{${name}}{HTML}{${hex.slice(1).toUpperCase()}}`);
@@ -563,7 +567,7 @@ import { createDocHistory } from './doc-history';
     const P = TD.pageSize(d.page);
     const tctx = { sec: [0, 0, 0], numbered: !!P.numbered };
     let fig = 0;
-    let h = `<div class="doc-page" style="${pageStyle(P)}"><div class="cm-probe"></div>${P.title ? `<h1 class="doc-title"${forPrint ? '' : ` title="${esc(t('doc.title.renameTip', 'Double-click to rename the file'))}"`}>${titleHtml(leafName(d.name) || 'Untitled')}</h1>${String(P.author || '').trim() ? `<p class="doc-author">${titleHtml(P.author.trim())}</p>` : ''}` : ''}`;
+    let h = `<div class="doc-page" style="${pageStyle(P)}"><div class="cm-probe"></div>${P.title ? `<h1 class="doc-title"${forPrint ? '' : ` title="${esc(t('doc.title.renameTip', 'Double-click to rename'))}"`}>${titleHtml(leafName(d.name) || 'Untitled')}</h1>${String(P.author || '').trim() ? `<p class="doc-author">${titleHtml(P.author.trim())}</p>` : ''}` : ''}`;
     d.blocks.forEach((b: any, i: any) => {
       if (!forPrint) h += insertBar(i);
       const ed = i === editingIdx && !forPrint;
@@ -571,11 +575,11 @@ import { createDocHistory } from './doc-history';
       const edc = ed ? ' editing' : '';
       if (b.type === 'text') {
         const st = `text-align:${ALIGNS.has(b.align) ? b.align : 'justify'}${SIZES.has(b.size) && b.size !== 'normalsize' ? `;font-size:${SIZE_EM[b.size]}em` : ''}`;
-        const ph = t('doc.text.ph', 'Write text. $x^2$ for math, $$…$$ for display math, # Section, - bullet, 1. numbered, - [ ] checkbox');
+        const ph = t('doc.text.ph', 'Write text · $x^2$ math · $$…$$ display math · # Section · - bullet · 1. numbered · - [ ] checkbox');
         h += `<div class="blk blk-text${edc}" data-i="${i}">${tools}${!ed
           ? `<div class="blk-body" lang="en" style="${st}">${textToHtml(b.text || '', tctx)}</div>`
           : srcMode ? `<textarea class="blk-ed" spellcheck="true" placeholder="${esc(ph)}">${esc(b.text || '')}</textarea>`
-          : `<div class="blk-body blk-ie${b.text ? '' : ' empty'}" contenteditable="true" spellcheck="true" lang="en" role="textbox" aria-multiline="true" aria-label="${esc(t('doc.text.aria', 'Text'))}" data-ph="${esc(t('doc.text.phInline', 'Write text. Type $x^2$ for maths, # for a section, - for a list.'))}" style="${st}">${ieHtml(b, tctx)}</div>`}</div>`;
+          : `<div class="blk-body blk-ie${b.text ? '' : ' empty'}" contenteditable="true" spellcheck="true" lang="en" role="textbox" aria-multiline="true" aria-label="${esc(t('doc.text.aria', 'Text'))}" data-ph="${esc(t('doc.text.phInline', 'Write text · $x^2$ maths · # section · - list'))}" style="${st}">${ieHtml(b, tctx)}</div>`}</div>`;
         if (ed && srcMode) textToHtml(b.text || '', tctx); // keep section numbers counting
       } else if (b.type === 'table') {
         h += `<div class="blk blk-table${edc}" data-i="${i}">${tools}${ed ? tableBar() : ''}<div class="blk-body" lang="en">${tableHtml(b, ed)}</div></div>`;
@@ -585,7 +589,7 @@ import { createDocHistory } from './doc-history';
       } else if (b.type !== 'diagram') {
         // a kind of block this version doesn't know (a file from a newer one): kept as it is, saved with the file,
         // and only moved or deleted here
-        if (!forPrint) h += `<div class="blk blk-other" data-i="${i}">${tools}<div class="blk-body"><div class="ph">${esc(t('doc.other', "A block this version of DiagramTeX can't show ({type}). It is kept as it is.", { type: String(b.type) }))}</div></div></div>`;
+        if (!forPrint) h += `<div class="blk blk-other" data-i="${i}">${tools}<div class="blk-body"><div class="ph">${esc(t('doc.other', "Can't show this block ({type}); kept as is", { type: String(b.type) }))}</div></div></div>`;
       } else {
         const svg = b.shapes.length ? app.shapesSvg(b.shapes, 6, false, !forPrint) : '';
         h += `<div class="blk blk-diag${i === d.active && !forPrint ? ' active' : ''}" data-i="${i}">${tools}<div class="blk-body" lang="en">${svg || (forPrint ? '' : `<div class="ph">${esc(t('doc.diag.empty', 'Empty diagram — double-click to draw'))}</div>`)}</div></div>`;
@@ -747,9 +751,17 @@ import { createDocHistory } from './doc-history';
     // opened by a click: the caret goes where the click was
     if (hit && !fromKey && +hit.dataset.i === editingIdx) ieCaretAt(lastPt.x, lastPt.y);
   }
-  // diagrams at true scale (40 canvas px = 1 cm), shrunk to the text width like \resizebox
+  // diagrams at true scale (40 canvas px = 1 cm), shrunk to the text block like \resizebox when the page boundary is
+  // on (TD.pageFit); off, a bigger one runs past the margins, as it does in the LaTeX
   function sizeDiagrams(el: any) {
-    el.querySelectorAll('.blk-diag .blk-body > svg').forEach((svg: any) => { svg.style.width = (+svg.getAttribute('width') / PX_PER_CM) + 'cm'; svg.removeAttribute('height'); });
+    const P = TD.pageSize(doc().page);
+    el.querySelectorAll('.blk-diag .blk-body > svg').forEach((svg: any) => {
+      const vb = svg.viewBox && svg.viewBox.baseVal, w = (vb && vb.width) || +svg.getAttribute('width'), h = (vb && vb.height) || +svg.getAttribute('height') || 0;
+      const s = TD.pageFit(P, w / PX_PER_CM, h / PX_PER_CM);
+      svg.style.width = (w * s / PX_PER_CM) + 'cm';
+      svg.classList.toggle('true-size', P.boundary === false);
+      svg.removeAttribute('height');
+    });
   }
   function printStyle(P: any) {
     let st = document.getElementById('pageStyle');
@@ -865,12 +877,14 @@ import { createDocHistory } from './doc-history';
   function renderSettings(el: HTMLElement) {
     const page = TD.pageSize(doc().page);
     const diagrams = doc().blocks.filter((b: any) => b.type === 'diagram' && b.shapes.length);
-    const wide = diagrams.filter((b: any) => diagramWidthCm(b.shapes) > page.textW + 0.01).length;
+    // bigger than the text block: scaled down with the boundary on, past the margins with it off
+    const wide = diagrams.filter((b: any) => diagramFit({ ...page, boundary: true }, b.shapes) < 1).length;
     renderView(el, DocumentSettings, { page, wide, macros: parseMacros(doc().page.macros || '').statements.length, fonts: DOC_FONTS.map((f) => ({ key: f.key, label: f.label, css: f.css, thai: !!f.thai })), papers: Object.entries<any>(TD.PAPERS).map(([key, value]) => ({ key, name: key === 'custom' ? t('page.paper.custom', 'Custom') : value.name })) });
   }
   function setPage(patch: any) {
     const d = doc(), next = { ...TD.PAGE_DEFAULT, ...d.page, ...patch };
-    if (!TD.pageFits(next)) { app.showHint?.(t('page.noRoom', 'That leaves no room for text: keep at least 1 cm between the margins'), 2400, 'warn'); renderSettings(document.getElementById('props')!); return; }
+    if (next.boundary !== false) delete next.boundary; // on unless turned off: files say only that
+    if (!TD.pageFits(next)) { app.showHint?.(t('page.noRoom', 'Margins too wide: leave at least 1 cm for text'), 2400, 'warn'); renderSettings(document.getElementById('props')!); return; }
     d.page = next;
     changed(); render(); renderSettings(document.getElementById('props')!);
   }
@@ -1571,7 +1585,7 @@ import { createDocHistory } from './doc-history';
   async function renameFromTitle() {
     const old = leafName(doc().name);
     const v = await TD.prompt(t('doc.title.rename', 'Rename File'), old, {
-      message: t('doc.title.renameHint', "The title is the file's name. Put maths between $ signs, as in $x^2$."),
+      message: t('doc.title.renameHint', "Title = file name · $x^2$ for maths"),
       ok: t('ui.rename', 'Rename'), placeholder: 'Untitled',
       preview: (value: string) => TD.math.synchronous(() => titleHtml(value.trim() || 'Untitled')), // a dialog doesn't follow maths progress
     });
@@ -1735,7 +1749,7 @@ ${box.innerHTML}
 `;
   };
 
-  TD.docview = { applyUndo, canUndo: () => H.owns(doc()) && H.lastDone() > 0, canRedo: () => H.owns(doc()) && H.lastUndone() > 0, lastDone: () => (H.owns(doc()) ? H.lastDone() : 0), lastUndone: () => (H.owns(doc()) ? H.lastUndone() : 0), changed, scrollToDiagram, render, renderProgress, beginEngineChange, cancelProgress, updateTitle, renderSettings, textToHtml, textToLatex, inl };
+  TD.docview = { applyUndo, canUndo: () => H.owns(doc()) && H.lastDone() > 0, canRedo: () => H.owns(doc()) && H.lastUndone() > 0, lastDone: () => (H.owns(doc()) ? H.lastDone() : 0), lastUndone: () => (H.owns(doc()) ? H.lastUndone() : 0), changed, scrollToDiagram, render, setPage, renderProgress, beginEngineChange, cancelProgress, updateTitle, renderSettings, textToHtml, textToLatex, inl };
   // the page's editing chrome follows the interface language
   let firstLocale = true;
   onLocale(() => { if (firstLocale) { firstLocale = false; return; } if (app.state.mode === 'document') render(); });

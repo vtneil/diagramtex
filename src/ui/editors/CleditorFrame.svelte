@@ -6,7 +6,7 @@
   codeTitle="tikz-chemlab" codeLabel={t("ui.chem.lab.code", "tikz-chemlab code", {}, $locale)} copyTitle={t("ui.copy.the.chem.lab.code", "Copy the tikz-chemlab code", {}, $locale)}>
   {#snippet tools()}
         <IconButton icon="delete" danger data-le="delete" title={t("ui.delete.the.selection", "Delete the selection (⌫)", {}, $locale)} />
-        <IconButton icon="duplicate" data-le="dup" title={t("editor.phy.duplicateSelection", "Duplicate the selection (Ctrl+D)", {}, $locale)} />
+        <IconButton icon="duplicate" data-le="dup" title={t("editor.phy.duplicateSelection", "Duplicate (Ctrl+D)", {}, $locale)} />
         <Separator />
         <IconButton icon="undo" data-le="undo" title={t("editor.commonB.undo", "Undo ({key})", { key: "Ctrl+Z" }, $locale)} />
         <IconButton icon="redo" data-le="redo" title={t("editor.commonB.redo", "Redo ({key})", { key: "Ctrl+Shift+Z" }, $locale)} />

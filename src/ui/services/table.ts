@@ -145,10 +145,10 @@ const PICTURE_MS = 10;
   const BNAME = (): Record<BorderWhere, string> => ({ all: t('table.border.all', 'All borders'), outer: t('table.border.outer', 'Outer borders'), inner: t('table.border.inner', 'Inner borders'), innerH: t('table.border.innerH', 'Inner horizontal'), innerV: t('table.border.innerV', 'Inner vertical'), top: t('table.border.top', 'Top border'), bottom: t('table.border.bottom', 'Bottom border'), left: t('table.border.left', 'Left border'), right: t('table.border.right', 'Right border'), none: t('table.border.none', 'No borders') });
   // the presets' names and descriptions (the domain's PRESETS holds the English)
   const PRESET: Record<string, [Message, Message]> = {
-    booktabs: [msg('table.preset.booktabs', 'Academic'), msg('table.preset.booktabs.tip', 'booktabs: a heavy rule on top and at the bottom, a light one under the header, no vertical rules')],
+    booktabs: [msg('table.preset.booktabs', 'Academic'), msg('table.preset.booktabs.tip', 'booktabs: heavy top and bottom rules, light rule under the header')],
     minimal: [msg('table.preset.minimal', 'Minimal'), msg('table.preset.minimal.tip', 'A rule under the header only')],
     grid: [msg('table.preset.grid', 'Grid'), msg('table.preset.grid.tip', 'Every cell boxed, the header in bold')],
-    striped: [msg('table.preset.striped', 'Striped'), msg('table.preset.striped.tip', 'Every other row shaded, a rule under the header, the header in bold')],
+    striped: [msg('table.preset.striped', 'Striped'), msg('table.preset.striped.tip', 'Shaded alternate rows, bold header')],
     plain: [msg('table.preset.plain', 'Plain'), msg('table.preset.plain.tip', 'No rules at all')],
   };
   const presetName = (p: any) => (PRESET[p.key] ? caption(PRESET[p.key][0]) : p.name);
@@ -249,7 +249,7 @@ const PICTURE_MS = 10;
     const wrap = $('.tb-gridwrap'), keep = [wrap.scrollLeft, wrap.scrollTop];
     // a column's edge is grabbed from either side: the half on the next header (which would cover a handle
     // reaching over it) belongs to the column on the left
-    const rsTip = esc(t('table.resizeTip', 'Drag to set a width (the column wraps); double-click for automatic'));
+    const rsTip = esc(t('table.resizeTip', 'Drag: set width (wraps) · Double-click: auto'));
     const colW = (c: number) => (M.cols[c].w > 0 ? `${colPx(M.cols[c].w).toFixed(1)}px` : 'auto');
     let h = `<table class="tg" style="font-size:${(TD.sizePx(M.size) as number).toFixed(2)}px;--tb-stretch:${M.stretch}${M.ruleColor ? `;--tb-rule:${M.ruleColor}` : ''}"><colgroup><col class="tg-rhc">${M.cols.map((_: any, c: number) => `<col style="width:${colW(c)}">`).join('')}</colgroup>`;
     h += `<thead><tr><th class="tg-corner" data-all title="${esc(t('table.selectAllTip', 'Select all ({key})', { key: MOD + 'A' }))}"><span class="sr-only">${esc(t('table.selectAllTip', 'Select all ({key})', { key: MOD + 'A' }))}</span></th>${M.cols.map((col: any, c: number) => `<th class="tg-ch${col.num ? ' num' : ''}" data-ch="${c}"><span class="tg-chl">${headLabel(c)}</span>${c ? `<span class="tg-rs tg-rs-l" role="separator" aria-orientation="vertical" data-rs="${c - 1}" title="${rsTip}"></span>` : ''}<span class="tg-rs" role="separator" aria-orientation="vertical" data-rs="${c}" title="${rsTip}"></span></th>`).join('')}</tr></thead><tbody>`;
@@ -484,7 +484,7 @@ const PICTURE_MS = 10;
     const g = range(), cols = Array.from({ length: g.c1 - g.c0 + 1 }, (_, k) => g.c0 + k);
     const on = cols.every((c) => M.cols[c].num);
     change(() => { for (const c of cols) M.cols[c].num = on ? null : startNum(c); });
-    if (!on) hint(t('table.hint.numOn', 'Numbers aligned on the decimal point (siunitx S column). Round them in the panel on the right.'), 2600, 'info');
+    if (!on) hint(t('table.hint.numOn', 'Aligned on the decimal point · Round in the right panel'), 2600, 'info');
   }
   /** the toolbar follows the selection (shellModel) */
   const toolbarState = renderShell;
@@ -592,7 +592,7 @@ const PICTURE_MS = 10;
     const filled = new Set(anchorsSel().map((x) => x.t.trim()).filter(Boolean)).size;
     change(() => T.merge(M, g));
     act = [g.r0, g.c0]; ext = act.slice() as [number, number]; syncSel();
-    if (filled > 1) hint(t('table.hint.merged', 'Merged: the texts were joined. {key} undoes it.', { key: MOD + 'Z' }), 2200, 'ok');
+    if (filled > 1) hint(t('table.hint.merged', 'Merged · {key} to undo', { key: MOD + 'Z' }), 2200, 'ok');
   }
 
   // ---------------------------------------------------------------- clipboard
@@ -683,7 +683,7 @@ const PICTURE_MS = 10;
     if (p) wrapNumbersIn(p);
     if (p) {
       act = [p.r0, p.c0]; ext = [p.r1, p.c1]; clampSel(); syncSel(true); panel();
-      if (T.nRows(M) > nrWas || T.nCols(M) > ncWas) hint(t('table.hint.grew', 'Pasted {h} × {w}; the table grew to {rows} × {cols}', { h, w, rows: T.nRows(M), cols: T.nCols(M) }), 2000, 'ok');
+      if (T.nRows(M) > nrWas || T.nCols(M) > ncWas) hint(t('table.hint.grew', 'Pasted {h} × {w} · table now {rows} × {cols}', { h, w, rows: T.nRows(M), cols: T.nCols(M) }), 2000, 'ok');
     }
   }
   // incoming: imported or pasted text, whose numbers become maths (not a table opened as it was)
@@ -697,7 +697,7 @@ const PICTURE_MS = 10;
     syncSel(); panel();
     focusGrid();
     if (incoming) wrapNumbersIn(whole());
-    if (note) hint(t('table.hint.replaced', '{what} · {rows} × {cols}. {key} undoes it.', { what: note, rows: T.nRows(M), cols: T.nCols(M), key: MOD + 'Z' }), 2400, 'ok');
+    if (note) hint(t('table.hint.replaced', '{what} · {rows} × {cols} · {key} to undo', { what: note, rows: T.nRows(M), cols: T.nCols(M), key: MOD + 'Z' }), 2400, 'ok');
   }
   async function importFile(file: File) {
     try {
@@ -715,11 +715,11 @@ const PICTURE_MS = 10;
   }
   async function importDialog() {
     const text = await TD.prompt(t('table.importTitle', 'Import a Table'), '', {
-      multiline: true, ok: t('table.import', 'Import'), message: t('table.importBody', 'Paste CSV, TSV, Markdown, HTML or a LaTeX tabular. It replaces this table ({key} undoes it).', { key: MOD + 'Z' }),
+      multiline: true, ok: t('table.import', 'Import'), message: t('table.importBody', 'Paste CSV, TSV, Markdown, HTML or a LaTeX tabular · Replaces this table ({key} undoes)', { key: MOD + 'Z' }),
       placeholder: '\\begin{tabular}{lr}\n\\toprule\nName & Value \\\\\n\\midrule\n…',
     });
     if (text == null) return; // Cancel
-    if (!String(text).trim()) { hint(t('table.hint.emptyImport', 'Nothing to import: the box was empty'), undefined, 'warn'); return; }
+    if (!String(text).trim()) { hint(t('table.hint.emptyImport', 'Nothing to import'), undefined, 'warn'); return; }
     try { const r = T.importText(String(text)); replaceTable(r.table, t('table.importedFormat', 'Imported ({format})', { format: r.format })); }
     catch (e: any) { TD.alert(t('table.importFailed', "Couldn't import"), String(e.message || e)); }
   }
@@ -875,7 +875,7 @@ const PICTURE_MS = 10;
     code.innerHTML = text.split('\n').map((l: string, i: number) => `<div class="cl" data-n="${i + 1}">${esc(l) || ' '}</div>`).join('');
     packages = {
       text: r.packages.length ? r.packages.map((x: string) => /\{([^}]*)\}$/.exec(x)![1]).join(', ') : t('table.noPackages', 'No packages'),
-      title: r.packages.length ? t('table.packagesTip', 'Packages the LaTeX needs (in the preamble):') + '\n' + r.packages.join('\n') : t('table.noPackagesTip', 'Plain LaTeX: no packages needed'),
+      title: r.packages.length ? t('table.packagesTip', 'Add to the preamble:') + '\n' + r.packages.join('\n') : t('table.noPackagesTip', 'No packages needed'),
     };
     renderShell();
   }
@@ -1292,7 +1292,7 @@ const PICTURE_MS = 10;
   async function endBlock(ok: boolean) {
     if (!session) return;
     finishEdit();
-    if (!ok && JSON.stringify(M) !== session.start && !(await TD.confirm(t('table.discard.title', 'Discard changes to this table?'), t('table.discard.body', 'Your edits since opening the table will be lost.'), { ok: t('table.discard.ok', 'Discard'), danger: true }))) return;
+    if (!ok && JSON.stringify(M) !== session.start && !(await TD.confirm(t('table.discard.title', 'Discard changes to this table?'), t('table.discard.body', 'Edits since opening will be lost'), { ok: t('table.discard.ok', 'Discard'), danger: true }))) return;
     if (!session) return;
     if (!ok) session.cancel = true;
     TD.app.cmd.setTable(false);

@@ -288,7 +288,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     }
     const r = selR();
     if (!r) return;
-    if (r.steps) { setTip(t('editor.uml.tip.routed', 'This line is routed in the code: reverse it there')); return; }
+    if (r.steps) { setTip(t('editor.uml.tip.routed', 'Routed line: reverse it in code')); return; }
     edit(() => {
       const t = r.a; r.a = r.b; r.b = t;
       if (r.k === 'rel' && r.cmd === 'association') { [r.ra, r.rb] = [r.rb, r.ra]; [r.ma, r.mb] = [r.mb, r.ma]; }
@@ -376,14 +376,14 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const linked = E.sel && E.sel.n == null;
       if (linked) setLinkKind(E.kind);
       buildPalette();
-      setTip(linked ? '' : t('editor.uml.tip.relation', '{kind}: point at a class, then drag its blue handle to another one', { kind: palText(k)[0] }));
+      setTip(linked ? '' : t('editor.uml.tip.relation', '{kind}: drag a class\'s blue handle to another class', { kind: palText(k)[0] }));
       return;
     }
     const n = selN();
     if (n && n.k === 'class' && k !== 'n:note' && !E.arm) { edit(() => setEnv(n, k.slice(2))); return; }
     E.arm = E.arm === k ? null : k;
     buildPalette(); draw();
-    setTip(E.arm ? t('editor.uml.tip.place', '{kind}: click the grid to place it. Esc when done.', { kind: palText(k)[0] }) : '');
+    setTip(E.arm ? t('editor.uml.tip.place', '{kind}: click grid to place · Esc: done', { kind: palText(k)[0] }) : '');
   }
   function setTip(t: any) { stageNote.set(t); }
 
@@ -478,7 +478,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (KB) {
       const s = boxScr(KB), kx = r2(s.r + 14), ky = r2(Math.min(s.t + 16, (s.t + s.b) / 2));
       E.knobPos = { i: ki, X: s.r, Y: ky, kx, ky };
-      out += `<g class="ze-knob" data-i="${ki}"><title>${esc(t('editor.uml.knob', 'Drag to another class to draw {what}', { what: KB.note ? t('editor.uml.knob.line', 'a line to it') : kindA(E.kind) }))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
+      out += `<g class="ze-knob" data-i="${ki}"><title>${esc(t('editor.uml.knob', 'Drag to a class: {what}', { what: KB.note ? t('editor.uml.knob.line', 'a line to it') : kindA(E.kind) }))}</title><circle cx="${kx}" cy="${ky}" r="6"/><path d="M${kx - 3},${ky}h6"/></g>`;
     }
     // placing: where it lands
     if ((E.arm || E.ghost) && E.hover && E.hover.at) { const [X, Y] = m(...(E.hover.at as [any, any])); out += `<circle class="cz-snap on" cx="${r2(X)}" cy="${r2(Y)}" r="5"/>`; }
@@ -823,13 +823,13 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         ...(n.env === 'object' ? [field(t('editor.uml.instanceOf', 'Instance of'), 'inst', n.instanceOf || '', { 'data-tx': 'text', placeholder: t('editor.uml.className', 'class name') })] : []),
         area(t('editor.uml.attributes', 'Attributes'), 'attrs', n.attrs.join('\n'), Math.max(2, Math.min(8, n.attrs.length + 1)), '- name : String'),
         area(t('editor.uml.operations', 'Operations'), 'ops', opsText(n), Math.max(2, Math.min(8, n.ops.length + 1)), '+ area() : double'),
-        note(t('editor.uml.help.members', 'One per line. A leading '), { code: '*' }, t('editor.uml.help.abstract', ' marks an abstract operation ('), { code: '\\operation[0]' }, t('editor.uml.help.italics', ', in italics).')),
+        note(t('editor.uml.help.members', 'One per line · Leading '), { code: '*' }, t('editor.uml.help.abstract', ': abstract ('), { code: '\\operation[0]' }, t('editor.uml.help.italics', ', in italics).')),
         field(t('editor.uml.inheritsFrom', 'Inherits from'), 'inh', n.inherits.join(', '), { placeholder: 'none' }),
         field(t('editor.uml.implements', 'Implements'), 'impl', n.implements.join(', '), { placeholder: 'none' }),
         { ...numField(t('editor.uml.textWidth', 'Text width'), 'tw', U.num(twOf(n)), 'cm', { step: '0.1', min: '0.5' }) },
         actions([{ text: t('editor.uml.fitWidth', 'Fit Width to Text'), attrs: { 'data-ue': 'fitw', title: t('editor.uml.fitWidthTitle', 'The width of the widest line') } }]),
         numField('x', 'x', U.num(x), 'cm', { step: '0.25' }), numField('y', 'y', U.num(y), 'cm', { step: '0.25' }),
-        ...(n.x == null ? [note(t('editor.uml.help.position', 'Its position in the code is not one the drawing reads. Moving it writes one.'))] : []),
+        ...(n.x == null ? [note(t('editor.uml.help.position', 'Position unreadable: move it to set one'))] : []),
         ...colours(n),
         field(t('ui.options', 'Options'), 'opts', rest.join(', '), { class: 'mono', placeholder: eg('thick') }),
         actions([{ text: t('editor.uml.deleteKind', 'Delete {kind}', { kind: envName(n.env) || t('editor.uml.env.class', 'Class') }), attrs: { class: 'danger', 'data-ue': 'ndel' } }]),
@@ -840,7 +840,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const rest = oList(n).filter((o: string) => !isOwn(o));
       show(t('editor.uml.note', 'Note'), n.name ? t('editor.uml.named', 'named {name}', { name: n.name }) : t('editor.uml.notLinked', 'not linked'), [
         area(t('ui.text', 'Text'), 'ntext', noteText(n.text), 3, t('editor.uml.aNote', 'A note')),
-        note(t('editor.uml.help.noteLines', 'Each line is a line of the note (written with '), { code: '\\\\' }, t('editor.uml.help.noteLinesEnd', ').')),
+        note(t('editor.uml.help.noteLines', 'Each line is a note line ('), { code: '\\\\' }, t('editor.uml.help.noteLinesEnd', ').')),
         field(t('ui.name', 'Name'), 'nname', n.name, { class: 'mono', placeholder: t('editor.uml.noteNamePh', 'given when a line goes to it') }),
         numField(t('editor.uml.textWidth', 'Text width'), 'tw', U.num(twOf(n)), 'cm', { step: '0.1', min: '0.5' }),
         numField('x', 'x', U.num(n.x), 'cm', { step: '0.25' }), numField('y', 'y', U.num(n.y), 'cm', { step: '0.25' }),
@@ -856,7 +856,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         sel(t('editor.uml.kind', 'Kind'), 'rkind', CMD_KIND[r.cmd], [['association', kindTitle('association')], ['uni', kindTitle('uni')], ['aggregation', t('editor.uml.kindOpt.aggregation', 'Aggregation (open diamond)')], ['composition', t('editor.uml.kindOpt.composition', 'Composition (filled diamond)')], ['inherit', kindTitle('inherit')], ['implement', kindTitle('implement')], ['dependency', kindTitle('dependency')]]),
         ...(assoc ? [end(r.a, 'ra', r.ra, 'ma', r.ma, eg('1'))] : []),
         end(r.b, 'rb', r.rb, 'mb', r.mb, eg('0..*')),
-        ...(r.cmd === 'aggregation' || r.cmd === 'composition' ? [note(t('editor.uml.help.diamond', 'The diamond is at {whole}, the whole; {part} is the part.', { whole: r.a, part: r.b }))] : []),
+        ...(r.cmd === 'aggregation' || r.cmd === 'composition' ? [note(t('editor.uml.help.diamond', 'Whole: {whole} (diamond) · Part: {part}', { whole: r.a, part: r.b }))] : []),
         field(t('ui.options', 'Options'), 'ropts', r.o || '', { class: 'mono', placeholder: eg('dashed') }),
         actions([{ text: t('editor.uml.reverse', 'Reverse Direction'), attrs: { 'data-ue': 'rev' } }, { text: t('ui.delete', 'Delete'), attrs: { class: 'danger', 'data-ue': 'ldel' } }]),
       ]);
@@ -868,7 +868,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       show(drawTitle(dk), `${r.a} → ${r.b || t('editor.uml.aPoint', 'a point')}`, [
         ...(dk === 'line' ? [] : [arrowRow(dk)]),
         field(t('ui.options', 'Options'), 'dopts', r.o || '', { class: 'mono', placeholder: eg('->') }),
-        note(labs === 0 ? t('editor.uml.help.routed', 'Routed in {n} steps; it follows its classes when they move. Change the route and labels in the code.', { n }) : labs === 1 ? t('editor.uml.help.routedLabel', 'Routed in {n} steps with 1 label; it follows its classes when they move. Change the route and labels in the code.', { n }) : t('editor.uml.help.routedLabels', 'Routed in {n} steps with {labels} labels; it follows its classes when they move. Change the route and labels in the code.', { n, labels: labs })),
+        note(labs === 0 ? t('editor.uml.help.routed', 'Routed in {n} steps · Edit route and labels in code', { n }) : labs === 1 ? t('editor.uml.help.routedLabel', 'Routed in {n} steps, 1 label · Edit route and labels in code', { n }) : t('editor.uml.help.routedLabels', 'Routed in {n} steps, {labels} labels · Edit route and labels in code', { n, labels: labs })),
         actions([{ text: t('ui.delete', 'Delete'), attrs: { class: 'danger', 'data-ue': 'ldel' } }]),
       ]);
       return;
@@ -894,8 +894,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     }
     const nc = items().filter((it: any) => it.k === 'class').length;
     renderView(props, FormPanel, { sections: [
-      { ...section(message('editor.uml.title', 'Class diagram'), [note(t('editor.uml.help.diagram', 'Place classes from the left on the grid and drag them to move ('), { kbd: '⌥' }, t('editor.uml.help.diagramRest', ' places freely); their lines follow. Select a class and drag its blue handle to another one for a relation of the kind chosen under Relations. Double-click a class’s name to rename it, an attribute or operation to edit it, or a line to edit its label; drag a line’s label to move it.'))], 'sec'), summary: countText(nc, relCount()) },
-      section(t('editor.commonA.code', 'Code'), [note(t('editor.uml.help.codeFor', 'Written for '), { code: 'pgf-umlcd' }, t('editor.uml.help.macros', '. Its style macros ('), { code: '\\umldrawcolor' }, ', ', { code: '\\umlfillcolor' }, '), ', { code: '\\switchUmlcdSchool' }, t('editor.uml.help.macrosRest', ' and package environments are read and drawn; edit them in the code.'))], 'sec'),
+      { ...section(message('editor.uml.title', 'Class diagram'), [note(t('editor.uml.help.diagram', 'Place classes from the left · Drag: move ('), { kbd: '⌥' }, t('editor.uml.help.diagramRest', ': free) · Drag blue handle to a class: relation (kind under Relations) · Double-click: rename or edit · Drag a line label: move it'))], 'sec'), summary: countText(nc, relCount()) },
+      section(t('editor.commonA.code', 'Code'), [note(t('editor.uml.help.codeFor', 'Written for '), { code: 'pgf-umlcd' }, t('editor.uml.help.macros', '. Style macros ('), { code: '\\umldrawcolor' }, ', ', { code: '\\umlfillcolor' }, '), ', { code: '\\switchUmlcdSchool' }, t('editor.uml.help.macrosRest', ' and package environments: edit in code'))], 'sec'),
     ] });
   }
   const countText = (nc: number, nr: number) => `${nc === 1 ? t('editor.uml.oneClass', '1 class') : t('editor.uml.nClasses', '{n} classes', { n: nc })} · ${nr === 1 ? t('editor.uml.oneRelation', '1 relation') : t('editor.uml.nRelations', '{n} relations', { n: nr })}`;

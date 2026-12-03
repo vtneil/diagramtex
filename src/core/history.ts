@@ -21,6 +21,8 @@ interface Snapshot {
   macros: string;
   /** a Whiteboard file's math font (page.mathFont; a Page file's is in its setup), as JSON */
   mathFont?: string;
+  /** a Classic file's page boundary (page.boundary, its Document's), as JSON */
+  boundary?: string;
 }
 export function createDocumentHistory(state: HistoryState, hooks: {
   syncLinks(): void;
@@ -42,6 +44,7 @@ export function createDocumentHistory(state: HistoryState, hooks: {
     styles: JSON.stringify(state.doc.page?.styles || null),
     macros: JSON.stringify(state.doc.page?.macros || null),
     mathFont: state.doc.kind === 'board' ? JSON.stringify(state.doc.page?.mathFont || null) : undefined,
+    boundary: state.doc.kind !== 'page' && state.doc.kind !== 'board' ? JSON.stringify(state.doc.page?.boundary ?? null) : undefined,
   });
   function begin() {
     if (pending) return;
@@ -78,7 +81,7 @@ export function createDocumentHistory(state: HistoryState, hooks: {
     });
     for (const [id, old] of previous.json) if (!now.json.has(id)) before.push([id, old, positions.get(id)!]);
     const moved = !sameOrder(previous, now);
-    if (before.length || after.length || moved || now.pages !== previous.pages || now.vars !== previous.vars || now.name !== previous.name || now.guides !== previous.guides || now.setup !== previous.setup || now.styles !== previous.styles || now.macros !== previous.macros || now.mathFont !== previous.mathFont) {
+    if (before.length || after.length || moved || now.pages !== previous.pages || now.vars !== previous.vars || now.name !== previous.name || now.guides !== previous.guides || now.setup !== previous.setup || now.styles !== previous.styles || now.macros !== previous.macros || now.mathFont !== previous.mathFont || now.boundary !== previous.boundary) {
       const step: HistoryStep = { before, after, size: 64, t: stamp() };
       if (moved) { step.ib = previous.ids; step.ia = now.ids; step.size += 12 * (previous.ids.length + now.ids.length); }
       if (now.pages !== previous.pages) { step.pb = previous.pages; step.pa = now.pages; }
@@ -89,6 +92,7 @@ export function createDocumentHistory(state: HistoryState, hooks: {
       if (now.styles !== previous.styles) { step.yb = previous.styles; step.ya = now.styles; step.size += previous.styles.length + now.styles.length; }
       if (now.macros !== previous.macros) { step.mb = previous.macros; step.ma = now.macros; step.size += previous.macros.length + now.macros.length; }
       if (now.mathFont !== previous.mathFont) { step.fb = previous.mathFont; step.fa = now.mathFont; }
+      if (now.boundary !== previous.boundary) { step.bb = previous.boundary; step.ba = now.boundary; }
       for (const entry of [...before, ...after]) step.size += entry[1].length;
       state.undo.push(step); trim(); state.redo = [];
       hooks.changed();
@@ -135,6 +139,8 @@ export function createDocumentHistory(state: HistoryState, hooks: {
     if (macros !== undefined) { const value = JSON.parse(macros); if (value) state.doc.page.macros = value; else delete state.doc.page.macros; }
     const mathFont = back ? step.fb : step.fa;
     if (mathFont !== undefined) { const value = JSON.parse(mathFont); if (value) state.doc.page.mathFont = value; else delete state.doc.page.mathFont; }
+    const boundary = back ? step.bb : step.ba;
+    if (boundary !== undefined) { const value = JSON.parse(boundary); if (value === false) state.doc.page.boundary = false; else delete state.doc.page.boundary; }
     if (base && base.owner === owner()) {
       for (const id of fromIds) if (!toMap.has(id)) base.json.delete(id);
       for (const [id, json] of toMap) base.json.set(id, json);
@@ -147,6 +153,7 @@ export function createDocumentHistory(state: HistoryState, hooks: {
       if (styles !== undefined) base.styles = styles;
       if (macros !== undefined) base.macros = macros;
       if (mathFont !== undefined) base.mathFont = mathFont;
+      if (boundary !== undefined) base.boundary = boundary;
     } else base = null;
     const ids = new Set(list.map(s => s.id));
     for (const id of state.sel) if (!ids.has(id)) state.sel.delete(id);

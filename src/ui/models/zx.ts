@@ -1,4 +1,5 @@
 import { runtime as TD } from '../../runtime';
+import { message as msg } from '../../i18n';
 import { layout, fullCode } from '../../domain/zx.ts';
 
 TD.panels = TD.panels || {};
@@ -6,7 +7,7 @@ TD.panels.zx = {
     model(s) {
       const L = layout(s);
       return { kind: 'source' as const, title: "ZX", summary: `${L.R} × ${L.C}`, src: s.src,
-        rows: 7, warnings: L.warnings, helpBefore: "Double-click the diagram to edit it visually. Exported with ", package: `\\usepackage{zx-calculus}`, helpAfter: ".",
+        rows: 7, warnings: L.warnings, helpBefore: msg('model.help.diagram', 'Double-click to edit · Needs '), package: `\\usepackage{zx-calculus}`, helpAfter: "",
         actions: [{"class": "wide primary", "action": "editzx", "label": "Edit ZX…"}, {"class": "wide", "action": "copyzx", "label": "Copy ZX Code"}] };
     },
     apply(s, t) { if (t.dataset.p === 'src') s.src = t.value; return false; },
