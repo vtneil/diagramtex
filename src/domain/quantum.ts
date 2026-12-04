@@ -14,8 +14,8 @@ const QUAD: Record<string, any> = { tiny: 1.361, scriptsize: 1.139, footnotesize
 
 TD.QC_DEFAULT = [
   '\\begin{quantikz}',
-  '\\lstick{\\ket{0}} & \\gate{H} & \\ctrl{1} & \\meter{} \\\\',
-  '\\lstick{\\ket{0}} & & \\targ{} & \\meter{}',
+  '\\lstick{$\\ket{0}$} & \\gate{H} & \\ctrl{1} & \\meter{} \\\\',
+  '\\lstick{$\\ket{0}$} & & \\targ{} & \\meter{}',
   '\\end{quantikz}',
 ].join('\n');
 

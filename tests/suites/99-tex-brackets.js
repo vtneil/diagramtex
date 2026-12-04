@@ -48,3 +48,26 @@ T.test('block editor code pane: brackets coloured while it has focus', async () 
     T.ok(ov && ov.querySelector('.tx-b0') && ov.textContent === code.value + '\n', 'its brackets are coloured, its text the same');
   } finally { document.activeElement?.blur(); document.querySelector('#graphModal [data-ge="done"]')?.click(); } // Done closes it; TD.graphEditor.close only undocks it from Quick
 });
+
+T.test('maths highlighting: a formula broken over lines by an environment is read whole, as it is drawn', async () => {
+  const src = '(1) $ab$: x\n(2) $\\displaystyle f=\\begin{cases}\n  x & \\text{if } a\\\\\n  1 & b\n\\end{cases}$, e.g., $dd$';
+  const ta = document.createElement('textarea');
+  ta.dataset.tx = 'text'; ta.value = src; ta.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:200px';
+  document.body.append(ta);
+  try {
+    ta.focus();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const ov = ta.nextElementSibling;
+    T.ok(ov && ov.classList.contains('tx-hl') && ov.textContent === src + '\n', 'the copy holds the text as it is');
+    // each green run, and what is left ink
+    const green = [...ov.querySelectorAll('.tx-m')].map((e) => e.textContent).join('|');
+    T.ok(green.includes('$dd$'), 'the formula after \\end{cases} is green: ' + green);
+    T.ok(!green.includes('e.g.'), 'the text between them is not: ' + green);
+    T.ok(!green.includes('if '), '\\text{…} in the environment stays text: ' + green);
+    const joined = green.replace(/\|/g, ''); // (the environment's runs are its own, beside the formula's)
+    T.ok(joined.includes('$\\displaystyle f=\\begin{cases}') && joined.includes('\\end{cases}$'), 'both ends of the formula are green: ' + green);
+    const at = (s) => TD.texMath.inMath(src, src.indexOf(s));
+    T.ok(!at(', e.g.'), 'after the closing $: text');
+    T.ok(at('d$') && at('x & '), 'in $dd$ and in the environment: maths');
+  } finally { ta.blur(); ta.remove(); }
+});

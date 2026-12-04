@@ -1,6 +1,6 @@
 import { runtime as TD } from '../../runtime';
 import { bracketMarks, bracketHtml } from '../tex-brackets';
-import { envClose, isMathEnv } from '../../core/tex-envs';
+import { envClose, isMathEnv, logicalLinesAt } from '../../core/tex-envs';
 // Maths highlighting in the LaTeX text fields: $…$, $$…$$ and \[…\] show in the maths green, as in a
 // LaTeX editor. A field can't colour its own text, so while it has focus a copy of its text is laid
 // over it (same box, font and scroll, pointer-transparent) and the field's own text goes transparent;
@@ -70,7 +70,13 @@ import { envClose, isMathEnv } from '../../core/tex-envs';
     if (!parts.length) return spans(line);
     let masked = line;
     for (const [s, e] of parts) masked = masked.slice(0, s) + ' '.repeat(e - s) + masked.slice(e);
-    const out = spans(masked);
+    // a $…$ round an environment is cut round it: the environment's own spans keep its \text{…} as text
+    const out: any[] = [];
+    for (const sp of spans(masked)) {
+      let a = sp[0];
+      for (const [s, e] of parts) if (s < sp[1] && e > a) { if (s > a) out.push([a, s]); a = Math.max(a, e); }
+      if (a < sp[1]) out.push(sp.length > 2 ? [a, sp[1], true] : [a, sp[1]]);
+    }
     for (const [s, e] of parts) for (const [x, y] of spans(line.slice(s, e), true)) out.push([s + x, s + y]);
     return out.sort((a: any, b: any) => a[0] - b[0]);
   }
@@ -82,9 +88,19 @@ import { envClose, isMathEnv } from '../../core/tex-envs';
       const sp = spans(text.slice(Math.max(s, text.lastIndexOf('\n', pos - 1) + 1), pos), true);
       return !!(sp.length && sp[sp.length - 1][2]);
     }
-    const sp = spans(text.slice(text.lastIndexOf('\n', pos - 1) + 1, pos), math);
+    const from = math ? text.lastIndexOf('\n', pos - 1) + 1 : rowStart(text, pos);
+    const sp = math ? spans(text.slice(from, pos), true) : lineSpans(text.slice(from, pos), from, envRanges(text));
     return !!(sp.length && sp[sp.length - 1][2]);
   }
+  // The rows the renderer draws (logicalLinesAt): lines an environment, $$…$$ or \[…\] runs over are one, so a $ after
+  // \end{cases} on a later line closes the formula opened before \begin{cases}. As [start, end) offsets in the text.
+  function rows(text: string): [number, number][] {
+    const lines = text.split('\n'), starts: number[] = [];
+    for (let i = 0, a = 0; i < lines.length; i++) { starts.push(a); a += lines[i].length + 1; }
+    const firsts = logicalLinesAt(text).map((l) => l.at);
+    return firsts.map((k, j) => [starts[k], j + 1 < firsts.length ? starts[firsts[j + 1]] - 1 : text.length]);
+  }
+  const rowStart = (text: string, pos: number) => { let a = 0; for (const [s] of rows(text)) if (s <= pos) a = s; return a; };
 
   // Quantum circuit code (quantikz): what LaTeX sets as maths. quantikz cells are tikz-cd cells, so a
   // gate's text, \push, the meter and phase labels and bare text in a cell are maths; stick, slice and
@@ -160,9 +176,13 @@ import { envClose, isMathEnv } from '../../core/tex-envs';
     const marks = bracketMarks(text);
     if (qc === true) return paint(text, qcSpans(text), marks) + '\n';
     // line by line, each at its place in the whole (brackets nest across lines); a trailing newline still gets its line
-    let base = 0;
-    const envs = qc === 'all' ? [] : envRanges(text);
-    return text.split('\n').map((line) => { const h = paint(line, qc === 'all' ? (line ? spans(line, true) : []) : lineSpans(line, base, envs), marks, base); base += line.length + 1; return h; }).join('\n') + '\n';
+    if (qc === 'all') {
+      let base = 0;
+      return text.split('\n').map((line) => { const h = paint(line, line ? spans(line, true) : [], marks, base); base += line.length + 1; return h; }).join('\n') + '\n';
+    }
+    // row by row (rows: a formula broken over lines by an environment is read whole)
+    const envs = envRanges(text);
+    return rows(text).map(([s, e]) => { const row = text.slice(s, e); return paint(row, lineSpans(row, s, envs), marks, s); }).join('\n') + '\n';
   }
 
   // ----- the overlay -----

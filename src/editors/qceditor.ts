@@ -17,6 +17,7 @@ import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
 import { editorStage, fitView } from './editor-stage';
 import { keepComments } from './keep-comments';
+import { aroundSize } from './math-label';
 import { onLabelFontsChange } from '../domain/label-image';
 // Quantum circuit editor: the overlay that opens on a Quantum block. A palette of quantikz elements,
 // the circuit drawn by the canvas renderer over a grid of cells (wires × steps) where elements are
@@ -125,8 +126,8 @@ import { onLabelFontsChange } from '../domain/label-image';
       ['metercw', 'Meter to classical', [[0, '\\metercw{}']]], ['measure', 'Measurement', [[0, '\\measure{x}']]], ['trash', 'Discard', [[0, '\\trash{}']]],
     ]],
     ['Labels', [
-      ['ket0', 'Input |0⟩', [[0, '\\lstick{\\ket{0}}']]], ['lstick', 'Input label', [[0, '\\lstick{\\ket{\\psi}}']]], ['rstick', 'Output label', [[0, '\\rstick{\\ket{\\psi}}']]],
-      ['mid', 'Middle label', [[0, '\\midstick{\\ket{0}}']]], ['push', 'Text', [[0, '\\push{a}']]],
+      ['ket0', 'Input |0⟩', [[0, '\\lstick{$\\ket{0}$}']]], ['lstick', 'Input label', [[0, '\\lstick{$\\ket{\\psi}$}']]], ['rstick', 'Output label', [[0, '\\rstick{$\\ket{\\psi}$}']]],
+      ['mid', 'Middle label', [[0, '\\midstick{$\\ket{0}$}']]], ['push', 'Text', [[0, '\\push{a}']]],
       ['inputD', 'Input (D)', [[0, '\\inputD{0}']], null, '\\inputD{0} & &'], ['ebit', 'Entangled pair', [[0, '\\makeebit{}'], [1, '']], null, '\\makeebit{} & & \\\\ & &'],
     ]],
     ['Wires', [
@@ -950,6 +951,15 @@ import { onLabelFontsChange } from '../domain/label-image';
   // A floating box under the element (TD.input.popup): LaTeX or MathLive, as the Text input setting says.
   // Enter, Esc or clicking away finishes; the whole edit is one undo step.
   const MATH_LABEL = new Set(['gate', 'phase', 'qwbundle', 'push', 'meter', 'metercw', 'meterD', 'inputD', 'measure', 'measuretab', 'phantomgate', 'hphantomgate', 'ghost']); // set as maths by quantikz; the rest are text
+  // A stick's label is text to quantikz, but nearly always a state: one that is empty or all one $…$ is edited as maths
+  // and written back in $…$ (a size switch before it: math-label.ts); anything else as the text it is
+  const STICK = new Set(['lstick', 'rstick', 'midstick']);
+  const stickMath = (t: string): string | null => {
+    if (/\\\\/.test(String(t || ''))) return null; // several lines: as text
+    let all = true;
+    const shown = aroundSize(String(t || '').trim(), (r) => { if (!r) return ''; const m = /^\$([^$]*)\$$/.exec(r); if (!m) all = false; return m ? m[1] : r; });
+    return all ? shown : null;
+  };
   let L: any = null; // { r, c, pop }
   function editLabel(r: any, c: any) {
     const cell = at(r, c), m = cell && !cell.opaque && mainOf(cell);
@@ -957,10 +967,11 @@ import { onLabelFontsChange } from '../domain/label-image';
     closeLabel();
     begin();
     const me: any = (L = { r, c });
+    const inner = STICK.has(m.name) ? stickMath(m.a[0]) : null, asMath = inner !== null;
     me.pop = TD.input.popup(stage, {
-      text: m.a[0] || '', math: MATH_LABEL.has(m.name), bare: true,
+      text: asMath ? inner : m.a[0] || '', math: asMath || MATH_LABEL.has(m.name), bare: true,
       at: () => labelAt(r, c),
-      onInput: (v: any) => { m.a[0] = v; cell.dirty = true; draw(); renderProps(); },
+      onInput: (v: any) => { m.a[0] = asMath ? aroundSize(String(v).trim(), (x) => (x.trim() ? `$${x.trim()}$` : '')) : v; cell.dirty = true; draw(); renderProps(); },
       onDone: () => { if (L === me) L = null; commit(); draw(); renderProps(); },
     });
     return true;

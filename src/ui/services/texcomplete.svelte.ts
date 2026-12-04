@@ -139,11 +139,11 @@ import { envLayout, unendedEnv } from '../../core/tex-envs';
     ['ground', '\\ground{}', '& \\ground{}'],
   ]);
   qadd('Label', [
-    ['lstick', '\\lstick{|}', '\\lstick{\\ket{0}} &'],
+    ['lstick', '\\lstick{$|$}', '\\lstick{$\\ket{0}$} &'],
     ['lstick[wires]', '\\lstick[|]{}', '\\lstick[2]{$\\psi$} & \\\\ &'],
-    ['rstick', '\\rstick{|}', '& \\rstick{\\ket{0}}'],
+    ['rstick', '\\rstick{$|$}', '& \\rstick{$\\ket{0}$}'],
     ['push', '\\push{|}', '& \\push{x} &'],
-    ['midstick', '\\midstick{|}', '& \\midstick{x} &'],
+    ['midstick', '\\midstick{$|$}', '& \\midstick{$x$} &'],
     ['ket', '\\ket{|}', null, '\\ket{0}'],
     ['bra', '\\bra{|}', null, '\\bra{0}'],
   ]);

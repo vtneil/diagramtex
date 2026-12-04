@@ -128,3 +128,14 @@ T.test('text styles: a group or command round a formula in text holds it ({$x$},
   T.ok(/font-weight:bold[^']*'>a <span[^>]*katex[\s\S]* b<\/span>/.test(b), 'the bold runs round the formula: ' + b.slice(0, 200));
   T.eq(TD.importLatex('\\begin{tikzpicture}\\node {\\small{$S$}};\\end{tikzpicture}').blocks.flatMap((x) => x.shapes)[0].text, '$S$', '\\small{…}: the size, and the text without its group');
 });
+
+T.test('text styles: a formula at a size whose MathML nests empty elements in a token (\\mathrel{\\perp\\!\\!\\!\\perp}) keeps the rest of the text out of it', () => {
+  const src = 'a $X\\mathrel{\\perp\\!\\!\\!\\perp} Y$\nb $c$ d';
+  for (const size of ['small', 'normalsize']) {
+    const h = TD.textBox(src, { size, tw: 300 }).html, div = document.createElement('div');
+    div.innerHTML = h;
+    T.eq(div.querySelectorAll(':scope > div').length, 2, `${size}: both lines are lines`);
+    T.ok(div.querySelectorAll(':scope > div')[1].textContent.startsWith('b'), `${size}: the second line is not held by the formula`);
+    T.ok(!/<m[a-z]+\b[^<>]*\/>/.test(h), `${size}: no self-closed MathML element`);
+  }
+});

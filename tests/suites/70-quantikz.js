@@ -379,3 +379,38 @@ T.test('quantikz editor: label offset sliders update code and preview with undo'
     } finally { q('[data-qe="done"]').click(); }
   }
 });
+
+T.test('quantikz editor: a stick label is maths by default (the palette writes $…$, its box opens as maths and writes $…$ back); one in text stays text', async () => {
+  T.ok(/\\lstick\{\$\\ket\{0\}\$\}/.test(TD.QC_DEFAULT), 'the default circuit: ' + TD.QC_DEFAULT);
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  TD.qcEditor.open(qc(wrap('\\lstick{$\\ket{0}$} & \\gate{H} \\\\\n\\lstick{in} & ')), () => {});
+  await new Promise((r) => setTimeout(r, 300));
+  const stage = [...document.querySelectorAll('#qcModal svg')].sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return B.width * B.height - A.width * A.height; })[0];
+  const code = () => document.querySelector('#qcModal .cz-code textarea').value;
+  // the input labels, top to bottom (the leftmost of each wire)
+  const sticks = () => { const all = [...stage.querySelectorAll('image.svg-label, foreignObject')].map((i) => i.getBoundingClientRect()), x0 = Math.min(...all.map((r) => r.x)); return all.filter((r) => r.x < x0 + 20).sort((a, b) => a.y - b.y); };
+  const labels = sticks();
+  // (a double-click: two presses in quick succession, as the editor reads them)
+  const open = async (r) => {
+    const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, bubbles: true, pointerId: 1 };
+    for (let k = 0; k < 2; k++) { stage.dispatchEvent(new PointerEvent('pointerdown', at)); stage.dispatchEvent(new PointerEvent('pointerup', at)); }
+    await frame();
+    return document.querySelector('.td-pop-ta:not(.leaving)');
+  };
+  const close = async (box) => { box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await frame(); };
+  try {
+    T.eq(labels.length, 2, 'both input labels are drawn');
+    let box = await open(labels[0]);
+    if (!box) return; // the MathLive editor
+    T.eq(box.value, '\\ket{0}', 'the stick opens as its maths, without the $');
+    box.value = '\\small \\ket{1}'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();
+    T.ok(code().includes('\\lstick{\\small $\\ket{1}$}'), 'written back in $…$, a size switch before it: ' + code());
+    await close(box);
+    await new Promise((r) => setTimeout(r, 400)); // (redrawn at the new label's size)
+    box = await open(sticks()[1]);
+    T.ok(box && box.value === 'in', 'a stick in text opens as its text: ' + box?.value);
+    box.value = 'end'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();
+    T.ok(code().includes('\\lstick{end}'), 'and stays text: ' + code());
+    await close(box);
+  } finally { document.querySelector('#qcModal [data-qe="done"]')?.click(); await frame(); }
+});

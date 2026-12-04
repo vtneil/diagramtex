@@ -78,8 +78,8 @@
    The box and the formula's own boxes are half the text's size (--td-lh0): inside the text's line, so they don't change
    it (KaTeX's 1.2 of 10pt sits lower on the line and deepens it; WebKit shrinks a formula whose boxes have none) */
 .td-msz,.td-msz>.katex,.td-msz>.katex>.katex-html{line-height:var(--td-lh0)}
-.td-msz>.katex>.katex-html>.base{line-height:var(--td-lh)}
-.td-msz>.katex>.katex-html>.base>*{line-height:1.2}
+.td-msz>.katex>.katex-html>.katex-base{line-height:var(--td-lh)}
+.td-msz>.katex>.katex-html>.katex-base>*{line-height:1.2}
 /* A formula's box starts where its pen starts. WebKit makes a box as wide as the furthest thing in it, past where a
    negative kern brings the pen back (an array's @{…}), and would centre the formula in the slack */
 .katex .katex-base{text-align:left}

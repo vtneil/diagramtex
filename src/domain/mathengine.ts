@@ -207,8 +207,13 @@ import { escapeHtml } from '../core/html';
     try { if (ids.length) { TD.clearPendingTextCache?.(ids); for (const fn of progress) fn(ids); } } finally { if (!queue.pending && !viewWork.size) transitioning = false; updateNote(); }
   });
   const resultKey = (e: string, source: string, display: boolean, f = font) => e + ':' + JSON.stringify([source, display, docKey, ...(e === 'temml' && f !== 'cm' ? [f] : [])]);
+  // KaTeX's MathML writes empty elements self-closed (<mspace width="…"/>). Inside a token element (<mo>, <mi>: a
+  // relation built of others, \mathrel{\perp\!\!\!\perp} at a size, nests them) the HTML parser reads tags as HTML,
+  // where /> closes nothing: the element would hold the rest of the text, hidden with the MathML. Closed explicitly.
+  const closeEmpty = (html: string) => html.replace(/<(m[a-z]+|none)\b([^<>]*?)\s*\/>/g, '<$1$2></$1>');
   function markup(e: string, result: { html: string; error?: string }, prepared: string, display: boolean) {
     if (preludeText) result = { ...result, html: result.html.replace(preludeText, '') };
+    if (e === 'katex') result = { ...result, html: closeEmpty(result.html) };
     return languageNeutral(e === 'temml' && !result.error
       ? `<span class="td-math${display ? ' td-math-display' : ''}" role="math" aria-label="${esc(prepared)}">${result.html}</span>` : result.html);
   }
