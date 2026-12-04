@@ -49,7 +49,9 @@ T.test('robustness: tikz import regexes, loops, macros and arcs', () => {
 
 T.test('robustness: deep nesting does not overflow the stack', () => {
   quick('50k braces in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) ' + '{'.repeat(50000) + '\\end{tikzpicture}'));
-  quick('50k declarations in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) {' + '\\bf '.repeat(50000) + 'x};\\end{tikzpicture}'));
+  // (past the nesting limit the rest is drawn as typed, 50k words: laying those out with TeX's word spacing is what
+  // takes the time, near a second on a CI runner's WebKit)
+  quick('50k declarations in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) {' + '\\bf '.repeat(50000) + 'x};\\end{tikzpicture}'), 2000);
   quick('5k nested environments', () => imp('\\begin{tikzpicture}' + '\\begin{pgfonlayer}{a}'.repeat(5000) + '\\draw (0,0)--(1,1);' + '\\end{pgfonlayer}'.repeat(5000) + '\\end{tikzpicture}'), 2000);
   quick('20k nested scopes', () => imp('\\begin{tikzpicture}' + '\\begin{scope}'.repeat(20000) + '\\draw (0,0)--(1,1);' + '\\end{scope}'.repeat(20000) + '\\end{tikzpicture}'), 2000);
   quick('forest 20k deep', () => TD.ft.layout({ type: 'forest', x: 0, y: 0, src: '\\begin{forest}' + '['.repeat(20000) + 'a' + ']'.repeat(20000) + '\\end{forest}' }));
