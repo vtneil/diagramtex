@@ -264,8 +264,8 @@ const getKey = (str: any, key: any) => { const l = keyvals(str).filter((x) => x.
 const UNITS: Record<string, any> = { pt: 1, bp: 72.27 / 72, mm: 2.84528, cm: 28.4528, in: 72.27, pc: 12, dd: 1.07, cc: 12.84, sp: 1 / 65536, em: EM, ex: EX };
 const REGS: Record<string, any> = { baselineskip: 12, linewidth: 345, textwidth: 345, columnwidth: 345, hsize: 345, parindent: 15, fboxsep: 3, tabcolsep: 6 };
 // TeX's 5pt to 9pt design faces are wider than 10pt type scaled down (cmr5 by about a third): for measured text
-const DESIGN: Record<number, number> = { 5: 1.34, 6: 1.24, 7: 1.14, 8: 1.08, 9: 1.04 };
-const design = (size: number) => DESIGN[Math.round(size)] || 1;
+// (TD.designWidth, shared with every text; here the sizes are numbers, which textBox doesn't widen)
+const design = (size: number) => (Math.round(size) < 10 ? TD.designWidth(Math.round(size)) : 1);
 // ctx: a field's settings (its bit width, its box's width for \width), and inside: the environment's body, where
 // bytefield's \openup -1pt leaves \baselineskip at 11pt (12pt in the environment's options)
 function len(t: any, ctx?: any) : any {

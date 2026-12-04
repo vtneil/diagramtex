@@ -529,33 +529,13 @@ function baseOff(st: any) {
   }
   return v;
 }
-// TeX's space factor: in text, a space after : . ? or ! (a full stop not after a capital) gets the font's extra
-// space too, 1.11pt at 10pt (\nonfrenchspacing). Only for measuring and drawing; the code keeps what was typed.
-// Not inside a {…} group: the space is drawn as $\kern$, and maths there would cut the group in two, its second half
-// shown with its closing braces (an object's \underline{\textbf{obj : Class}} wrapped to two lines).
-function sf(t: string) {
-  let depth = 0;
-  return String(t).split(/(\$[^$]*\$)/).map((p, i) => {
-    if (i % 2) return p;
-    let out = '';
-    for (let k = 0; k < p.length; k++) {
-      const c = p[k];
-      out += c;
-      if (c === '\\') { out += p[++k] ?? ''; continue; }
-      if (c === '{') depth++;
-      else if (c === '}') depth = Math.max(0, depth - 1);
-      else if (!depth && /\s/.test(p[k + 1] || '') && (/[:?!]/.test(c) || (c === '.' && k > 0 && !/[A-Z]/.test(p[k - 1])))) out += '$\\kern1.11pt$';
-    }
-    return out;
-  }).join('');
-}
 const lineH = () => TD.textBox('X', TEXT).h;
 // a line of text set in a box `tw` pt wide: its width (pt), the lines it wraps to, and how to draw it
 function setLine(t: string, tw: number, st: any = {}) {
   const S = { ...TEXT, ...st };
-  const b = TD.textBox(sf(t), S), w = Math.max(0, b.w - 2) * K;
+  const b = TD.textBox(t, S), w = Math.max(0, b.w - 2) * K;
   if (w <= tw + 0.5 || !/\s/.test(t.trim())) return { t, w, n: 1, st: S, ...hd(t) };
-  const W = { ...S, tw: tw * PT, align: 'left' }, bw = TD.textBox(sf(t), W);
+  const W = { ...S, tw: tw * PT, align: 'left' }, bw = TD.textBox(t, W);
   return { t, w: tw, n: Math.max(1, Math.round(bw.h / lineH())), st: W, ...hd(t) };
 }
 
@@ -596,7 +576,7 @@ function build(src: any) {
   let pkg: any = null, idx = -1;
   const text = (t: string, st: any, color: string, x: number, y: number, align: string, w: number) => {
     // x: the left of the line (align left) or its middle (centre); y: its first baseline
-    const b = TD.textBox(sf(t), st), base = baseOff(st);
+    const b = TD.textBox(t, st), base = baseOff(st);
     const cx = align === 'left' ? x * PT + (st.tw ? b.w / 2 : (b.w - 2) / 2) : x * PT;
     texts.push({ t, st, color, x: cx, y: -y * PT - base + b.h / 2, b, w });
   };
@@ -859,11 +839,11 @@ function build(src: any) {
   }
   // package names and labels as text
   for (const p of pkgs) if (p.text) {
-    const b = TD.textBox(sf(p.text.t), p.text.st);
+    const b = TD.textBox(p.text.t, p.text.st);
     texts.push({ t: p.text.t, st: p.text.st, color: p.text.color, x: X(p.text.x) + (b.w - 2) / 2, y: Y(p.text.base) - baseOff(p.text.st) + b.h / 2, b });
   }
   for (const L of lines) for (const lb of L.labels) {
-    const b = TD.textBox(sf(lb.t), lb.st);
+    const b = TD.textBox(lb.t, lb.st);
     texts.push({ t: lb.t, st: lb.st, color: lb.color, x: X(lb.x), y: Y(lb.base) - baseOff(lb.st) + b.h / 2, b, ...(lb.rot ? { rot: lb.rot, rc: [X(lb.x), Y(lb.cy)] } : {}) });
   }
   return { M, nodes, boxes, rules, texts, lines, under, over, pkgs, paths, tips, warnings, empty, grid, bb0, bb: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } };
@@ -957,7 +937,7 @@ function draw(s: any, ctx: any) {
   for (const r of Lo.rules) out += `<path d="M${X(r.x1)},${Y(r.y)}L${X(r.x2)},${Y(r.y)}" stroke="${r.S.draw ? TD.css(r.S.draw) : 'none'}" stroke-width="${r2(r.S.lw * PT)}"/>`;
   for (const w of Lo.over) out += lineSvg(w, ctx, ink);
   for (const t of Lo.texts) {
-    const svg = TD.textSvg(sf(t.t), t.st, t.color || '#000000', t.x, t.y, ctx);
+    const svg = TD.textSvg(t.t, t.st, t.color || '#000000', t.x, t.y, ctx);
     out += t.rot ? `<g transform="rotate(${r2(-t.rot)} ${r2(t.rc[0])} ${r2(t.rc[1])})">${svg}</g>` : svg;
   }
   const bb = Lo.bb;
@@ -1021,8 +1001,8 @@ function libsOf(src: any) {
 function fitWidth(c: any) {
   const ls = [c.env === 'object' && c.instanceOf != null ? `\\underline{\\textbf{${c.name} : ${c.instanceOf}}}` : `\\textbf{${c.name}}`, ...(STEREO[c.env] ? [`$<<$${STEREO[c.env]}$>>$`] : []), ...c.attrs, ...c.ops.map((o: any) => o.t)];
   let w = 0;
-  c.ops.forEach((o: any) => { if (o.n === '0') w = Math.max(w, (TD.textBox(sf(o.t), { ...TEXT, italic: true }).w - 2) * K); });
-  for (const t of ls) w = Math.max(w, (TD.textBox(sf(t), TEXT).w - 2) * K);
+  c.ops.forEach((o: any) => { if (o.n === '0') w = Math.max(w, (TD.textBox(o.t, { ...TEXT, italic: true }).w - 2) * K); });
+  for (const t of ls) w = Math.max(w, (TD.textBox(t, TEXT).w - 2) * K);
   return Math.max(1.5, Math.ceil((w + 2) / CMPT * 10) / 10);
 }
 

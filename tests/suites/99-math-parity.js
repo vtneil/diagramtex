@@ -1,5 +1,5 @@
 // Formulas drawn as LaTeX draws them (src/domain/mathengine.ts, math-rewrite.ts, src/core/doc-macros.ts and the
-// script-size faces in public/vendor/katex/katex-scripts.css). The numbers below are pdfLaTeX's (TeX Live 2026,
+// script-size faces in public/vendor/katex/katex-scripts-td2.css). The numbers below are pdfLaTeX's (TeX Live 2026,
 // article 10pt, amsmath, mathtools, physics, stmaryrd, xcolor, xparse, array): \setbox0\hbox{$…$} and its \wd, in pt.
 {
   const wd = (f) => (TD.textBox('$' + f + '$', { size: 'normalsize' }).w - 2) * TD.PT_PER_PX; // 2px of slack round the glyphs

@@ -5,7 +5,7 @@
 // fallback for HTML export fonts) pass straight through.
 // Bump CACHE when the file list below changes; stale caches are deleted on activate. (This literal is for the
 // dev server only: scripts/build.js names dist/sw.js's cache after a hash of everything it precaches.)
-const CACHE = 'diagramtex-v153';
+const CACHE = 'diagramtex-v155';
 const SLOW_MS = 4000;
 // The in-browser pdfLaTeX (tex/: the engine and its TeX Live bundle) is not precached: it is downloaded the first time
 // someone compiles, into a cache of its own that a deploy doesn't clear. The bundle's chunks are named after their
@@ -81,16 +81,36 @@ const PRECACHE = [
     'vendor/katex/fonts/KaTeX_Size4-Regular.woff2',
     'vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2',
     'vendor/katex/fonts/TDScript_Caligraphic5-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Caligraphic6-Regular.woff2',
     'vendor/katex/fonts/TDScript_Caligraphic7-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Caligraphic8-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Caligraphic9-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Main12-Bold.woff2',
+    'vendor/katex/fonts/TDScript_Main12-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Main12-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Main17-Regular.woff2',
     'vendor/katex/fonts/TDScript_Main5-Bold.woff2',
     'vendor/katex/fonts/TDScript_Main5-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Main6-Bold.woff2',
+    'vendor/katex/fonts/TDScript_Main6-Regular.woff2',
     'vendor/katex/fonts/TDScript_Main7-Bold.woff2',
+    'vendor/katex/fonts/TDScript_Main7-Italic.woff2',
     'vendor/katex/fonts/TDScript_Main7-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Main8-Bold.woff2',
+    'vendor/katex/fonts/TDScript_Main8-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Main8-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Main9-Bold.woff2',
+    'vendor/katex/fonts/TDScript_Main9-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Main9-Regular.woff2',
+    'vendor/katex/fonts/TDScript_Math12-Italic.woff2',
     'vendor/katex/fonts/TDScript_Math5-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Math6-Italic.woff2',
     'vendor/katex/fonts/TDScript_Math7-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Math8-Italic.woff2',
+    'vendor/katex/fonts/TDScript_Math9-Italic.woff2',
     'vendor/katex/katex.min.css',
-    'vendor/katex/katex-scripts.css',
-    'vendor/katex/katex-td2.min.js',
+    'vendor/katex/katex-scripts-td2.css',
+    'vendor/katex/katex-td3.min.js',
     'vendor/katex/contrib/mhchem.min.js',
     'vendor/temml/Temml-Latin-Modern.css',
     'vendor/temml/Temml.woff2',

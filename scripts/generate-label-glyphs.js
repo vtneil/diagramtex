@@ -5,7 +5,7 @@ const path = require('path');
 const fontkit = require('fontkit');
 const root = path.resolve(__dirname, '..');
 // KaTeX's faces, then TeX's script-size faces (copies of KaTeX's with the 7pt and 5pt glyphs: scripts/generate-script-fonts.py)
-const css = ['katex.min.css', 'katex-scripts.css'].map(file => fs.readFileSync(path.join(root, 'public/vendor/katex', file), 'utf8')).join('\n');
+const css = ['katex.min.css', 'katex-scripts-td2.css'].map(file => fs.readFileSync(path.join(root, 'public/vendor/katex', file), 'utf8')).join('\n');
 const fonts = {}, copyrights = new Set();
 // a face that is another face's file (aliases), or a copy of one with some glyphs replaced (derived: only those kept)
 const byFile = {}, aliases = {}, derived = {};
@@ -36,7 +36,7 @@ for (const match of css.matchAll(/@font-face\s*\{[^}]*\}/g)) {
       glyphs[glyph.id] = [glyph.advanceWidth, glyph.path.toSVG(), ...[b.minX, b.minY, b.maxX, b.maxY].map(bound)];
     }
   }
-  const baseKey = key.replace(/^TDScript_([A-Za-z]+)\d\|/, 'KaTeX_$1|'), base = fonts[baseKey];
+  const baseKey = key.replace(/^TDScript_([A-Za-z]+)\d+\|/, 'KaTeX_$1|'), base = fonts[baseKey];
   if (base && baseKey !== key && JSON.stringify(base.chars) === JSON.stringify(chars) && base.em === font.unitsPerEm) {
     derived[key] = [baseKey, Object.fromEntries(Object.entries(glyphs).filter(([id, g]) => !same(base.glyphs[id], g)))];
   } else fonts[key] = { em: font.unitsPerEm, chars, glyphs };

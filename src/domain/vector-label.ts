@@ -114,7 +114,7 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
           const usesBundled = !!font && [...run.value].some(char => font.chars[char.codePointAt(0)!] != null);
           if (usesBundled) needsFonts = true;
           const family = usesBundled ? style.fontFamily : style.fontFamily.replace(/\bKaTeX_\w+\s*,\s*/g, '') || 'serif';
-          parts.push(`<text x="0" y="0" transform="translate(${x} ${y}) scale(${mirrored ? -1 : 1} 1)" fill="${esc(style.color)}" style="font-family:${esc(family)};font-size:${size}px;font-weight:${style.fontWeight};font-style:${style.fontStyle};font-variant:${style.fontVariant};text-decoration:${decoration};white-space:pre">${esc(run.value)}</text>`);
+          parts.push(`<text x="0" y="0" transform="translate(${x} ${y}) scale(${mirrored ? -1 : 1} 1)" fill="${esc(style.color)}" style="font-family:${esc(family)};font-size:${size}px;font-weight:${style.fontWeight};font-style:${style.fontStyle};font-variant:${style.fontVariant};text-decoration:${decoration};word-spacing:${style.wordSpacing};white-space:pre">${esc(run.value)}</text>`);
           include(run.rect.left - origin.left, run.rect.top - origin.top, run.rect.width, run.rect.height);
           // Native fallback ink can overhang its allocation, notably italic
           // system faces. TextMetrics expands the viewport without moving it.

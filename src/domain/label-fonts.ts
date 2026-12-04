@@ -19,15 +19,35 @@ import font16 from '../../public/vendor/katex/fonts/KaTeX_Main-Italic.woff2';
 import font17 from '../../public/vendor/katex/fonts/KaTeX_Size1-Regular.woff2';
 import font18 from '../../public/vendor/katex/fonts/KaTeX_Size2-Regular.woff2';
 import font19 from '../../public/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2';
-// TeX's script sizes (public/vendor/katex/katex-scripts.css)
+// TeX's own designs at each size (public/vendor/katex/katex-scripts-td2.css)
 import font20 from '../../public/vendor/katex/fonts/TDScript_Caligraphic5-Regular.woff2';
-import font21 from '../../public/vendor/katex/fonts/TDScript_Caligraphic7-Regular.woff2';
-import font22 from '../../public/vendor/katex/fonts/TDScript_Main5-Bold.woff2';
-import font23 from '../../public/vendor/katex/fonts/TDScript_Main5-Regular.woff2';
-import font24 from '../../public/vendor/katex/fonts/TDScript_Main7-Bold.woff2';
-import font25 from '../../public/vendor/katex/fonts/TDScript_Main7-Regular.woff2';
-import font26 from '../../public/vendor/katex/fonts/TDScript_Math5-Italic.woff2';
-import font27 from '../../public/vendor/katex/fonts/TDScript_Math7-Italic.woff2';
+import font21 from '../../public/vendor/katex/fonts/TDScript_Caligraphic6-Regular.woff2';
+import font22 from '../../public/vendor/katex/fonts/TDScript_Caligraphic7-Regular.woff2';
+import font23 from '../../public/vendor/katex/fonts/TDScript_Caligraphic8-Regular.woff2';
+import font24 from '../../public/vendor/katex/fonts/TDScript_Caligraphic9-Regular.woff2';
+import font25 from '../../public/vendor/katex/fonts/TDScript_Main12-Bold.woff2';
+import font26 from '../../public/vendor/katex/fonts/TDScript_Main12-Italic.woff2';
+import font27 from '../../public/vendor/katex/fonts/TDScript_Main12-Regular.woff2';
+import font28 from '../../public/vendor/katex/fonts/TDScript_Main17-Regular.woff2';
+import font29 from '../../public/vendor/katex/fonts/TDScript_Main5-Bold.woff2';
+import font30 from '../../public/vendor/katex/fonts/TDScript_Main5-Regular.woff2';
+import font31 from '../../public/vendor/katex/fonts/TDScript_Main6-Bold.woff2';
+import font32 from '../../public/vendor/katex/fonts/TDScript_Main6-Regular.woff2';
+import font33 from '../../public/vendor/katex/fonts/TDScript_Main7-Bold.woff2';
+import font34 from '../../public/vendor/katex/fonts/TDScript_Main7-Italic.woff2';
+import font35 from '../../public/vendor/katex/fonts/TDScript_Main7-Regular.woff2';
+import font36 from '../../public/vendor/katex/fonts/TDScript_Main8-Bold.woff2';
+import font37 from '../../public/vendor/katex/fonts/TDScript_Main8-Italic.woff2';
+import font38 from '../../public/vendor/katex/fonts/TDScript_Main8-Regular.woff2';
+import font39 from '../../public/vendor/katex/fonts/TDScript_Main9-Bold.woff2';
+import font40 from '../../public/vendor/katex/fonts/TDScript_Main9-Italic.woff2';
+import font41 from '../../public/vendor/katex/fonts/TDScript_Main9-Regular.woff2';
+import font42 from '../../public/vendor/katex/fonts/TDScript_Math12-Italic.woff2';
+import font43 from '../../public/vendor/katex/fonts/TDScript_Math5-Italic.woff2';
+import font44 from '../../public/vendor/katex/fonts/TDScript_Math6-Italic.woff2';
+import font45 from '../../public/vendor/katex/fonts/TDScript_Math7-Italic.woff2';
+import font46 from '../../public/vendor/katex/fonts/TDScript_Math8-Italic.woff2';
+import font47 from '../../public/vendor/katex/fonts/TDScript_Math9-Italic.woff2';
 export const fontData: Record<string, string> = {
   'KaTeX_Typewriter-Regular.woff2': font0,
   'KaTeX_AMS-Regular.woff2': font1,
@@ -50,11 +70,31 @@ export const fontData: Record<string, string> = {
   'KaTeX_Size2-Regular.woff2': font18,
   'KaTeX_Caligraphic-Regular.woff2': font19,
   'TDScript_Caligraphic5-Regular.woff2': font20,
-  'TDScript_Caligraphic7-Regular.woff2': font21,
-  'TDScript_Main5-Bold.woff2': font22,
-  'TDScript_Main5-Regular.woff2': font23,
-  'TDScript_Main7-Bold.woff2': font24,
-  'TDScript_Main7-Regular.woff2': font25,
-  'TDScript_Math5-Italic.woff2': font26,
-  'TDScript_Math7-Italic.woff2': font27,
+  'TDScript_Caligraphic6-Regular.woff2': font21,
+  'TDScript_Caligraphic7-Regular.woff2': font22,
+  'TDScript_Caligraphic8-Regular.woff2': font23,
+  'TDScript_Caligraphic9-Regular.woff2': font24,
+  'TDScript_Main12-Bold.woff2': font25,
+  'TDScript_Main12-Italic.woff2': font26,
+  'TDScript_Main12-Regular.woff2': font27,
+  'TDScript_Main17-Regular.woff2': font28,
+  'TDScript_Main5-Bold.woff2': font29,
+  'TDScript_Main5-Regular.woff2': font30,
+  'TDScript_Main6-Bold.woff2': font31,
+  'TDScript_Main6-Regular.woff2': font32,
+  'TDScript_Main7-Bold.woff2': font33,
+  'TDScript_Main7-Italic.woff2': font34,
+  'TDScript_Main7-Regular.woff2': font35,
+  'TDScript_Main8-Bold.woff2': font36,
+  'TDScript_Main8-Italic.woff2': font37,
+  'TDScript_Main8-Regular.woff2': font38,
+  'TDScript_Main9-Bold.woff2': font39,
+  'TDScript_Main9-Italic.woff2': font40,
+  'TDScript_Main9-Regular.woff2': font41,
+  'TDScript_Math12-Italic.woff2': font42,
+  'TDScript_Math5-Italic.woff2': font43,
+  'TDScript_Math6-Italic.woff2': font44,
+  'TDScript_Math7-Italic.woff2': font45,
+  'TDScript_Math8-Italic.woff2': font46,
+  'TDScript_Math9-Italic.woff2': font47,
 };

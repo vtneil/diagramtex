@@ -12,8 +12,8 @@ import { escapeHtml } from '../core/html';
 (function () {
   const KEY = 'diagramtex.engine';
   const ENGINES: Record<string, any> = {
-    katex: { name: 'KaTeX', note: () => t('engine.katex.note', 'Thicker text, better for displays') },
-    temml: { name: 'Temml', note: () => t('engine.temml.note', 'Closer to CMU, better for print') },
+    katex: { name: 'KaTeX', note: () => t('engine.katex.note', 'Recommended') },
+    temml: { name: 'Temml', note: () => t('engine.temml.note', 'Alternative') },
   };
   let engine = 'katex';
   try { const v = localStorage.getItem(KEY); if (v && ENGINES[v]) engine = v; } catch (e: any) { /* storage blocked */ }

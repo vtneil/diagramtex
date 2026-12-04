@@ -266,7 +266,7 @@ function build(s: any) {
   // TeX's em is the font's quad, not its nominal size (cmr12 at \large: 11.75pt, not 12pt): em-based sizes use Q
   const Q = E * (QUAD[st.size] || 1);
   // height + depth of a text box as TeX sets it (KaTeX's strut), rather than the line the canvas reserves for it
-  const inkH = (b: any) => { const m = /katex-strut" style="height:([\d.]+)em/.exec(b.html || ''); return m ? +m[1] * b.px : b.h * 0.8; };
+  const inkH = (b: any) => { const m = /katex-strut" style="height:([\d.]+)em/.exec(b.html || ''); return m ? +m[1] * (b.mathPx || b.px) : b.h * 0.8; };
   const P = parse(s.src);
   // a circuit written for the old quantikz library is built by its rules (tikzlibraryquantikz.code.tex 0.9.8): a wire
   // only where a command draws one, controls and swaps as cells of their own size, classical wires 0.1cm apart

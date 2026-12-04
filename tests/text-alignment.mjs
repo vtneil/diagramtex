@@ -57,7 +57,8 @@ try {
           }
           const lines = [];
           for (const row of rows) {
-            if (!lines.length || row.y > lines.at(-1).at(-1).y + 1) lines.push([]);
+            // (a row of a thin stroke can fall under the colour test: cmmi12's x at \Large has one; lines are ~18px apart)
+            if (!lines.length || row.y > lines.at(-1).at(-1).y + 3) lines.push([]);
             lines.at(-1).push(row);
           }
           assert.equal(lines.length, 2, name + ': both text lines paint');

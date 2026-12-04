@@ -374,7 +374,7 @@ const HK = 0.68;
 // taller by about a constant, taken from an A (6.83pt, no depth); the box sits 0.9pt above the maths
 // axis, where tikz-cd's asymmetrical rectangle puts its centre (A: 8pt above the axis, 6.2pt below).
 const TXT_DY = 1.4, BB_DY = 0.2, LAB_PAD = 1.2; // text lower, drawing within TeX's picture box (whose label nodes keep their inner sep)
-const strutH = (b: any) => { const m = /katex-strut" style="height:([\d.]+)em/.exec(b.html || ''); return m ? +m[1] * b.px : HK * b.h; };
+const strutH = (b: any) => { const m = /katex-strut" style="height:([\d.]+)em/.exec(b.html || ''); return m ? +m[1] * (b.mathPx || b.px) : HK * b.h; };
 // (an end of line in maths is a space, which maths ignores)
 const mathOf = (t: any) => { t = texColors(String(t)); return /\$/.test(t) ? t : `$${t.replace(/\s*\n\s*/g, ' ')}$`; };
 const cached = layoutCache((s: any) => srcKey(s, s.minCell || 0, s.tex?.preamble || ''), (s: any) => build(s));
@@ -428,7 +428,7 @@ function build(s: any, PR?: any) {
     const b = TD.textBox(mathOf(c.t), NORMAL);
     const m = /katex-strut" style="height:([\d.]+)em(?:;vertical-align:(-?[\d.]+)em)?/.exec(b.html || '');
     let ht = 6.83 * PT, dp = 0;
-    if (m) { dp = Math.max(0, -(+m[2] || 0)) * b.px; ht = +m[1] * b.px - dp; }
+    if (m) { const em = b.mathPx || b.px; dp = Math.max(0, -(+m[2] || 0)) * em; ht = +m[1] * em - dp; }
     if (textH != null) ht = textH;
     if (textD != null) dp = textD;
     let up = Math.max(ht, 0) + ISEP - AXIS, down = dp + ISEP + AXIS;

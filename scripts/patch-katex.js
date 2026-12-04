@@ -1,7 +1,7 @@
 // KaTeX with the layout rules where it differs from TeX, made once at maintenance time (like
-// scripts/generate-label-glyphs.js): public/vendor/katex/katex.min.js as published, written to katex-td2.min.js with
+// scripts/generate-label-glyphs.js): public/vendor/katex/katex.min.js as published, written to katex-td3.min.js with
 // these edits of its minified code. Each must match exactly once, so a new KaTeX fails here instead of being half
-// patched. A changed patch gets a new file name (td2 …): vendor files are cached for a year.
+// patched. A changed patch gets a new file name (td3 …): vendor files are cached for a year.
 //
 //   node scripts/patch-katex.js           (--check: fail when the patched file is stale)
 const fs = require('fs');
@@ -51,6 +51,14 @@ const PATCHES = [
   // a single-column aligned or align* (no &) has no gap between columns: KaTeX wrote columnspacing="" in its MathML,
   // which Firefox reports as an error
   ['s.setAttribute("columnspacing",r.trim())', 'r&&s.setAttribute("columnspacing",r.trim())'],
+  // The spaces between atoms of a formula that is all one size or style switch (\\tiny a=b, \\scriptstyle a=b) are worked
+  // out at that size (its mu, from its own cmsy quad) but put outside the switch's box, at the formula's own size: in
+  // TeX they are that size's. A space is made the switched size's length in the outer box's em
+  ['let s=t;if(1===e.length){', 'let s=t;const tdO=t;if(1===e.length){'],
+  ['if(l)return Qe(l,s)}', 'if(l){const g=Qe(l,s);return s.sizeMultiplier!==tdO.sizeMultiplier&&(g.style.marginRight=N(H(l,s)*s.sizeMultiplier/tdO.sizeMultiplier)),g}}'],
+  // A mu is an 18th of the quad of the symbol font at the size: TeX's own cmsy at each size up to 9pt (cmsy8's 1.0625em at
+  // 8pt), cmsy10's 1em from 10pt; KaTeX has three, for 10pt and up, 7pt and 8pt, and 5pt and 6pt
+  ['else if("mu"===e.unit)r=t.fontMetrics().cssEmPerMu;', 'else if("mu"===e.unit)r=[0,1.472241,1.277771,1.170641,1.062515,1.027771][t.size]/18||t.fontMetrics().cssEmPerMu;'],
 ];
 let out = source;
 for (const [from, to, count = 1] of PATCHES) {
@@ -59,8 +67,8 @@ for (const [from, to, count = 1] of PATCHES) {
   out = out.split(from).join(to);
 }
 out = '/*! KaTeX 0.19.1 with DiagramTeX\'s layout patches (scripts/patch-katex.js); see LICENSE */\n' + out;
-const target = path.join(dir, 'katex-td2.min.js');
+const target = path.join(dir, 'katex-td3.min.js');
 if (process.argv.includes('--check')) {
-  if (fs.readFileSync(target, 'utf8') !== out) throw new Error('katex-td2.min.js is stale: run node scripts/patch-katex.js');
+  if (fs.readFileSync(target, 'utf8') !== out) throw new Error('katex-td3.min.js is stale: run node scripts/patch-katex.js');
 } else fs.writeFileSync(target, out);
 console.log(`${PATCHES.length} patches; ${out.length} bytes`);

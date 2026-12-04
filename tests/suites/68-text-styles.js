@@ -23,9 +23,9 @@ T.test('text styles: declarations in prose style the rest of their group and wri
   const nodes = TD.prose.parse(src);
   T.eq(TD.prose.source(nodes, (t) => t), src, 'source round trip');
   const h = TD.textHtml(src);
-  T.ok(/font-weight:bold'>b c</.test(h), 'bold group');
-  T.ok(/font-style:italic'>e <span style='font-style:normal'>f</.test(h), '\\emph inside \\em is upright');
-  T.ok(/font-style:italic'>g</.test(h), 'a top-level declaration runs to the end');
+  T.ok(/font-weight:bold[^']*'>b c</.test(h), 'bold group');
+  T.ok(/font-style:italic[^']*'>e <span style='font-style:normal[^']*'>f</.test(h), '\\emph inside \\em is upright');
+  T.ok(/font-style:italic[^']*'>g</.test(h), 'a top-level declaration runs to the end');
   T.ok(!/tx-warn/.test(TD.textHtml('\\bf x \\it y')), '\\bf and \\it are fine in text');
   T.ok(/tx-warn/.test(TD.textHtml('\\mathbfit{x}')), '\\mathbfit outside $…$ is flagged as maths');
 });
@@ -41,6 +41,23 @@ T.test('text styles: the export loads packages and defines \\mathbfit, \\mathsfi
   T.ok(doc.includes('\\DeclareMathAlphabet{\\mathsfit}'), 'standalone defines \\mathsfit');
   T.ok(!TD.toTikz([label('$x$')]).includes('amsmath'), 'plain maths needs nothing');
   T.tex('text-styles', doc);
+});
+
+T.test('text: \\\\ and \\newline in prose break the line in the preview, and the export gives the node align= for them', () => {
+  const src = 'one \\\\ two \\\\[2pt] three\\newline four $\\begin{pmatrix}a\\\\b\\end{pmatrix}$ \\textbf{five \\\\ six}';
+  T.eq(TD.prose.source(TD.prose.parse(src), (t) => t), src, 'written back as typed');
+  const h = TD.textHtml(src);
+  T.eq((h.match(/<br>/g) || []).length, 4, 'four breaks (not the one inside the matrix): ' + h.slice(0, 300));
+  T.ok(!/\\\\|newline|\[2pt\]/.test(h.replace(/<annotation[\s\S]*?<\/annotation>/g, '').replace(/aria-label="[^"]*"/g, '')), 'none of them shown as typed');
+  T.ok(/one<br>two<br>three<br>four/.test(h), 'the spaces round a break are LaTeX\'s to drop: ' + h.slice(0, 120));
+  const one = TD.textBox('ab', { size: 'normalsize' }), two = TD.textBox('ab \\\\ ab', { size: 'normalsize' });
+  T.ok(two.h > one.h * 1.8 && Math.abs(two.w - one.w) < 0.5, `two lines as wide as one: ${one.w}×${one.h} vs ${two.w}×${two.h}`);
+  T.ok(TD.textBreaks('a \\\\ b') && TD.textBreaks('a\nb') && TD.textBreaks('a \\newline b'), 'a break, a new line or \\newline breaks');
+  T.ok(!TD.textBreaks('$\\begin{matrix}a\\\\b\\end{matrix}$') && !TD.textBreaks('a \\textbackslash b'), 'a \\\\ in maths does not');
+  const shapes = [label('one \\\\ two'), { ...label('$x$ \\\\[3pt] \\textbf{y}'), id: 'b', y: 60 }];
+  const doc = TD.toTikz(shapes, { standalone: true });
+  T.ok(/\\node\[align=center\] at [^{]*\{one \\\\ two\}/.test(doc), 'align=center for the break: ' + doc);
+  T.tex('text-line-breaks', doc);
 });
 
 T.test('math rendering: Temml keeps the entire equation and every matrix cell', async () => {
@@ -108,6 +125,6 @@ T.test('text styles: a group or command round a formula in text holds it ({$x$},
   const plain = TD.textBox('{$x$}', { size: 10 }).html.replace(/<[^>]*>/g, '');
   T.ok(!/\}/.test(plain), 'no stray brace: ' + plain);
   const b = TD.textBox('\\textbf{a $x$ b}', { size: 10 }).html;
-  T.ok(/font-weight:bold'>a <span[^>]*katex[\s\S]* b<\/span>/.test(b), 'the bold runs round the formula: ' + b.slice(0, 200));
+  T.ok(/font-weight:bold[^']*'>a <span[^>]*katex[\s\S]* b<\/span>/.test(b), 'the bold runs round the formula: ' + b.slice(0, 200));
   T.eq(TD.importLatex('\\begin{tikzpicture}\\node {\\small{$S$}};\\end{tikzpicture}').blocks.flatMap((x) => x.shapes)[0].text, '$S$', '\\small{…}: the size, and the text without its group');
 });

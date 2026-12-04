@@ -5458,7 +5458,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         item(uiText('ctx.newFolder', 'New Folder…'), d('newfolder'), { ic: 'folder' }),
         item(uiText('ctx.openFile', 'Open File…'), d('openfile'), { ic: 'open', key: 'Ctrl+O' }), hr,
         item(captions["ui.paste"], d('paste'), { ic: 'paste' }), hr,
-        item(uiText('ctx.exportAll', 'Export All Files…'), d('exportall'), { ic: 'download' }),
+        item(uiText('ctx.exportAll', 'Download All Files…'), d('exportall'), { ic: 'download' }),
         item(uiText('ctx.bin', 'Recycle Bin…'), d('bin'), { ic: 'delete' })];
     }
     placeCtx(h, x, y, { doc: id || '' });

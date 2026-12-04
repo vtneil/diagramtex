@@ -587,8 +587,10 @@ T.test('uml: a space after a colon is as wide as TeX sets it (the extra space of
   const L = U.layout(uml(TD.UML_DEFAULT)), st = { size: 'normalsize', font: 'default' };
   const t = L.texts.find((x) => x.t === '- name : String');
   T.ok(t, 'the member is drawn');
-  const extra = (t.b.w - TD.textBox(t.t, st).w) * TD.PT_PER_PX;
-  T.ok(extra > 0.7 && extra < 1.6, `1.11pt wider than the plain text: ${extra}`);
+  // (the text's own: every prose sets it, so the member is measured as typed, the extra once)
+  T.ok(Math.abs(t.b.w - TD.textBox(t.t, st).w) < 0.01, `measured as its text: ${t.b.w} vs ${TD.textBox(t.t, st).w}`);
+  const gap = (TD.textBox('a: b', st).w - TD.textBox('a:b', st).w) * TD.PT_PER_PX;
+  T.ok(Math.abs(gap - 4.444) < 0.05, `the space after the colon is 3.33pt + 1.11pt: ${gap}`);
   T.ok(!/kern/.test(U.write(U.parse(TD.UML_DEFAULT))), 'not written into the code');
 });
 

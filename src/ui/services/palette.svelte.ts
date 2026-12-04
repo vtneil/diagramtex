@@ -47,7 +47,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
       { label: msg('pal.downloadTex', 'Download LaTeX Document (.tex)'), words: 'export latex tex document download', key: 'Ctrl+Shift+E', icon: IC.tex, when: () => !C.inTool(), run: () => C.runCmd('latex') },
       { label: msg('pal.exportHtml', 'Export Web Page (.html)'), words: 'html web page export', icon: IC.exp, when: () => !C.inTool(), run: () => C.runCmd('html') },
       { label: msg('pal.print', 'Print or Save as PDF…'), words: 'print pdf paper', key: 'Ctrl+P', icon: IC.print, when: () => !C.inTool(), run: () => C.runCmd('print') },
-      { label: msg('pal.exportAll', 'Export All Files…'), words: 'backup bundle export everything', icon: IC.all, run: () => C.docAction('exportall') },
+      { label: msg('pal.exportAll', 'Download All Files…'), words: 'backup bundle export download everything', icon: IC.all, run: () => C.docAction('exportall') },
       { label: msg('pal.addPage', 'Add Page'), words: 'insert new page after sheet', icon: IC.page, when: () => kind === 'page' && !C.inTool(), run: () => C.addPage() },
       { label: msg('pal.nextPage', 'Next Page'), words: 'page down go', key: 'PgDn', icon: IC.page, when: () => kind === 'page' && !C.inTool() && C.currentPage() < C.pageCount() - 1, run: () => C.goToPage(C.currentPage() + 1) },
       { label: msg('pal.prevPage', 'Previous Page'), words: 'page up go back', key: 'PgUp', icon: IC.page, when: () => kind === 'page' && !C.inTool() && C.currentPage() > 0, run: () => C.goToPage(C.currentPage() - 1) },

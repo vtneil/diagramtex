@@ -1,0 +1,85 @@
+/* TeX's own designs at each size for KaTeX (DiagramTeX). LaTeX sets each size in fonts made for it, wider per em than
+   10pt type scaled the smaller they are: cmr9 at 9pt, cmr7 for the scripts of 10pt maths, cmr5 for their scripts
+   (\DeclareMathSizes: 10pt maths has 7pt and 5pt scripts, 9pt maths 6pt and 5pt, 12pt maths 8pt and 6pt …), cmr12
+   from 12pt and cmr17 from 17.28pt. KaTeX marks every change of size with katex-sizing and the absolute size (size1 = 5pt
+   … size6 = 10pt … size11 = 24.88pt), so each picks the faces of its size: copies of KaTeX's made from cmr, cmmi, cmsy,
+   cmbx, cmti … at that size (scripts/generate-script-fonts.py). A text drawn at a LaTeX size has its formulas drawn
+   with that size's command (shapes.ts), so their scripts are TeX's sizes too, and its own text in TDScript_Main<size>.
+   Bold italic keeps KaTeX's 10pt files (LaTeX has cmbxti10 only), as do \mathbb and the 12pt+ calligraphic letters.
+   A changed file must be given a new name (vendor files are cached for good). */
+@font-face{font-family:TDScript_Main7;src:url(fonts/TDScript_Main7-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main7;src:url(fonts/TDScript_Main7-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main7;src:url(fonts/TDScript_Main7-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main7;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math7;src:url(fonts/TDScript_Math7-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math7;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Caligraphic7;src:url(fonts/TDScript_Caligraphic7-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Caligraphic7;src:url(fonts/KaTeX_Caligraphic-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main5;src:url(fonts/TDScript_Main5-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main5;src:url(fonts/TDScript_Main5-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main5;src:url(fonts/TDScript_Main7-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main5;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math5;src:url(fonts/TDScript_Math5-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math5;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Caligraphic5;src:url(fonts/TDScript_Caligraphic5-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Caligraphic5;src:url(fonts/KaTeX_Caligraphic-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main6;src:url(fonts/TDScript_Main6-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main6;src:url(fonts/TDScript_Main6-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main6;src:url(fonts/TDScript_Main7-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main6;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math6;src:url(fonts/TDScript_Math6-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math6;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Caligraphic6;src:url(fonts/TDScript_Caligraphic6-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Caligraphic6;src:url(fonts/KaTeX_Caligraphic-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main8;src:url(fonts/TDScript_Main8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main8;src:url(fonts/TDScript_Main8-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main8;src:url(fonts/TDScript_Main8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main8;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math8;src:url(fonts/TDScript_Math8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math8;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Caligraphic8;src:url(fonts/TDScript_Caligraphic8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Caligraphic8;src:url(fonts/KaTeX_Caligraphic-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main9;src:url(fonts/TDScript_Main9-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main9;src:url(fonts/TDScript_Main9-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main9;src:url(fonts/TDScript_Main9-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main9;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math9;src:url(fonts/TDScript_Math9-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math9;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Caligraphic9;src:url(fonts/TDScript_Caligraphic9-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Caligraphic9;src:url(fonts/KaTeX_Caligraphic-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main12;src:url(fonts/TDScript_Main12-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main12;src:url(fonts/TDScript_Main12-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main12;src:url(fonts/TDScript_Main12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main12;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math12;src:url(fonts/TDScript_Math12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math12;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Main17;src:url(fonts/TDScript_Main17-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Main17;src:url(fonts/TDScript_Main12-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_Main17;src:url(fonts/TDScript_Main12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Main17;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+@font-face{font-family:TDScript_Math17;src:url(fonts/TDScript_Math12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Math17;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
+.katex .katex-sizing{--td-main:KaTeX_Main;--td-math:KaTeX_Math;--td-cal:KaTeX_Caligraphic;font-family:var(--td-main)}
+.katex .katex-sizing.size1{--td-main:TDScript_Main5;--td-math:TDScript_Math5;--td-cal:TDScript_Caligraphic5}
+.katex .katex-sizing.size2{--td-main:TDScript_Main6;--td-math:TDScript_Math6;--td-cal:TDScript_Caligraphic6}
+.katex .katex-sizing.size3{--td-main:TDScript_Main7;--td-math:TDScript_Math7;--td-cal:TDScript_Caligraphic7}
+.katex .katex-sizing.size4{--td-main:TDScript_Main8;--td-math:TDScript_Math8;--td-cal:TDScript_Caligraphic8}
+.katex .katex-sizing.size5{--td-main:TDScript_Main9;--td-math:TDScript_Math9;--td-cal:TDScript_Caligraphic9}
+.katex .katex-sizing.size7{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic}
+.katex .katex-sizing.size8{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic}
+.katex .katex-sizing.size9{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
+.katex .katex-sizing.size10{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
+.katex .katex-sizing.size11{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
+.katex .textrm,.katex .mathit,.katex .mathbf,.katex .mainrm{font-family:var(--td-main,KaTeX_Main)}
+.katex .mathnormal,.katex .boldsymbol{font-family:var(--td-math,KaTeX_Math)}
+.katex .mathcal{font-family:var(--td-cal,KaTeX_Caligraphic)}
+/* a formula drawn with its text's size command sits in a 10pt box (shapes.ts textHtml). Its rows are as tall as KaTeX's
+   at the text's size, 1.2 of it (--td-lh, of the 10pt box), and all within them 1.2 of their own size, as KaTeX has it.
+   The box and the formula's own boxes are half the text's size (--td-lh0): inside the text's line, so they don't change
+   it (KaTeX's 1.2 of 10pt sits lower on the line and deepens it; WebKit shrinks a formula whose boxes have none) */
+.td-msz,.td-msz>.katex,.td-msz>.katex>.katex-html{line-height:var(--td-lh0)}
+.td-msz>.katex>.katex-html>.base{line-height:var(--td-lh)}
+.td-msz>.katex>.katex-html>.base>*{line-height:1.2}
+/* A formula's box starts where its pen starts. WebKit makes a box as wide as the furthest thing in it, past where a
+   negative kern brings the pen back (an array's @{…}), and would centre the formula in the slack */
+.katex .katex-base{text-align:left}

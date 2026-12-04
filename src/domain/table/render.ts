@@ -264,8 +264,13 @@ export function draw(m: TableModel, ctx: { export?: boolean } = {}): { svg: stri
   if (L.caption) out.push(fo(L.caption.text, L.caption.st, '#000000', L.caption.x - 1, L.caption.y, L.caption.w, L.caption.h, ctx, 'center'));
   return { svg: out.join(''), w: L.w, h: L.h };
 }
-function fo(text: string, st: any, color: string, x: number, y: number, w: number, h: number, ctx: { export?: boolean }, align: string) {
+function fo(text: string, st: any, color: string, x: number, y: number, w: number, h: number, ctx: { export?: boolean }, align: string): string {
   const b = TD.textBox(text, st);
+  // a size TeX sets in its own design (TD.designWidth): laid out narrower, drawn widened from the left edge
+  if (b.design && b.design !== 1) {
+    const d = b.design, inner = fo(text, { ...st, tw: st.tw > 0 ? st.tw / d : st.tw, design: 1 }, color, x, y, w / d, h, ctx, align);
+    return inner && `<g transform="matrix(${d} 0 0 1 ${r2(x * (1 - d))} 0)">${inner}</g>`;
+  }
   const ns = ctx.export ? ' xmlns="http://www.w3.org/1999/xhtml"' : '';
   const html = ctx.export ? TD.math.forXml(b.html) : b.html;
   if (/<math\b|class="td-math/.test(b.html)) {

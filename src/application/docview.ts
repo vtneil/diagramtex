@@ -1668,8 +1668,8 @@ import { createDocHistory } from './doc-history';
     return `data:${type};base64,${btoa(s)}`;
   };
   // Where each maths stylesheet lives (vendor/). Fonts are only ever embedded from these local copies. KaTeX's own,
-  // then TeX's script-size faces over it (katex-scripts.css).
-  const MATH_CSS = ['vendor/katex/katex.min.css', 'vendor/katex/katex-scripts.css'];
+  // then TeX's script-size faces over it (katex-scripts-td2.css).
+  const MATH_CSS = ['vendor/katex/katex.min.css', 'vendor/katex/katex-scripts-td2.css'];
   const fetchOk = async (url: any) => {
     for (let k = 0; k < 2; k++) { // one retry: a dev server mid-restart usually answers the second time
       try { const r = await fetch(url); if (r.ok) return r; } catch (e: any) { /* retry */ }

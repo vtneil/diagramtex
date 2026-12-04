@@ -120,7 +120,7 @@
 T.test('math packages: siunitx and mhchem in text (no $) are drawn as formulas, and written as typed', () => {
   const h = TD.textHtml(String.raw`R = \SI{10}{\kilo\ohm}, \ce{H2O} and \textbf{bold}`);
   T.ok(!/\\SI|\\ce|katex-error|temml-error/.test(h.replace(/<annotation[\s\S]*?<\/annotation>/g, '').replace(/aria-label="[^"]*"/g, '')), 'drawn, not shown as source:\n' + h);
-  T.ok(/font-weight:bold'>bold</.test(h), 'the prose around them is prose');
+  T.ok(/font-weight:bold[^']*'>bold</.test(h), 'the prose around them is prose');
   const code = TD.toTikz([{ id: 'u', type: 'text', x: 0, y: 0, text: String.raw`R = \SI{10}{\kilo\ohm}`, tw: 0, valign: 'top', size: 'normalsize', font: 'default', bold: false, italic: false, color: '#000000', opacity: 1 }], { standalone: true });
   T.ok(code.includes(String.raw`{R = \SI{10}{\kilo\ohm}}`) && code.includes('\\usepackage{siunitx}'), 'exported as typed, with siunitx:\n' + code);
 });

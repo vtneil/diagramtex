@@ -301,8 +301,12 @@ ends within about 0.3 mm.
 
 - **Fonts.** The canvas typesets maths with KaTeX/Temml in Latin Modern-like fonts. LaTeX uses Computer
   Modern, or whatever your preamble loads. Letter shapes are near-identical, but the canvas renders them
-  slightly heavier. Character widths can differ by a hair, so a long label may end 0.5–1 mm earlier or later.
-  This is still the largest remaining difference.
+  slightly heavier. The canvas sets text and KaTeX's maths as wide as LaTeX does: TeX's interword space (and the
+  extra space after a sentence's `.`, `?`, `!` or `:`), each size in TeX's own design (`\small` is cmr9 and cmmi9, with
+  6pt and 5pt scripts; `\large` is cmr12 with 8pt and 6pt scripts), and the maths spacing of each size. What is left:
+  the canvas doesn't kern pairs of capitals (bold capitals run up to 1% wide), large operators below 10pt keep the
+  10pt shapes (a `\tiny` sum runs 2% narrow), and Temml's maths keeps MathJax's 10pt fonts at every size (scripts
+  run about 9% narrow). This is still the largest remaining difference.
 - **CMYK colour names.** xcolor defines `cyan`, `magenta` and `yellow` as CMYK colours, so a PDF viewer shows
   them as print colours (cyan comes out a deeper blue). The canvas shows the screen colours. Load
   `\usepackage[rgb]{xcolor}` (or pass `rgb` to the document class) if they must look the same.

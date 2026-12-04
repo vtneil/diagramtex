@@ -4,7 +4,7 @@ import { vectorLabel } from './vector-label';
 // SVG geometry. Font outlines preserve advances and baselines under scene transforms;
 // native SVG text remains available for unsupported scripts and system fonts.
 import katexCss from '../../public/vendor/katex/katex.min.css';
-import scriptsCss from '../../public/vendor/katex/katex-scripts.css';
+import scriptsCss from '../../public/vendor/katex/katex-scripts-td2.css';
 import { fontData } from './label-fonts';
 import { svgToSrc } from '../platform/images';
 import { escapeHtml } from '../core/html';

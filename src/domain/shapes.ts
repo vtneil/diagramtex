@@ -12,7 +12,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.9'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.10'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -24,6 +24,20 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   TD.BLOCK_SIZE = 'large'; // a new block's label size (XyMatrix, quantum, circuit, tree), whatever the text default is
   // size is a LaTeX size name or a number (px)
   TD.sizePx = (name: any) => (typeof name === 'number' ? name : (TD.SIZES.find((s: any) => s[0] === name) || TD.SIZES[4])[1] / K);
+  // TeX sets each size in that size's own design (cmr9 for \small, cmr12 for \large, cmr17 from \LARGE), not 10pt type
+  // scaled: text is this much wider than the 10pt faces scaled to that size, [roman, bold, italic] (measured in TeX
+  // Live 2026: a sentence's \hbox at the size ÷ (at \normalsize × size/10); bold italic as bold). Roman text is drawn in
+  // copies of those designs (textStyle); this widens what has none: sans and typewriter labels, and Bit field's text
+  const DESIGN_WIDTH: Record<string, number[]> = {
+    5: [1.3511, 1.3093, 1.1772], 6: [1.217, 1.2001, 1.1772], 7: [1.1362, 1.1223, 1.1772], 8: [1.062, 1.0639, 1.0726], 9: [1.0277, 1.0284, 1.0264],
+    12: [0.9789, 0.9773, 0.9782], 14.4: [0.9789, 0.9773, 0.9782], 17.28: [0.9181, 0.9773, 0.9782], 20.74: [0.9181, 0.9773, 0.9782], 24.88: [0.9181, 0.9773, 0.9782],
+  };
+  Object.setPrototypeOf(DESIGN_WIDTH, null);
+  /** How much wider TeX sets text at `pt` than 10pt type scaled to it (1 at 10pt and at sizes LaTeX has no design for). */
+  TD.designWidth = (pt: number, bold = false, italic = false) => {
+    const f = DESIGN_WIDTH[Math.round(pt * 100) / 100];
+    return f ? f[bold ? 1 : italic ? 2 : 0] : 1;
+  };
   TD.FONTS = [
     ['default', '(font default)', 'KaTeX_Main, "Times New Roman", serif', ''],
     ['cmr', 'Computer Modern Serif', 'KaTeX_Main, serif', '\\rmfamily'],
@@ -513,6 +527,15 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const out: any[] = [];
       let buf = '';
       const push = (n?: any) => { if (buf) out.push(buf); buf = ''; if (n) out.push(n); };
+      // \\ (with its * and [length]) and \newline end the line: LaTeX drops the spaces either side (\unskip, and
+      // \@ifnextchar skips them), so they go into the break, which writes them back as typed
+      const lineBreak = (cmd: string) => {
+        const after = cmd === '\\\\' ? (/^\*?(?:\s*\[[^\]]*\])?\s*/.exec(src.slice(i)))![0] : (/^\s*/.exec(src.slice(i)))![0];
+        i += after.length;
+        const before = (/\s*$/.exec(buf))![0];
+        buf = buf.slice(0, buf.length - before.length);
+        push({ br: before + cmd + after });
+      };
       while (i < src.length) {
         const c = src[i];
         if (c === '}' && inner) { i++; break; }
@@ -525,10 +548,12 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
           if (m![2] && '%$_{}&#'.includes(m![2])) buf += m![2];
           else if (m![2] === ',' || m![2] === '!') push({ kern: m![2] });
           else if (m![2] && ' ;:'.includes(m![2])) buf += ' ';
+          else if (m![2] === '\\') lineBreak(m![0]);
           else push({ raw: m![0] });
           continue;
         }
         const name = m![1];
+        if (name === 'newline') { lineBreak(m![0]); continue; }
         if (PROSE_DECLS[name]) { // the rest of this group, in that style
           const sp = (/^\s*/.exec(src.slice(i)))![0];
           i += sp.length;
@@ -594,27 +619,45 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return `<span class="tx-warn" title="${esc(tip)}">${esc(raw)}</span>`;
   }
   const ligatures = (h: any) => h.replace(/---/g, '—').replace(/--/g, '–').replace(/``/g, '“').replace(/''/g, '”');
-  // `it`: the text around is italic, so \emph turns it upright, as LaTeX does; `pt`: the size a switch round it set
-  function proseHtml(nodes: any, it = false, pt: number | null = null): string {
+  // TeX's space factor (\nonfrenchspacing): a space after . ? ! or : (closing brackets and quotes between) gets the
+  // font's extra space too, unless a capital letter comes just before (U.S. Army). \uE102 marks it while the text is
+  // escaped; the extra (--tx…, textStyle's texSpaces) is set on the space alone, so a line that breaks there loses it
+  // with the space, as TeX drops glue at a break. ~ and \  are plain interword spaces.
+  const SENTENCE_END = /(^|[^A-Z])([.?!:][)\]'"’”]*) /g;
+  // TeX's interword space for this style (texSpaces' --tw0…3), and the sentence space after it
+  const spaceVar = (bf: boolean, it: boolean) => (bf ? 1 : 0) + (it ? 2 : 0);
+  // `it`: the text around is italic, so \emph turns it upright, as LaTeX does; `pt`: the size a switch round it set;
+  // `bf`: bold; `cm`: in the Computer Modern face (not \texttt's or \textsf's system fonts), whose spaces are TeX's
+  function proseHtml(nodes: any, it = false, pt: number | null = null, bf = false, cm = true): string {
+    const k = spaceVar(bf, it), ws = cm ? `word-spacing:var(--tw${k})` : 'word-spacing:normal';
     return nodes.map((n: any) => {
-      if (typeof n === 'string') return ligatures(esc(n));
+      if (typeof n === 'string') {
+        if (!cm || !/[.?!:]/.test(n)) return ligatures(esc(n));
+        return ligatures(esc(n.replace(SENTENCE_END, '$1$2\uE102'))).replace(/\uE102/g, `<span style='word-spacing:calc(var(--tw${k}) + var(--tx${k}))'> </span>`);
+      }
       if (n.sym) return PROSE_SYMS[n.sym];
+      if (n.br !== undefined) return '<br>';
       // LaTeX's text \, and \!: \kern±.16667em
       if (n.kern) return `<span style="margin-left:${n.kern === '!' ? '-' : ''}0.16667em"></span>`;
       if (n.raw !== undefined) return rawHtml(n.raw);
-      if (n.size) {
+      if (n.size) { // (word-spacing again: an inherited one is the outer size's length)
         const to = PROSE_SIZES[n.size], em = Math.round((pt ? to / pt : to / 10) * 1e5) / 1e5;
-        return `<span style='font-size:${pt ? `${em}em` : `calc(var(--txn,1)*${em}em)`}'>${proseHtml(n.kids, it, to)}</span>`;
+        return `<span style='font-size:${pt ? `${em}em` : `calc(var(--txn,1)*${em}em)`};${ws}'>${proseHtml(n.kids, it, to, bf, cm)}</span>`;
       }
-      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'}'>${proseHtml(n.kids, !it, pt)}</span>`;
-      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it, pt)}</span>` : proseHtml(n.kids, it, pt); }
+      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'};${cm ? `word-spacing:var(--tw${spaceVar(bf, !it)})` : ws}'>${proseHtml(n.kids, !it, pt, bf, cm)}</span>`;
+      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it, pt, bf, cm)}</span>` : proseHtml(n.kids, it, pt, bf, cm); }
       const kit = /^(textit|textsl)$/.test(n.cmd) ? true : /^(textup|textnormal)$/.test(n.cmd) ? false : it;
-      return n.cmd && PROSE_CMDS[n.cmd] ? `<span style='${PROSE_CMDS[n.cmd]}'>${proseHtml(n.kids, kit, pt)}</span>` : proseHtml(n.kids, kit, pt);
+      const kbf = n.cmd === 'textbf' ? true : /^(textmd|textnormal)$/.test(n.cmd) ? false : bf;
+      const kcm = /^(texttt|textsf)$/.test(n.cmd) ? false : /^(textrm|textnormal)$/.test(n.cmd) ? true : cm;
+      if ((!n.cmd || !PROSE_CMDS[n.cmd]) && kcm === cm) return proseHtml(n.kids, kit, pt, kbf, kcm);
+      const kws = kcm ? `word-spacing:var(--tw${spaceVar(kbf, kit)})` : 'word-spacing:normal';
+      return `<span style='${PROSE_CMDS[n.cmd]};${kws}'>${proseHtml(n.kids, kit, pt, kbf, kcm)}</span>`;
     }).join('');
   }
   // nodes → source, with `escStr` deciding how plain characters are written
   function proseSource(nodes: any, escStr: any) {
     return nodes.map((n: any) => (typeof n === 'string' ? escStr(n)
+      : n.br !== undefined ? n.br
       : n.kern ? `\\${n.kern}`
       : n.sym ? (n.sym === 'nbsp' ? '~' : `\\${n.sym}{}`)
         : n.raw !== undefined ? n.raw
@@ -624,6 +667,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // Commands that work in prose (outside $…$): the ones the prose renderer knows, \text… and the usual text-mode commands.
   const textOk = (name: any) => PROSE_CMDS[name] !== undefined || PROSE_DECLS[name] !== undefined || (PROSE_SYMS[name] !== undefined && name !== 'nbsp') || TEXT_OK.has(name) || name.startsWith('text');
   TD.prose = { parse: parseProse, html: proseHtml, source: proseSource, CMDS: PROSE_CMDS, textOk };
+  // whether a text has more than one line: a new line, or a \\ or \newline in its prose (TikZ breaks a node's text
+  // there only with align=…; without it LaTeX drops the \\)
+  const brIn = (nodes: any[]): boolean => nodes.some((n) => n && typeof n === 'object' && (n.br !== undefined || (!!n.kids && brIn(n.kids))));
+  const textBreaks = (text: any) => {
+    const t = String(text ?? '');
+    return t.includes('\n') || (/\\(\\|newline)/.test(t) && logicalLines(t).some((line) => segments(line).some((seg: any) => !seg.math && brIn(parseProse(seg.s)))));
+  };
+  TD.textBreaks = textBreaks;
   // the first command in a text's prose that the canvas shows as typed (\hspace{1em}, \ref{x}), or null:
   // an imported text with one is not drawn as LaTeX draws it
   const SIZE_DECL = /\\(tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])/;
@@ -653,34 +704,86 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // the rows a text is drawn in: its lines, an environment over several lines being one (src/core/tex-envs.ts)
   TD.textLines = logicalLines;
 
-  function textHtml(text: any) {
-    if (htmlCache.has(text)) return htmlCache.get(text);
+  // `size`: the LaTeX size the text is drawn at (textStyle's mathSize). With KaTeX its formulas are drawn with that size's
+  // command in a box at 10pt: KaTeX's size table is LaTeX's (\small maths has 6pt and 5pt scripts, \large 8pt and 6pt),
+  // and each size picks the faces of TeX's design for it (katex-scripts-td2.css)
+  function textHtml(text: any, size = '') {
+    const pt = size && TD.math?.engine === 'katex' ? PROSE_SIZES[size] : 0, cacheKey = pt ? text + '\u0000' + size : text;
+    if (htmlCache.has(cacheKey)) return htmlCache.get(cacheKey);
+    const render = (tex: string) => (pt ? `<span class="td-msz" style="font-size:${Math.round((10 / pt) * 1e5) / 1e5}em;--td-lh:${Math.round(1.2 * (pt / 10) * 1e5) / 1e5};--td-lh0:${Math.round(0.5 * (pt / 10) * 1e5) / 1e5}">${TD.math.render(`\\${size} ${tex}`)}</span>` : TD.math.render(tex));
     // The text round the formulas is read as one (\textbf{a $x$ b}, {$x$}: a group or command may hold formulas), each
     // formula held by a mark in it and put back once the text is drawn
     const lines = logicalLines(String(text)).map((line) => {
       const maths: string[] = [];
       const hold = (html: string) => { maths.push(html); return `\uE100${maths.length - 1}\uE101`; };
       const prose = segments(line).map((seg) => {
-        if (seg.math && TD.math) return hold(TD.math.render(mathTex(seg)));
+        if (seg.math && TD.math) return hold(render(mathTex(seg)));
         if (seg.math) return hold(`<i>${esc(seg.s)}</i>`);
         // siunitx's and mhchem's commands in text (\SI{10}{\kilo\ohm} with no $) are drawn as the formulas they make
-        return textModeMath(seg.s, (n) => TD.math?.ownMacro?.(n)).map((p) => (p.math && TD.math ? hold(TD.math.render(p.s)) : p.s.replace(/[\uE100\uE101]/g, ''))).join('');
+        return textModeMath(seg.s, (n) => TD.math?.ownMacro?.(n)).map((p) => (p.math && TD.math ? hold(render(p.s)) : p.s.replace(/[\uE100\uE101]/g, ''))).join('');
       }).join('');
       return proseHtml(parseProse(prose)).replace(/\uE100(\d+)\uE101/g, (_: string, n: string) => maths[+n] ?? '') || '&#8203;';
     });
     const html = lines.map((l) => `<div>${l}</div>`).join('');
-    if (!TD.math.isPending(html)) htmlCache.set(text, html);
+    if (!TD.math.isPending(html)) htmlCache.set(cacheKey, html);
     return html;
   }
   TD.textHtml = textHtml;
 
+  // TeX's spaces in the Computer Modern faces. The KaTeX faces' space (and their copies', TDScript_*) is 0.25em in every
+  // style; TeX's interword space is the font's own, and after a sentence's . ? ! or : (\nonfrenchspacing) the font's
+  // extra space is added. --tw0…3 are what word-spacing adds, --tx0…3 the extra space, for upright, bold, italic and
+  // bold italic (+1 bold, +2 italic, against the text's own style); proseHtml's spans pick theirs. Other fonts keep
+  // their own spaces (no properties: unset). Roman at each design (designOf): [space, extra] for cmr, cmbx, cmti and
+  // cmbxti10 (LaTeX's choice at that size: cmti7 below 7pt, cmbx12 and cmti12 from 12pt), from the TFM files
+  const RM_SPACES: Record<number, number[][]> = {
+    5: [[0.472229, 0.516657, 0.426989, 0.414441], [0.138891, 0.161108, 0.117462, 0.117777]],
+    6: [[0.416661, 0.468516, 0.426989, 0.414441], [0.129628, 0.149999, 0.117462, 0.117777]],
+    7: [[0.384923, 0.434126, 0.426989, 0.414441], [0.123016, 0.142064, 0.117462, 0.117777]],
+    8: [[0.354172, 0.408337, 0.384029, 0.414441], [0.118057, 0.136112, 0.109722, 0.117777]],
+    9: [[0.34259, 0.39444, 0.36729, 0.414441], [0.114197, 0.13148, 0.104939, 0.117777]],
+    10: [[0.333334, 0.383331, 0.357776, 0.414441], [0.111112, 0.127777, 0.1022215, 0.117777]],
+    12: [[0.3263855, 0.375, 0.350003, 0.414441], [0.108795, 0.125, 0.100001, 0.117777]],
+    17: [[0.3018875, 0.375, 0.350003, 0.414441], [0.104487, 0.125, 0.100001, 0.117777]],
+  };
+  const OTHER_SPACES: Record<string, number[][]> = { // cmss10 (cmssbx10 bold), cmtt10
+    ss: [[0.333334, 0.366669, 0.333334, 0.366669], [0.111112, 0.122223, 0.111112, 0.122223]],
+    tt: [[0.525, 0.525, 0.525, 0.525], [0.525, 0.525, 0.525, 0.525]],
+  };
+  // TeX's design for a LaTeX size: its own up to 9pt, cmr12 to 14.4pt, cmr17 from 17.28pt; 10 for 10pt (KaTeX's faces)
+  const designOf = (pt: number) => (pt < 9.75 ? Math.max(5, Math.round(pt)) : pt < 11.5 ? 10 : pt < 16 ? 12 : 17);
+  const texSpacesCache = new Map<string, string>();
+  function texSpaces(fam: string, bold: boolean, italic: boolean, design = 10) {
+    const kind = /^KaTeX_Main\b/.test(fam) ? 'rm' : /^KaTeX_SansSerif\b/.test(fam) ? 'ss' : /^KaTeX_Typewriter\b/.test(fam) ? 'tt' : '';
+    if (!kind) return '';
+    const key = kind + design + +bold + +italic;
+    let css = texSpacesCache.get(key);
+    if (css == null) {
+      const [sp, tx] = kind === 'rm' ? RM_SPACES[design] || RM_SPACES[10] : OTHER_SPACES[kind];
+      const at = (k: number) => ((k & 1) || bold ? 1 : 0) + ((k & 2) || italic ? 2 : 0), r = (v: number) => Math.round(v * 1e5) / 1e5;
+      // (KaTeX_Typewriter's space is cmtt's own, 0.525em: word-spacing adds nothing there)
+      const own = kind === 'tt' ? 0.525 : 0.25;
+      css = [0, 1, 2, 3].map((k) => `--tw${k}:${r(Math.max(0, sp[at(k)] - own))}em;--tx${k}:${tx[at(k)]}em;`).join('') + 'word-spacing:var(--tw0);';
+      texSpacesCache.set(key, css);
+    }
+    return css;
+  }
   // Measure rendered size of a text block in px.
   // st: { size, font, bold, italic } (any object carrying those keys, e.g. the shape)
   function textStyle(st: any) {
     const px = TD.sizePx(st && st.size != null ? st.size : 'normalsize');
     // the font default: the document's font (a Classic Document's page.family), Computer Modern unless one is set
     const df = docFont(TD.docFontKey()), fam = (!st || !st.font || st.font === 'default') && df.key !== 'cm' ? df.css : fontOf(st && st.font)[2];
-    return { px, css: `font-size:${r2(px)}px;font-family:${fam.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}` };
+    // A LaTeX size is set in TeX's design for it: in Computer Modern roman, the copies of KaTeX's faces made from it
+    // (TDScript_Main9 for \small: katex-scripts-td2.css), formulas included (mathSize, for textHtml). Sans and typewriter
+    // have no copies: textBox and textSvg lay the text out narrower by TD.designWidth and draw it widened (`design: 1`
+    // in st: already done; its formulas then keep KaTeX's sizes, widened with it)
+    const named = !!st && typeof st.size === 'string', pt = px * K;
+    const n = named && /^KaTeX_Main\b/.test(fam) ? designOf(pt) : 10;
+    const design = named && st.design !== 1 && /^KaTeX_(SansSerif|Typewriter)\b/.test(fam) ? TD.designWidth(pt, !!st.bold, !!st.italic) : 1;
+    const mathSize = named && st.design !== 1 && design === 1 && st.size !== 'normalsize' && PROSE_SIZES[st.size] ? st.size : '';
+    const face = (n !== 10 ? `TDScript_Main${n}, ` : '') + fam;
+    return { px, design, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}` };
   }
   TD.textStyle = textStyle;
   // a wrapping text is exactly its text width wide (the TikZ text width), so resizing it keeps its edges
@@ -770,6 +873,12 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const lead = typeof text === 'string' ? leadSize(text) : null;
     if (lead) return textBox(lead.rest, { ...st, size: lead.size });
     const ts = textStyle(st), px = ts.px;
+    // the em its formulas' lengths are in (their markup's struts): 10pt when drawn with a size command (textHtml)
+    const mathPx = ts.mathSize && TD.math?.engine === 'katex' ? TD.sizePx('normalsize') : px;
+    if (ts.design !== 1) { // laid out in a width that, widened, is the text width; the box is as wide as TeX's
+      const d = ts.design, inner = textBox(text, { ...st, tw: st.tw > 0 ? st.tw / d : st.tw, design: 1 });
+      return { ...inner, w: st.tw > 0 ? r2(st.tw) : r2((inner.w - 2) * d + 2), design: d };
+    }
     // a size switch inside it is sized against the box's normalsize (only then: other texts keep their style as it was)
     if (SIZE_DECL.test(String(text))) ts.css += `--txn:${Math.round((TD.sizePx('normalsize') / px) * 1e5) / 1e5};`;
     // a text box with a fixed width wraps its lines (TikZ: text width=…, align=…)
@@ -778,26 +887,26 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     else if (al && al !== 'center') ts.css += `text-align:${al};`; // lines of a multi-line label
     const key = ts.css + '|' + text;
     let box = sizeCache.get(key);
-    if (cachedGeometryDepth && box?.html != null) return { ...box, px, css: ts.css };
+    if (cachedGeometryDepth && box?.html != null) return { ...box, px, mathPx, css: ts.css };
     if (box?.pending && TD.math.finalizing) box = undefined;
-    if (!box && TD.math.previewing && previewSizes.has(key) && TD.math.isPending(textHtml(text))) {
-      const next = textHtml(text), previous = previewSizes.get(key);
+    if (!box && TD.math.previewing && previewSizes.has(key) && TD.math.isPending(textHtml(text, ts.mathSize))) {
+      const next = textHtml(text, ts.mathSize), previous = previewSizes.get(key);
       const markers = TD.math.pendingIds(next).map((id: number) => `<!--td-math-pending:${id}-->`).join('');
       // Keep a whole label's already-rendered preview until all of its
       // formulae are ready, instead of repeatedly generating mixed-engine images.
       box = { ...previous, pending: true, html: TD.math.cleanPreview(previous.html) + markers };
       sizeCache.set(key, box);
     }
-    if (!box && batch) { batch.set(key, { css: ts.css, text, tw: st.tw }); box = { w: 10, h: 10 }; } // measured with the rest, then drawn again
+    if (!box && batch) { batch.set(key, { css: ts.css, text, tw: st.tw, mathSize: ts.mathSize }); box = { w: 10, h: 10 }; } // measured with the rest, then drawn again
     else if (!box) {
       const m = measurementElement();
       const scale = measureStyle(m!, ts.css);
-      m!.innerHTML = textHtml(text);
+      m!.innerHTML = textHtml(text, ts.mathSize);
       const measured = measuredBox(m!, scale, st.tw > 0);
-      box = { w: boxW(st, measured.w), h: measured.h, pending: TD.math.isPending(textHtml(text)), html: textHtml(text) };
+      box = { w: boxW(st, measured.w), h: measured.h, pending: TD.math.isPending(textHtml(text, ts.mathSize)), html: textHtml(text, ts.mathSize) };
       sizeCache.set(key, box);
     }
-    return { ...box, px, css: ts.css, html: box.pending && !TD.math.finalizing ? box.html : textHtml(text) };
+    return { ...box, px, mathPx, css: ts.css, html: box.pending && !TD.math.finalizing ? box.html : textHtml(text, ts.mathSize) };
   }
   TD.textBox = textBox;
 
@@ -820,13 +929,13 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const d = document.createElement('div');
       d.className = m!.className;
       const scale = measureStyle(d, 'position:absolute;left:-10000px;top:0;visibility:hidden;' + it.css);
-      d.innerHTML = textHtml(it.text);
+      d.innerHTML = textHtml(it.text, it.mathSize);
       frag.appendChild(d); els.push([key, d, scale]);
     }
     host!.appendChild(frag);
     for (const [key, d, scale] of els) {
       const measured = measuredBox(d, scale, miss.get(key).tw > 0);
-      sizeCache.set(key, { w: boxW(miss.get(key), measured.w), h: measured.h, pending: TD.math.isPending(d.innerHTML), html: textHtml(miss.get(key).text) });
+      sizeCache.set(key, { w: boxW(miss.get(key), measured.w), h: measured.h, pending: TD.math.isPending(d.innerHTML), html: textHtml(miss.get(key).text, miss.get(key).mathSize) });
     }
     for (const [, d] of els) d.remove();
     return fn();
@@ -838,6 +947,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   function textSvg(text: any, st: any, color: any, cx: any, cy: any, ctx: any, extra = ''): string {
     if (ctx.export && !TD.math.previewing && !TD.math.finalizing) return TD.math.synchronous(() => textSvg(text, st, color, cx, cy, ctx, extra));
     const b = textBox(text, st);
+    if (b.design && b.design !== 1) { // drawn at its laid-out width, widened about its centre to TeX's
+      const d = b.design, o = typeof st === 'object' && st ? st : { size: st || 'normalsize' };
+      const inner = textSvg(text, { ...o, tw: o.tw > 0 ? o.tw / d : o.tw, design: 1 }, color, cx, cy, ctx, extra);
+      return inner && `<g transform="matrix(${d} 0 0 1 ${r2(cx * (1 - d))} 0)">${inner}</g>`;
+    }
     const x = r2(cx - b.w / 2), y = r2(cy - b.h / 2);
     const ns = ctx.export ? ' xmlns="http://www.w3.org/1999/xhtml"' : '';
     const html = ctx.export ? TD.math.forXml(b.html) : b.html;
@@ -886,7 +1000,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const K = TD.PT_PER_PX, pt = typeof s.size === 'number' ? s.size * K : ((TD.SIZES || []).find((q: any) => q[0] === (s.size || 'normalsize'))?.[1] ?? 10);
     const em = pt / K, lines = logicalLines(String(s.label)), hd = (t: string) => TD.texLineHD?.(t, em);
     const first = hd(lines[0]), last = hd(lines[lines.length - 1]), skip = 1.2 * em * (lines.length - 1);
-    const th = first && last && lines.every((l) => hd(l)) ? first.ht + last.dp + skip : b.h;
+    const th = first && last && lines.every((l) => hd(l)) && !lines.some((l) => textBreaks(l)) ? first.ht + last.dp + skip : b.h;
     const sep = (3.333 + 0.2) / K, hw = Math.max(0, b.w - 2) / 2 + sep, hh = th / 2 + sep;
     const ox = Math.abs(u.y) > 0.05 ? Math.sign(n.x) * hw : 0;
     const oy = Math.abs(u.x) > 0.05 ? Math.sign(n.y) * hh : 0;
@@ -907,6 +1021,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     else o.push('fill=white', 'inner sep=1pt');
     o.push(`pos=${r2(s.labelPos ?? 0.5)}`);
     o.push(...textOpts(s, X));
+    if (textBreaks(s.label)) o.push('align=center'); // (its lines, centred as the canvas draws them)
     return ` node[${o.join(', ')}] {${tikzText(s.label)}}`;
   }
 
@@ -1924,11 +2039,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       }
       if (s.boxed) o.push(...frameOpts());
       if (s.tw > 0) o.push(`text width=${X.len(s.tw)}cm`, `align=${alignOr(s.align, 'left')}`, `inner sep=${s.boxed ? X.pt(textPad(s)) : '0pt'}`);
-      else if (s.boxed) { o.push(`inner sep=${X.pt(textPad(s))}`); if (s.text.includes('\n')) o.push(`align=${alignOr(s.align, 'center')}`); }
-      else if (s.text.includes('\n')) o.push(`align=${alignOr(s.align, 'center')}`);
+      else if (s.boxed) { o.push(`inner sep=${X.pt(textPad(s))}`); if (textBreaks(s.text)) o.push(`align=${alignOr(s.align, 'center')}`); }
+      else if (textBreaks(s.text)) o.push(`align=${alignOr(s.align, 'center')}`);
       // top- or bottom-aligned multi-line text: anchor that edge, so LaTeX grows the node away from it as well
       // (the anchor sits inner sep outside the glyph box: 0 for unboxed wrapping text, ⅓ em otherwise)
-      if ((s.valign === 'top' || s.valign === 'bottom') && (s.text.includes('\n') || s.tw > 0) && !s.angle) {
+      if ((s.valign === 'top' || s.valign === 'bottom') && (textBreaks(s.text) || s.tw > 0) && !s.angle) {
         const b = textBox(s.text, s), sep = s.tw > 0 && !s.boxed ? 0 : textPad(s), dn = s.valign === 'top' ? -1 : 1;
         o.push(dn < 0 ? 'anchor=north' : 'anchor=south');
         return `\\node${opts(o)} at ${X.c(s.x, s.y + dn * (b.h / 2 + sep))} {${tikzText(s.text)}};`;

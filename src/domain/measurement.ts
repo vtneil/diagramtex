@@ -1,5 +1,5 @@
 import katexCss from '../../public/vendor/katex/katex.min.css';
-import scriptsCss from '../../public/vendor/katex/katex-scripts.css';
+import scriptsCss from '../../public/vendor/katex/katex-scripts-td2.css';
 let root: ShadowRoot | undefined;
 let measure: HTMLDivElement;
 

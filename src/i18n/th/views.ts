@@ -20,7 +20,7 @@ export const thai: Record<string, string> = {
   "pal.downloadTex": "ดาวน์โหลดเอกสาร LaTeX (.tex)",
   "pal.exportHtml": "ส่งออกเป็นหน้าเว็บ (.html)",
   "pal.print": "พิมพ์หรือบันทึกเป็น PDF…",
-  "pal.exportAll": "ส่งออกไฟล์ทั้งหมด…",
+  "pal.exportAll": "ดาวน์โหลดไฟล์ทั้งหมด…",
   "pal.addPage": "เพิ่มหน้า",
   "pal.nextPage": "หน้าถัดไป",
   "pal.prevPage": "หน้าก่อนหน้า",

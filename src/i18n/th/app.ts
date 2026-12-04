@@ -673,7 +673,7 @@ export const thai: Record<string, string> = {
   "ctx.newDocument": "เอกสารใหม่",
   "ctx.newFolder": "โฟลเดอร์ใหม่…",
   "ctx.openFile": "เปิดไฟล์…",
-  "ctx.exportAll": "ส่งออกไฟล์ทั้งหมด…",
+  "ctx.exportAll": "ดาวน์โหลดไฟล์ทั้งหมด…",
   "ctx.bin": "ถังรีไซเคิล…",
   "ctx.newPageHere": "หน้ากระดาษใหม่ที่นี่",
   "ctx.newBoardHere": "ไวท์บอร์ดใหม่ที่นี่",
