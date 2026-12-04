@@ -12,7 +12,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.12'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.13'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -704,11 +704,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // the rows a text is drawn in: its lines, an environment over several lines being one (src/core/tex-envs.ts)
   TD.textLines = logicalLines;
 
-  // `size`: the LaTeX size the text is drawn at (textStyle's mathSize). With KaTeX its formulas are drawn with that size's
-  // command in a box at 10pt: KaTeX's size table is LaTeX's (\small maths has 6pt and 5pt scripts, \large 8pt and 6pt),
-  // and each size picks the faces of TeX's design for it (katex-scripts-td2.css)
+  // `size`: the LaTeX size the text is drawn at (textStyle's mathSize). Its formulas are drawn with that size's command
+  // in a box at 10pt: both engines' size tables are LaTeX's (\small maths has 6pt and 5pt scripts, \large 8pt and 6pt),
+  // and each size is drawn in TeX's design for it (KaTeX: katex-scripts-td2.css; Temml: mathml-svg.ts)
   function textHtml(text: any, size = '') {
-    const pt = size && TD.math?.engine === 'katex' ? PROSE_SIZES[size] : 0, cacheKey = pt ? text + '\u0000' + size : text;
+    const pt = size && TD.math ? PROSE_SIZES[size] : 0, cacheKey = pt ? text + '\u0000' + size : text;
     if (htmlCache.has(cacheKey)) return htmlCache.get(cacheKey);
     const render = (tex: string) => (pt ? `<span class="td-msz" style="font-size:${Math.round((10 / pt) * 1e5) / 1e5}em;--td-lh:${Math.round(1.2 * (pt / 10) * 1e5) / 1e5};--td-lh0:${Math.round(0.5 * (pt / 10) * 1e5) / 1e5}">${TD.math.render(`\\${size} ${tex}`)}</span>` : TD.math.render(tex));
     // The text round the formulas is read as one (\textbf{a $x$ b}, {$x$}: a group or command may hold formulas), each
@@ -874,7 +874,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     if (lead) return textBox(lead.rest, { ...st, size: lead.size });
     const ts = textStyle(st), px = ts.px;
     // the em its formulas' lengths are in (their markup's struts): 10pt when drawn with a size command (textHtml)
-    const mathPx = ts.mathSize && TD.math?.engine === 'katex' ? TD.sizePx('normalsize') : px;
+    const mathPx = ts.mathSize && TD.math ? TD.sizePx('normalsize') : px;
     if (ts.design !== 1) { // laid out in a width that, widened, is the text width; the box is as wide as TeX's
       const d = ts.design, inner = textBox(text, { ...st, tw: st.tw > 0 ? st.tw / d : st.tw, design: 1 });
       return { ...inner, w: st.tw > 0 ? r2(st.tw) : r2((inner.w - 2) * d + 2), design: d };

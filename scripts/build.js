@@ -105,7 +105,7 @@ async function main() {
   scriptName = named('js', 'bundle', 'js', appCode);
   write(scriptName, appCode);
   write('math-render-worker.js', application.outputFiles.find(file => file.path.endsWith('math-render-worker.js')).text);
-  for (const key of Object.keys(MATH_FONTS)) write(`math-fonts/${key}.js`, application.outputFiles.find(file => file.path.endsWith(`math-fonts${path.sep}${key}.js`)).text);
+  for (const key of [...Object.keys(MATH_FONTS), 'cm-designs']) write(`math-fonts/${key}.js`, application.outputFiles.find(file => file.path.endsWith(`math-fonts${path.sep}${key}.js`)).text);
   write('tex/tex-worker.js', application.outputFiles.find(file => file.path.endsWith('tex-worker.js')).text);
   styleName = bundle(styles.files, 'css', 'css/app', '\n');
   linkAssets();

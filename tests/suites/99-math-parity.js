@@ -25,6 +25,35 @@
       ['\\scriptscriptstyle 123', 10.2085], ['\\scriptstyle \\mathbf{ab}', 9.434], ['\\scriptstyle \\mathcal{ABC}', 16.55981]]);
   });
 
+  T.test('math parity: Temml\'s scripts, spaces and fractions as wide as TeX sets them (src/domain/mathml-svg.ts)', async () => {
+    const was = TD.math.engine;
+    try {
+      TD.math.set('temml'); await TD.math.whenReady(); TD.clearTextCache?.();
+      T.ok(globalThis.TDCmDesigns?.[7] && globalThis.TDCmDesigns?.[5], 'Computer Modern at each size is loaded (math-fonts/cm-designs.js)');
+      widths([['x', 5.71527], ['x^2', 10.2014], ['e^{-A^T t}', 25.97063], ['U_{1,0}', 17.67503], ['\\sum_{i=1}^n a_i', 34.29172],
+        ['x_{y_z}', 14.39934], ['\\frac{1}{2}', 6.38612], ['2^{\\mathbf{10}}', 14.56111], ['x^{\\mathcal{F}}', 12.64928], ['a_{n+1}', 20.85426],
+        ['x_{ab}^{cd}', 14.06958], ['\\scriptstyle abc', 11.42805], ['\\scriptscriptstyle abc', 10.28595], ['\\scriptstyle 123', 11.95839],
+        ['\\scriptscriptstyle 123', 10.2085], ['\\scriptstyle \\mathbf{ab}', 9.434], ['\\scriptstyle \\mathcal{ABC}', 16.55981]]);
+    } finally { TD.math.set(was); await TD.math.whenReady(); TD.clearTextCache?.(); }
+    // and at each size, in its own design and spacing (a text's size: \tiny maths has 5pt scripts, \Huge 20.74pt ones):
+    // italic corrections, primes, fractions' bars, \binom, \mid, \bmod, operator names' spaces, \mathcal, bold, mu
+    const F = ['\\theta x', 'f(x)', "f''(x)", 'V^2', 'e^{x^2}', '\\frac{a}{b}', '\\binom{n}{k}p', 'P(A\\mid B)', 'a\\bmod b', '\\cos x', '\\cos(x)',
+      '\\lim_{n\\to\\infty} a_n', 'x^{\\mathcal{F}}', '\\mathbf{A}_{ij}', '\\boldsymbol{x}_i', 'a=b+c', 'x_{a,b}\\,y'];
+    const TEX = { // pdfLaTeX's: \setbox0\hbox{\tiny$…$}, its \wd in pt
+      tiny: [7.5174, 13.3855, 18.2953, 9.4307, 11.7463, 6.2721, 15.0321, 27.6419, 23.941, 14.3867, 18.5766, 38.0323, 9.9133, 11.973, 7.4977, 27.925, 18.8479],
+      small: [9.8298, 17.9062, 22.7951, 11.6166, 12.8906, 6.4493, 17.7405, 36.4768, 31.7321, 19.1693, 24.8221, 44.1917, 11.6319, 14.627, 9.2784, 36.5074, 21.7763],
+      normalsize: [10.6875, 19.4653, 24.5765, 12.5417, 13.5938, 6.7376, 19.1413, 39.5069, 34.2997, 20.7708, 26.882, 47.6726, 12.6493, 15.7372, 9.9196, 39.4605, 23.3728],
+      Huge: [25.8732, 46.1296, 58.0366, 29.6276, 31.756, 13.0603, 47.1558, 95.466, 80.9483, 48.4521, 61.927, 115.291, 31.3101, 38.1327, 23.8244, 94.3298, 56.1971],
+    };
+    try {
+      TD.math.set('temml'); await TD.math.whenReady(); TD.clearTextCache?.();
+      // (big delimiters below 10pt keep cmex10's shapes, as large operators do: \binom's brackets, PARITY.md)
+      const off = Object.entries(TEX).flatMap(([z, ws]) => F.map((f, i) => [z, f, TD.math.synchronous(() => TD.textBox('$' + f + '$', { size: z }).w - 2) * TD.PT_PER_PX, ws[i]])
+        .filter(([, f, w, t]) => !(Math.abs(w - t) < Math.max(0.2, 0.01 * t)) && !(f.includes('binom') && (z === 'tiny' || z === 'small'))));
+      T.eq(off.map(([z, f, w, t]) => `${z} ${f}: ${w.toFixed(3)}pt vs TeX ${t}pt`), [], 'within 1% (0.2pt) of TeX at every size');
+    } finally { TD.math.set(was); await TD.math.whenReady(); TD.clearTextCache?.(); }
+  });
+
   T.test('math parity: the kernel\'s and amsmath\'s \\sp, \\mspace, \\slash, \\null and lengths, \\mathop\\cs, \\left\\llbracket', async () => {
     await fontsLoaded();
     T.eq(errors(['C\\sp{(1)}', 'x\\sb{2}', '\\mathpalette\\mathrm{x}\\m@th']), [], 'drawn');

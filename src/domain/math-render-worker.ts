@@ -10,6 +10,8 @@ const scope = globalThis as unknown as {
   postMessage(result: MathResult | MathResult[]): void;
 };
 scope.importScripts('vendor/temml/temml.min.js', 'vendor/temml/contrib/mhchem.min.js', 'vendor/katex/katex-td3.min.js', 'vendor/katex/contrib/mhchem.min.js');
+// Computer Modern at each size, for Temml's formulas (mathml-svg.ts); without it they are drawn from the 10pt design
+try { scope.importScripts('math-fonts/cm-designs.js'); } catch { /* the 10pt design */ }
 // the tests and look-aheads the page's engines have too (\ifthenelse, \nonscript …)
 defineFunctions(scope.katex); defineFunctions(scope.temml);
 // (the page asks for a font once it has loaded it, so it is there to read; one that can't be is drawn in Computer Modern)
