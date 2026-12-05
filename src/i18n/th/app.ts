@@ -237,6 +237,7 @@ export const thai: Record<string, string> = {
   "tex.error.at": "{engine} หยุดทำงานที่บรรทัด {n}",
   "tex.error.many": "{engine}: ข้อผิดพลาด {n} รายการ ทำเครื่องหมายไว้ที่บรรทัด",
   "tex.error.none": "{engine} สร้าง PDF ไม่ได้",
+  "ui.textFont": "แบบอักษรข้อความ",
   "ui.mathFont": "แบบอักษรสูตร",
   "mathFont.match": "ตามข้อความ",
   "mathFont.sans": "ไม่มีเชิง (Sans serif)",

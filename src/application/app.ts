@@ -3802,7 +3802,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         ['Enter', uiText('sc.enter', 'label a box')], ['Ctrl+C', uiText('sc.copy', 'copy, also as TikZ code')], ['Ctrl+V', uiText('sc.paste', 'paste; TikZ code imports')], ['Ctrl+Alt+K', uiText('sc.comp', 'make component')],
         ['Ctrl+E', uiText('sc.tikz', 'TikZ code')], ['Ctrl+O', uiText('sc.open', 'open file')], ['Right-click', uiText('sc.ctx', 'object menu')],
       ].map(([keys, description]) => ({ keys: keys.split(' ').map(kb), description }));
-      propertiesView = mountFrame(el, MainProperties, { defaults: true, title: uiText('props.defaultStyle', 'Default style'), fields: PROPS.filter(p => keys.includes(p.key)).map(p => fieldModel(p, d[p.key])), ...(state.mode === 'board' ? { board: { mathFont: state.doc.page.mathFont } } : {}), ...(state.mode === 'page' ? { page: pageModel() } : {}), variables: variablesModel(), before: compLibrary(), after: [], geometry: false, shortcuts });
+      propertiesView = mountFrame(el, MainProperties, { defaults: true, title: uiText('props.defaultStyle', 'Default style'), fields: PROPS.filter(p => keys.includes(p.key)).map(p => fieldModel(p, d[p.key])), ...(state.mode === 'board' ? { board: { family: state.doc.page.family, mathFont: state.doc.page.mathFont } } : {}), ...(state.mode === 'page' ? { page: pageModel() } : {}), variables: variablesModel(), before: compLibrary(), after: [], geometry: false, shortcuts });
       return;
     }
     const types = [...new Set(sel.map((s: any) => s.type))];
@@ -3872,7 +3872,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   function pageModel(): PageModel {
     const G = pageGeom();
-    return { paper: G.paper, paperName: TD.PAPERS[G.paper]?.name || uiText('page.paper.custom', 'Custom'), widthCm: G.W, heightCm: G.H, rawWidthCm: G.w / PX, rawHeightCm: G.h / PX, width: G.w, height: G.h, orient: G.orient, mt: G.mt, ml: G.ml, mathFont: state.doc.page.mathFont, current: currentPage(), papers: Object.entries<any>(TD.PAPERS).map(([key, v]) => ({ key, name: v.name })), pages: Array.from({ length: G.n }, (_, k) => ({ objects: onPage(k, G).length, thumbnail: pageThumb(k, G) })) };
+    return { paper: G.paper, paperName: TD.PAPERS[G.paper]?.name || uiText('page.paper.custom', 'Custom'), widthCm: G.W, heightCm: G.H, rawWidthCm: G.w / PX, rawHeightCm: G.h / PX, width: G.w, height: G.h, orient: G.orient, mt: G.mt, ml: G.ml, family: state.doc.page.family, mathFont: state.doc.page.mathFont, current: currentPage(), papers: Object.entries<any>(TD.PAPERS).map(([key, v]) => ({ key, name: v.name })), pages: Array.from({ length: G.n }, (_, k) => ({ objects: onPage(k, G).length, thumbnail: pageThumb(k, G) })) };
   }
   // A new paper, orientation or margins: one undo step. Pages stack by the paper's height, so everything on a page
   // moves with it and keeps its place on the paper (an object belongs to the page under its centre).
@@ -3885,13 +3885,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (d) for (const [s, k] of on) if (k) TD.translate(s, 0, k * d);
     commit(); render(); renderProps(); scheduleSave();
   }
-  // a page's or a whiteboard's math font (a Document's is one of its page settings: src/application/docview.ts)
+  // a page's or a whiteboard's text font (what its objects' font default is) and math font (none: the text font's), as
+  // a Document's are among its page settings (src/application/docview.ts); Computer Modern text is written as none
   propsEl0().addEventListener('change', (e: any) => {
-    if (!('mathfont' in e.target.dataset) || (state.mode !== 'page' && state.mode !== 'board')) return;
+    const k = 'textfont' in e.target.dataset ? 'family' : 'mathfont' in e.target.dataset ? 'mathFont' : '';
+    if (!k || (state.mode !== 'page' && state.mode !== 'board')) return;
     finishEdit(); finishPoly(); commit();
     begin();
-    const page = { ...state.doc.page };
-    if (e.target.value === 'cm') delete page.mathFont; else page.mathFont = e.target.value;
+    const page = { ...state.doc.page }, v = e.target.value;
+    if (!v || (k === 'family' && v === 'cm')) delete page[k]; else page[k] = v;
     state.doc.page = page;
     commit(); render(); renderProps(); scheduleSave();
   });

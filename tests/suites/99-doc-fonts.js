@@ -39,6 +39,19 @@
     T.tex('doc-font-objects-pdflatex', pdf);
   });
 
+  T.test('document fonts: an object in Palatino, in any document font and with both engines', () => {
+    const shapes = [label('a', 0, { font: 'palatino', text: 'Palatino \\textit{it} \\textbf{bf} \\textsc{Sc} $x$' }), label('b', 80, { font: 'palatino', italic: true, bold: true, size: 'tiny' })];
+    for (const family of ['cm', 'times', 'palatino']) {
+      const pdf = TD.docToLatex(docOf(family, [{ type: 'diagram', shapes }]), { engine: 'pdflatex' }), xe = TD.docToLatex(docOf(family, [{ type: 'diagram', shapes }]), { engine: 'xelatex' });
+      // newpxtext's Pagella in T1 (its OT1 faces have no italic), the document's own encoding left alone
+      T.ok(pdf.includes('font=\\fontencoding{T1}\\fontfamily{zpltlf}\\selectfont'), family + ':\n' + pdf);
+      T.ok(xe.includes('font=\\tdpagella') && /\\newfontfamily\\tdpagella\{texgyrepagella\}/.test(xe), family + ':\n' + xe);
+      T.tex(`doc-font-palatino-object-in-${family}-pdflatex`, pdf);
+      T.tex(`doc-font-palatino-object-in-${family}-xelatex`, xe, null, 'xelatex');
+    }
+    T.eq(TD.FONTS.findIndex((f) => f[0] === 'palatino'), TD.FONTS.findIndex((f) => f[0] === 'times') + 1, 'listed after Times');
+  });
+
   T.test('document fonts: Thai with XeLaTeX (the font, a Thai font for Thai text in a Latin one, and where lines break)', () => {
     const text = 'ภาษาไทยไม่เว้นวรรคระหว่างคำ and English.';
     const thai = TD.docToLatex(docOf('kinnari', [{ type: 'text', text }]), { engine: 'xelatex' });
@@ -197,7 +210,7 @@
     const s = await TD.texEngine.support('pdflatex');
     if (!s.ok) return; // no bundle on this site (made locally by scripts/tex-bundle.mjs)
     for (const f of ['times', 'kinnari', 'garuda', 'laksaman']) {
-      const tex = TD.docToLatex(docOf(f, [{ type: 'text', text: 'Hello \\textbf{ตัวหนา} \\emph{เอียง} ภาษาไทยไม่เว้นวรรค $x^2$' }, { type: 'diagram', shapes: [label('a', 0, { font: 'laksaman', text: 'ลักษมัณ $V$' }), label('b', 80, { font: 'garuda', text: 'ครุฑ' })] }]), { engine: 'pdflatex' });
+      const tex = TD.docToLatex(docOf(f, [{ type: 'text', text: 'Hello \\textbf{ตัวหนา} \\emph{เอียง} ภาษาไทยไม่เว้นวรรค $x^2$' }, { type: 'diagram', shapes: [label('a', 0, { font: 'laksaman', text: 'ลักษมัณ $V$' }), label('b', 80, { font: 'garuda', text: 'ครุฑ' }), label('c', 160, { font: 'palatino', text: 'Palatino \\textit{it} \\textsc{Sc}' })] }]), { engine: 'pdflatex' });
       const r = await TD.texEngine.compile(tex, {}, { engine: 'pdflatex' });
       T.ok(r.ok, f + ': ' + r.errors.map((e) => e.line + ': ' + e.message).join('\n') + ' missing: ' + r.missing.join(', '));
       T.ok(!/Font shape `LTH\/\w+\/\w+\/\w+' undefined/.test(r.log), f + ': every Thai face is there');
@@ -208,7 +221,7 @@
     const s = await TD.texEngine.support('xelatex');
     if (!s.ok) return; // no XeLaTeX bundle on this site (made locally by scripts/tex-bundle.mjs)
     for (const f of ['times', 'kinnari', 'garuda', 'laksaman', 'helvetica']) {
-      const tex = TD.docToLatex(docOf(f, [{ type: 'text', text: 'Hello \\textbf{bold} \\emph{it} ภาษาไทยไม่เว้นวรรค $x^2$' }, { type: 'diagram', shapes: [label('a', 0, { font: 'times' }), label('b', 80, { font: 'garuda', text: 'ครุฑ' })] }]), { engine: 'xelatex' });
+      const tex = TD.docToLatex(docOf(f, [{ type: 'text', text: 'Hello \\textbf{bold} \\emph{it} ภาษาไทยไม่เว้นวรรค $x^2$' }, { type: 'diagram', shapes: [label('a', 0, { font: 'times' }), label('b', 80, { font: 'garuda', text: 'ครุฑ' }), label('c', 160, { font: 'palatino', italic: true })] }]), { engine: 'xelatex' });
       const r = await TD.texEngine.compile(tex, {}, { engine: 'xelatex' });
       T.ok(r.ok, f + ': ' + r.errors.map((e) => e.line + ': ' + e.message).join('\n') + ' missing: ' + r.missing.join(', '));
       if (r.ok) T.eq(String.fromCharCode(...r.pdf.slice(0, 5)), '%PDF-');

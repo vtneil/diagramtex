@@ -100,8 +100,10 @@ const FONTS_XE = ['fonts/opentype/public/lm', 'fonts/map/dvipdfmx', 'fonts/map/g
 const OTF_XE = [[/^(texgyre(termes|pagella|heros|cursor)-(regular|bold|italic|bolditalic)\.otf)$/, 'fonts/opentype/public/tex-gyre'],
   [/^(Kinnari|Garuda|Laksaman)(-(Bold|Italic|BoldItalic|Oblique|BoldOblique))?\.otf$/, 'fonts/opentype/public/fonts-tlwg']];
 // Every size, family, series and shape the app's labels and documents write, each with bold maths and a T1 character
-// (the document class's 10, 11 and 12 pt): what TeX asks for here must all be in the bundle.
-const PROBE = String.raw`x\textbf{b}\textit{i}\textbf{\textit{bi}}\textsl{s}\textsc{Sc}{\fontencoding{T1}\selectfont\char34}$x^2_i\boldsymbol{x\alpha}\bm{y}\mathbf{B}\mathcal{C}\mathbb{R}\mathfrak{g}\mathscr{L}\mathds{1}\sum\int$`;
+// (the document class's 10, 11 and 12 pt): what TeX asks for here must all be in the bundle. The maths alphabets too:
+// a maths font takes \mathit, \mathrm, \mathsf and \mathtt from faces of its own (newtxmath's \mathit is OT1/ntxtlf/m/it),
+// which its symbol fonts (MATH_ALL) never open.
+const PROBE = String.raw`x\textbf{b}\textit{i}\textbf{\textit{bi}}\textsl{s}\textsc{Sc}{\fontencoding{T1}\selectfont\char34}$x^2_i\boldsymbol{x\alpha}\bm{y}\mathbf{B}\mathit{n}\mathrm{d}\mathsf{s}\mathtt{t}\mathnormal{v}\operatorname{tr}\text{w}\mathcal{C}\mathbb{R}\mathfrak{g}\mathscr{L}\mathds{1}\sum\int$`;
 const PROBE_XE = PROBE + String.raw` ภาษาไทย\tdbr ตัว\tdbr หนา`;
 // pdfLaTeX: every Thai letter (U+0E01–U+0E5B), in a run as the app writes it (\tdth{…}: the TLWG fonts' LTH faces)
 const THAI_ALL = Array.from({ length: 0x5B }, (_, i) => String.fromCharCode(0x0E01 + i)).filter((c) => /\p{L}|\p{M}|\p{N}|\p{P}|\p{S}/u.test(c)).join('');
@@ -112,7 +114,7 @@ const MATH_ALL = String.raw`\ExplSyntaxOn
 \cs_new:Npn \tdof #1 { \int_step_inline:nnn {0} {255} { \tex_iffontchar:D #1 ~ ##1 \exp_stop_f: \hbox{ \tex_the:D #1 \tex_char:D ##1 \scan_stop: } \penalty0 \fi: } }
 \cs_new:Npn \tdmathall { \int_step_inline:nnn {0} {15} { \tdof{\textfont##1} \tdof{\scriptfont##1} \tdof{\scriptscriptfont##1} } }
 \ExplSyntaxOff`;
-const OBJ = ['cmr', 'cmss', 'cmtt', 'times', 'arial', 'courier', 'garuda', 'kinnari', 'laksaman'];
+const OBJ = ['cmr', 'cmss', 'cmtt', 'times', 'palatino', 'arial', 'courier', 'garuda', 'kinnari', 'laksaman'];
 function fontDocs(engine) {
   const tex = engine === 'xetex' ? 'xelatex' : 'pdflatex', probe = engine === 'xetex' ? PROBE_XE : PROBE_PDF_THAI;
   // each text font with its own maths, then with every other maths font

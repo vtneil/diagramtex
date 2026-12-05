@@ -62,6 +62,8 @@ export const DOC_FONTS: DocFont[] = [
   thai('laksaman', 'Laksaman (ลักษมัณ)', 'Laksaman, sans-serif'),
 ];
 export const docFont = (key: unknown): DocFont => DOC_FONTS.find((f) => f.key === key) || DOC_FONTS[0];
+/** A document font as a menu option: its name, and in a note what it is set in (TeX Gyre Pagella) or its Thai name. */
+export const docFontOption = (f: Pick<DocFont, 'key' | 'label' | 'css'>) => { const m = /^(.*?)\s*\((.*)\)$/.exec(f.label); return { value: f.key, label: m ? m[1] : f.label, note: m ? m[2] : undefined, font: f.css }; };
 
 /** A file's maths font (page.mathFont; absent: the one that goes with its text font). */
 export interface MathFont {
@@ -111,7 +113,7 @@ export function mathFontPreamble(math: unknown, family: unknown): string[] {
 }
 
 /**
- * An object's own font (TD.FONTS: default, cmr, cmss, cmtt, times, arial, courier, garuda, kinnari, laksaman) in a
+ * An object's own font (TD.FONTS: default, cmr, cmss, cmtt, times, palatino, arial, courier, garuda, kinnari, laksaman) in a
  * document set in `doc`: the switch written in the object's font= option, and any preamble lines it needs. With the
  * document in Computer Modern and pdfLaTeX, what the app has always written.
  */
@@ -126,6 +128,8 @@ export function objectFont(key: unknown, engine: TexEngine, doc: unknown = 'cm')
       : engine === 'xelatex' ? { code: '\\fontfamily{lmss}\\selectfont', pre: [] } : { code: '\\fontfamily{cmss}\\selectfont', pre: [] };
     case 'cmtt': return d === 'cm' || engine === 'xelatex' ? { code: '\\ttfamily', pre: [] } : { code: '\\fontfamily{cmtt}\\selectfont', pre: [] };
     case 'times': return engine === 'xelatex' ? family('tdtermes', 'termes') : { code: '\\fontfamily{ptm}\\selectfont', pre: [] };
+    // pdfLaTeX: newpxtext's TeX Gyre Pagella in T1 (its OT1 faces have no italic), whatever the document's encoding
+    case 'palatino': return engine === 'xelatex' ? family('tdpagella', 'pagella') : { code: '\\fontencoding{T1}\\fontfamily{zpltlf}\\selectfont', pre: [] };
     case 'arial': return engine === 'xelatex' ? family('tdheros', 'heros') : { code: '\\fontfamily{phv}\\selectfont', pre: [] };
     case 'courier': return engine === 'xelatex' ? family('tdcursor', 'cursor') : { code: '\\fontfamily{pcr}\\selectfont', pre: [] };
     // pdfLaTeX: the whole text in the font's LTH face (its Latin letters too, as with XeLaTeX), and its Thai runs

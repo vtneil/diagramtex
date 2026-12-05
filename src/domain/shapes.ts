@@ -12,7 +12,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.13'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.14'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -44,6 +44,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     ['cmss', 'Computer Modern Sans', 'KaTeX_SansSerif, sans-serif', '\\sffamily'],
     ['cmtt', 'Computer Modern Typewriter', 'KaTeX_Typewriter, monospace', '\\ttfamily'],
     ['times', 'Times New Roman', '"Times New Roman", Times, serif', '\\fontfamily{ptm}\\selectfont'],
+    ['palatino', 'Palatino', '"TeX Gyre Pagella", Palatino, "Palatino Linotype", "Book Antiqua", serif', '\\fontfamily{zpltlf}\\selectfont'],
     ['arial', 'Arial / Helvetica', 'Arial, Helvetica, sans-serif', '\\fontfamily{phv}\\selectfont'],
     ['courier', 'Courier New', '"Courier New", Courier, monospace', '\\fontfamily{pcr}\\selectfont'],
     // Thai fonts served with the app (fonts/tlwg-*.woff2, TLWG): for viewing only, so nothing is written to LaTeX

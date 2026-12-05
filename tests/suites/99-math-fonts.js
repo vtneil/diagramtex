@@ -26,6 +26,20 @@
     }
   });
 
+  // the in-browser engines have only the bundle's files (scripts/tex-bundle.mjs): each maths alphabet at each size
+  // (newtxmath's \\mathit at \\small is OT1/ntxtlf/m/it/9, which the symbol fonts never open)
+  for (const engine of ['pdflatex', 'xelatex']) T.test(`math fonts: every maths alphabet at every size compiles with the in-browser ${engine}`, async () => {
+    const s = await TD.texEngine.support(engine);
+    if (!s.ok) return; // no bundle on this site (made locally by scripts/tex-bundle.mjs)
+    const ALPHA = 'Ab $\\mathit{n}\\mathrm{d}\\mathsf{s}\\mathtt{t}\\mathbf{B}\\mathnormal{v}\\operatorname{tr}\\text{w}\\boldsymbol{\\alpha}\\mathcal{C}\\mathbb{R}x^{\\mathit{i}}$';
+    const shapes = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Huge'].flatMap((size, i) => [false, true].map((bold) => ({ ...label(`a${i}${bold}`, i * 30, ALPHA), y: bold ? 40 : 0, size, bold })));
+    for (const family of ['cm', 'times', 'palatino', 'helvetica']) for (const math of ['times', 'palatino', 'sans']) {
+      const tex = TD.pageToLatex({ name: 'p', kind: 'page', page: { ...TD.PAGE_DEFAULT, family, mathFont: math }, sheet: { pages: 1, shapes } }, { engine });
+      const r = await TD.texEngine.compile(tex, {}, { engine });
+      T.ok(r.ok, `${family} text, ${math} maths: ` + r.errors.map((e) => e.line + ': ' + e.message).join('\n'));
+    }
+  });
+
   T.test('math fonts: no choice of one is the text font\'s own; Computer Modern writes what it always did', () => {
     for (const engine of ['pdflatex', 'xelatex']) for (const [family, own] of [['cm', 'cm'], ['lm', 'cm'], ['times', 'times'], ['palatino', 'palatino'], ['helvetica', 'cm'], ['kinnari', 'cm']]) {
       const none = TD.docToLatex(docOf(family), { engine });
@@ -107,6 +121,39 @@
       T.eq([TD.math.engine, TD.math.font], ['katex', 'cm'], 'another file: the renderer chosen');
       TD.app.cmd.docAction?.('del', other);
     } finally { TD.app.cmd.docAction?.('del', id); TD.math.set(was); }
+  });
+
+  T.test('text fonts: a whiteboard and a page set theirs, which the font default and Match text follow, an undo step each', async () => {
+    const was = TD.math.engine;
+    TD.math.set('katex');
+    const pick = async (attr, v) => { const s = document.querySelector(`#props select[${attr}]`); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await drawn(); };
+    const select = (attr) => document.querySelector(`#props select[${attr}]`);
+    const latex = () => (TD.state.doc.kind === 'page' ? TD.pageToLatex(TD.state.doc) : TD.toTikz(TD.state.doc.shapes, { standalone: true }));
+    const ids = [openBoard([label('a', 0, MATH)]), TD.app.newDoc('text font page', null, null, null, null, 'page', { pages: 1, shapes: [label('a', 100, MATH)] })];
+    try {
+      for (const id of ids) {
+        TD.app.cmd.openDoc?.(id); TD.state.sel.clear(); TD.app.render(); TD.app.renderProps?.(); await drawn();
+        const kind = TD.state.doc.kind;
+        T.eq([select('data-textfont').value, select('data-mathfont').value, TD.math.font], ['cm', '', 'cm'], kind + ': Computer Modern, maths matching it');
+        await pick('data-textfont', 'palatino');
+        T.eq([TD.state.doc.page.family, TD.state.doc.page.mathFont, TD.math.font, select('data-mathfont').value], ['palatino', undefined, 'palatino', ''], kind + ': Palatino, maths matching it');
+        T.ok(/Pagella/.test(TD.textStyle({ font: 'default', size: 'normalsize' }).css) && !/Pagella/.test(TD.textStyle({ font: 'cmr', size: 'normalsize' }).css), kind + ': the font default is the text font; an object\'s own font stays');
+        const pal = latex();
+        T.ok(pal.includes('\\usepackage{newpxtext}') && pal.includes('\\usepackage{newpxmath}'), kind + ':\n' + pal);
+        T.tex(`text-font-${kind}-palatino`, pal);
+        await pick('data-mathfont', 'cm');
+        T.eq([TD.state.doc.page.mathFont, TD.math.font], ['cm', 'cm'], kind + ': Computer Modern maths of its own');
+        T.ok(!latex().includes('newpxmath') && latex().includes('newpxtext'), kind + ': Palatino text, Computer Modern maths');
+        TD.app.cmd.undo(); await drawn();
+        T.eq([TD.state.doc.page.family, TD.state.doc.page.mathFont], ['palatino', undefined], kind + ': maths undone');
+        TD.app.cmd.undo(); await drawn();
+        T.eq([TD.state.doc.page.family, TD.math.font], [undefined, 'cm'], kind + ': text font undone');
+        TD.app.cmd.redo(); await drawn();
+        T.eq(TD.state.doc.page.family, 'palatino', kind + ': redone');
+        await pick('data-textfont', 'cm');
+        T.ok(!('family' in TD.state.doc.page), kind + ': Computer Modern is written as none');
+      }
+    } finally { for (const id of ids) TD.app.cmd.docAction?.('del', id); TD.math.set(was); }
   });
 
   T.test('math fonts: a Document matches its text font unless it has its own', async () => {
