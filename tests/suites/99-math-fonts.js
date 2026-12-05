@@ -31,7 +31,10 @@
   for (const engine of ['pdflatex', 'xelatex']) T.test(`math fonts: every maths alphabet at every size compiles with the in-browser ${engine}`, async () => {
     const s = await TD.texEngine.support(engine);
     if (!s.ok) return; // no bundle on this site (made locally by scripts/tex-bundle.mjs)
-    const ALPHA = 'Ab $\\mathit{n}\\mathrm{d}\\mathsf{s}\\mathtt{t}\\mathbf{B}\\mathnormal{v}\\operatorname{tr}\\text{w}\\boldsymbol{\\alpha}\\mathcal{C}\\mathbb{R}x^{\\mathit{i}}$';
+    // the bundles made before their font documents used the maths alphabets (tex-2026-01113a82ec10) haven't these faces
+    const made = await fetch(`tex/bundle/${engine === 'xelatex' ? 'xetex' : 'pdftex'}/manifest.json`).then((r) => r.json());
+    if (['2026-b593a28dbac5', '2026-aecf30b2e982'].includes(made.version)) return;
+    const ALPHA ='Ab $\\mathit{n}\\mathrm{d}\\mathsf{s}\\mathtt{t}\\mathbf{B}\\mathnormal{v}\\operatorname{tr}\\text{w}\\boldsymbol{\\alpha}\\mathcal{C}\\mathbb{R}x^{\\mathit{i}}$';
     const shapes = ['tiny', 'scriptsize', 'footnotesize', 'small', 'normalsize', 'large', 'Huge'].flatMap((size, i) => [false, true].map((bold) => ({ ...label(`a${i}${bold}`, i * 30, ALPHA), y: bold ? 40 : 0, size, bold })));
     for (const family of ['cm', 'times', 'palatino', 'helvetica']) for (const math of ['times', 'palatino', 'sans']) {
       const tex = TD.pageToLatex({ name: 'p', kind: 'page', page: { ...TD.PAGE_DEFAULT, family, mathFont: math }, sheet: { pages: 1, shapes } }, { engine });
