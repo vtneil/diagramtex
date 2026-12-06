@@ -1991,8 +1991,17 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
 
   // ---------------- rendering ----------------
-  /** Formulas in the open file's maths font (Quick and Table, which are no file's: Computer Modern). */
-  function useMathFont() { if (TD.math.useFont(inTool() ? 'cm' : TD.mathFontKey())) { thumbs.clear(); sidebarPending.clear(); } }
+  /**
+   * Formulas in the open file's maths font (Quick and Table, which are no file's: Computer Modern), and its objects'
+   * font default in its text font: shapes drawn in another text font are drawn again (a maths font of its own stays
+   * when the text font changes, so the maths font changing can't be what clears them).
+   */
+  let drawnFont = '';
+  function useMathFont() {
+    const font = TD.docFontKey();
+    if (font !== drawnFont) { drawnFont = font; drawn.clear(); thumbs.clear(); }
+    if (TD.math.useFont(inTool() ? 'cm' : TD.mathFontKey())) { thumbs.clear(); sidebarPending.clear(); }
+  }
   function render(): void {
     // the open file's macros, before anything is drawn (a change clears the drawn formulas: src/domain/mathengine.ts)
     TD.math.useMacros(state.doc.page.macros);

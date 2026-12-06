@@ -36,7 +36,7 @@
     ? (model.wide > 1 ? t("page.overMany", "{n} diagrams will run past the margins", { n: model.wide }, $locale) : t("page.overOne", "1 diagram will run past the margins", {}, $locale))
     : (model.wide > 1 ? t("page.fitMany", "{n} diagrams will shrink to fit", { n: model.wide }, $locale) : t("page.fitOne", "1 diagram will shrink to fit", {}, $locale))}</b>{/if}</Help></PanelSection>
 <PanelSection title={t("ui.text", "Text", {}, $locale)}>
-  <FormRow label={t("ui.font", "Font", {}, $locale)}><Select data-pg="family" aria-label={t("ui.font", "Font", {}, $locale)} value={page.family || 'cm'} options={model.fonts.map(docFontOption)} /></FormRow>
+  <FormRow label={t("ui.font", "Font", {}, $locale)}><Select data-pg="family" aria-label={t("ui.font", "Font", {}, $locale)} value={page.family || 'cm'} options={model.fonts.map((f) => docFontOption(f, { lm: t('font.lm.note', 'Computer Modern + accents', {}, $locale) }))} /></FormRow>
   {#if model.fonts.find((f) => f.key === page.family)?.thai}<Help kind="hint">{t("page.font.thai", "XeLaTeX: all text in this font · pdfLaTeX: Thai only · Pick the engine when you compile, print or export PDF", {}, $locale)}</Help>{/if}
   <MathFontRow value={page.mathFont} family={page.family} matches attrs={{ 'data-pg': 'mathFont' }} />
   <FormRow label={t("ui.font.size", "Font size", {}, $locale)}><Select data-pg="font" aria-label={t("ui.font.size", "Font size", {}, $locale)} value={String(+page.font)} options={[10, 11, 12].map((n) => ({ value: String(n), label: t("page.fontPt", "{n} pt", { n }, $locale) }))} /></FormRow>

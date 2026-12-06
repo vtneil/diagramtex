@@ -348,6 +348,15 @@
         T.eq(TD.state.doc.page.family, 'palatino', kind + ': redone');
         await pick('data-textfont', 'cm');
         T.ok(!('family' in TD.state.doc.page), kind + ': Computer Modern is written as none');
+        // with a maths font of its own, the text font changing doesn't change the maths font: the label is drawn again all the same
+        await pick('data-mathfont', 'cm');
+        const shown = () => document.querySelector('#content [data-id="a"]').innerHTML;
+        const cm = shown();
+        await pick('data-textfont', 'times');
+        T.eq([TD.state.doc.page.family, TD.math.font], ['times', 'cm'], kind + ': Times text, Computer Modern maths of its own');
+        T.ok(shown() !== cm, kind + ': the label is drawn in the new text font');
+        await pick('data-textfont', 'cm');
+        T.eq(shown(), cm, kind + ': and in Computer Modern again');
       }
     } finally { for (const id of ids) TD.app.cmd.docAction?.('del', id); TD.math.set(was); }
   });

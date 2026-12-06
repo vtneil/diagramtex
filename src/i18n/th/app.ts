@@ -245,6 +245,7 @@ export const thai: Record<string, string> = {
   "engine.fontNote": "วาดแบบอักษรสูตรด้วย Temml (เฉพาะไฟล์นี้)",
   "engine.locked": "{name} ไม่มีแบบอักษรสูตรของไฟล์นี้ · วาดด้วย Temml",
   "hint.mathFont.failed": "โหลดแบบอักษรสูตรไม่ได้: แสดงด้วย Computer Modern แต่ LaTeX ไม่เปลี่ยน",
+  "font.lm.note": "Computer Modern + เครื่องหมายกำกับ",
   "page.font.thai": "XeLaTeX: ข้อความทั้งหมดใช้แบบอักษรนี้ · pdfLaTeX: เฉพาะภาษาไทย · เลือกเอนจินเมื่อคอมไพล์ พิมพ์ หรือส่งออก PDF",
   "tex.compilingWith": "กำลังคอมไพล์ด้วย {engine}…",
   "tex.stoppedOpen": "{engine} หยุดทำงาน: {msg} ดูที่หน้าต่าง LaTeX (Ctrl+E)",

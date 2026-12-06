@@ -62,8 +62,11 @@ export const DOC_FONTS: DocFont[] = [
   thai('laksaman', 'Laksaman (ลักษมัณ)', 'Laksaman, sans-serif'),
 ];
 export const docFont = (key: unknown): DocFont => DOC_FONTS.find((f) => f.key === key) || DOC_FONTS[0];
-/** A document font as a menu option: its name, and in a note what it is set in (TeX Gyre Pagella) or its Thai name. */
-export const docFontOption = (f: Pick<DocFont, 'key' | 'label' | 'css'>) => { const m = /^(.*?)\s*\((.*)\)$/.exec(f.label); return { value: f.key, label: m ? m[1] : f.label, note: m ? m[2] : undefined, font: f.css }; };
+/**
+ * A document font as a menu option: its name, and in a note what it is set in (TeX Gyre Pagella) or its Thai name, or
+ * the caller's own note for it (`notes`, by key: words to translate, such as what Latin Modern adds to Computer Modern).
+ */
+export const docFontOption = (f: Pick<DocFont, 'key' | 'label' | 'css'>, notes: Record<string, string> = {}) => { const m = /^(.*?)\s*\((.*)\)$/.exec(f.label); return { value: f.key, label: m ? m[1] : f.label, note: notes[f.key] ?? (m ? m[2] : undefined), font: f.css }; };
 
 /** A file's maths font (page.mathFont; absent: the one that goes with its text font). */
 export interface MathFont {
