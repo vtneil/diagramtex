@@ -18,6 +18,13 @@ type Graphemes = { segment(text: string): Iterable<{ segment: string }> };
 const Segmenter = typeof Intl !== 'undefined' ? (Intl as unknown as { Segmenter?: new (lang?: string, o?: { granularity: 'grapheme' }) => Graphemes }).Segmenter : undefined;
 const graphemes = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const firstLength = (text: string) => ((graphemes ? graphemes.segment(text)[Symbol.iterator]().next().value?.segment : [...text][0])?.length || 1);
+// the marker and its wrapper: taken out again before the picture is drawn, never seen; styled inline, !important, so no
+// stylesheet the label's markup brings (KaTeX's) can move them
+function measuring(tag: string, css: string): HTMLElement {
+  const element = document.createElement(tag);
+  element.style.cssText = css;
+  return element;
+}
 function baselines(root: HTMLElement): WeakMap<Text, { y: number; top: number }> {
   const values = new WeakMap<Text, { y: number; top: number }>();
   const entries: { node: Text; length: number; rest: Text | null; wrap: HTMLElement; marker: HTMLElement; top: number; first: number }[] = [];
@@ -30,12 +37,11 @@ function baselines(root: HTMLElement): WeakMap<Text, { y: number; top: number }>
     const length = firstLength(node.data);
     range.setStart(node, 0); range.setEnd(node, length);
     const first = range.getClientRects()[0]?.top ?? rect.top;
-    const marker = document.createElement('span');
-    marker.style.cssText = 'display:inline-block!important;position:static!important;width:0!important;height:0!important;padding:0!important;margin:0!important;border:0!important;vertical-align:baseline!important;font-size:0!important;line-height:0!important';
+    const marker = measuring('span', 'display:inline-block!important;position:static!important;width:0!important;height:0!important;padding:0!important;margin:0!important;border:0!important;vertical-align:baseline!important;font-size:0!important;line-height:0!important');
     // an element no stylesheet names (KaTeX styles spans by where they sit), spaces kept or collapsed as around it
-    const wrap = document.createElement('td-baseline'), ws = getComputedStyle(node.parentElement!).whiteSpace;
-    wrap.style.cssText = 'display:inline!important;position:static!important;padding:0!important;margin:0!important;border:0!important;' +
-      (NO_WRAP ? 'text-wrap-mode:nowrap!important' : `white-space:${/pre|break-spaces/.test(ws) && ws !== 'pre-line' ? 'pre' : 'nowrap'}!important`);
+    const ws = getComputedStyle(node.parentElement!).whiteSpace;
+    const wrap = measuring('td-baseline', 'display:inline!important;position:static!important;padding:0!important;margin:0!important;border:0!important;' +
+      (NO_WRAP ? 'text-wrap-mode:nowrap!important' : `white-space:${/pre|break-spaces/.test(ws) && ws !== 'pre-line' ? 'pre' : 'nowrap'}!important`));
     entries.push({ node, length, rest: null, wrap, marker, top: rect.top, first });
   }
   for (const e of entries) {
