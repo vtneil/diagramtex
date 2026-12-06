@@ -638,6 +638,7 @@ export const thai: Record<string, string> = {
   "editor.qc.offsetY": "ระยะเลื่อน Y",
   "editor.qc.labelAt": "ตำแหน่งป้าย",
   "editor.qc.lineTo": "เส้นไปยัง",
+  "editor.qc.lineType": "เส้น",
   "editor.qc.measured": "วัดแบบ",
   "editor.qc.menu.clearCell": "ล้างเซลล์",
   "editor.qc.menu.clearCells": "ล้างเซลล์",

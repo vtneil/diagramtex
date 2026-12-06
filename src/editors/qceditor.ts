@@ -178,7 +178,34 @@ import { onLabelFontsChange } from '../domain/label-image';
     const { env, inner } = Q.unwrap(t);
     const g = Q.grid(inner), C = Math.max(0, ...g.map((r: any) => r.length));
     const rows = g.map((r: any) => { const cells = r.map(parseCell); while (cells.length < C) cells.push(emptyCell()); return cells; });
-    return { wrapped: /\\begin\{quantikz\}/.test(t), env, seps: (g.seps || []).slice(), rows };
+    const M = { wrapped: /\\begin\{quantikz\}/.test(t), env, seps: (g.seps || []).slice(), rows };
+    tagLines(M, Q.layout({ src: t }).geo?.types);
+    return M;
+  }
+  // a control's line down (\ctrl, \octrl: quantikz2's vertical wire=): it.vw is 'auto' (it follows the wire the control
+  // sits on, a classical line from a classical wire), 'q' or 'c' (chosen), or 'b' (a bundle, written in the code).
+  // Auto writes vertical wire=c on a linked control over a classical wire and nothing otherwise; a chosen Quantum writes
+  // vertical wire=q, so it stays when its wire turns classical. Code read in keeps its meaning: what Auto would write
+  // is Auto, anything else the choice it draws
+  const LINE_KINDS = new Set(['ctrl', 'octrl']);
+  const lineKey = (it: any) => String(Q.opts(it.o[0] || '').map['vertical wire'] || '').trim();
+  const wireAt = (types: any, r: number, c: number) => (types && types[r] && types[r][c] === 'c' ? 'c' : 'q');
+  const autoLine = (it: any, on: string) => (intArg(it.a[0]) && on === 'c' ? 'c' : '');
+  function tagLine(it: any, on: string) {
+    const k = lineKey(it);
+    it.vw = k === 'b' || k === 'q' ? k : k === autoLine(it, on) ? 'auto' : k === 'c' ? 'c' : 'q';
+  }
+  function tagLines(M: any, types: any) {
+    M.rows.forEach((row: any, r: number) => row.forEach((cell: any, c: number) => {
+      if (!cell.opaque) for (const it of cell.items) if (LINE_KINDS.has(it.name)) tagLine(it, wireAt(types, r, c));
+    }));
+  }
+  // vertical wire=… in the options ('': dropped, quantikz's q)
+  function setLine(it: any, v: string) {
+    const o = Q.opts(it.o[0] || ''), rest = o.list.filter((e: any) => !/^vertical wire\s*=/.test(e));
+    if (v) rest.push(`vertical wire=${v}`);
+    const head = rest.join(',');
+    it.o = head || it.o.length > 1 ? [head, ...it.o.slice(1)] : [];
   }
   const nR = (M: any) => M.rows.length, nC = (M: any) => (M.rows[0] ? M.rows[0].length : 0);
   // the code, with the & signs lined up
@@ -587,7 +614,8 @@ import { onLabelFontsChange } from '../domain/label-image';
   function draw() {
     if (!E) return;
     E.G = geom();
-    if (syncSlices()) E.G = geom();
+    const sliced = syncSlices(), lined = syncLines();
+    if (sliced || lined) E.G = geom();
     syncCode();
     const G = E.G, r = rect(), W = r.width, H = r.height, v = E.view, k = v.k;
     // emptied (every wire or step deleted): bring the start cell into the middle
@@ -1130,6 +1158,25 @@ import { onLabelFontsChange } from '../domain/label-image';
     }
     return changed;
   }
+  // Auto controls (and ones just placed, pasted or moved in) draw their line as the wire they sit on: classical from a
+  // classical wire. The old quantikz library's \ctrl takes no options, so it is left as written
+  function syncLines() {
+    if (E.st.lib === 'quantikz') return false;
+    const types = E.G && E.G.L && E.G.L.geo && E.G.L.geo.types;
+    if (!types) return false;
+    let changed = false;
+    E.M.rows.forEach((row: any, r: number) => row.forEach((cell: any, c: number) => {
+      if (cell.opaque) return;
+      for (const it of cell.items) {
+        if (!LINE_KINDS.has(it.name)) continue;
+        if (!it.vw) it.vw = 'auto';
+        if (it.vw !== 'auto') continue;
+        const want = autoLine(it, wireAt(types, r, c));
+        if (lineKey(it) !== want) { setLine(it, want); cell.dirty = true; changed = true; }
+      }
+    }));
+    return changed;
+  }
   function setSliceMode(cell: any, main: any, mode: any) {
     let { comp } = slicePair(cell);
     if (mode === 'both' && !comp) { comp = { name: 'slice', o: ['style={draw=none}'], a: [''] }; cell.items.splice(cell.items.indexOf(main) + 1, 0, comp); }
@@ -1206,6 +1253,8 @@ import { onLabelFontsChange } from '../domain/label-image';
         const n = intArg(m.a[0]), options = [['0', t('ui.none', 'None')]];
         for (let i = 0; i < nR(E.M); i++) if (i !== b.r1) options.push([String(i - b.r1), t('editor.qc.tip.wire', 'Wire {n}', { n: i + 1 })]);
         rows.push(row(t('editor.qc.lineTo', 'Line to'), { kind: 'select', value: String(n || 0), options, attrs: { 'data-f': 'link' } }));
+        // Auto: a classical line from a classical wire, a quantum one otherwise
+        if (n && LINE_KINDS.has(m.name) && E.st.lib !== 'quantikz') rows.push(sg(t('editor.qc.lineType', 'Line'), 'vw', {}, m.vw || 'auto', [['auto', t('ui.auto', 'Auto')], ['q', t('editor.qc.quantum', 'Quantum')], ['c', t('editor.qc.classical', 'Classical')]]));
       }
     } else if (!cell.opaque && !cell.items.length) rows.push(note(t('editor.qc.help.pick', 'Pick an element on the left, or type '), { kbd: 'H' }, ' ', { kbd: 'X' }, ' ', { kbd: 'Z' }, ' ', { kbd: 'C' }, ' ', { kbd: 'M' }, '…'));
     if (!cell.opaque) cell.items.forEach((it: any, i: number) => {
@@ -1248,7 +1297,7 @@ import { onLabelFontsChange } from '../domain/label-image';
       if (lower && g) setStyle(g.it, 'label', `{[${lsOf(it).join(',')}]:{${groupLow(g.it)}}}`);
       (g ? g.cell : cell).dirty = true;
     }
-    else if (f === 'code') { Object.assign(cell, parseCell(t.value)); }
+    else if (f === 'code') { Object.assign(cell, parseCell(t.value)); for (const it of cell.items) if (LINE_KINDS.has(it.name)) tagLine(it, wireAt(E.G?.L?.geo?.types, s.r1, s.c1)); } // typed code keeps its line
     else if (/^G[xbwsfd]/.test(f)) {
       // a group's field, by its top-left cell; a filled group goes behind the circuit (background), or its fill hides the gates
       const g = gref(f.slice(2));
@@ -1332,6 +1381,10 @@ import { onLabelFontsChange } from '../domain/label-image';
     else if (a === 'gl') { const g = gref(b.dataset.g); if (g) edit(() => { setGroupMode(g.it, b.dataset.v, groupLow(g.it)); g.cell.dirty = true; }); }
     else if (a === 'gb') { const g = gref(b.dataset.g); if (g) edit(() => { setStyle(g.it, 'color', ''); setStyle(g.it, 'draw', b.dataset.v === '0' ? 'none' : ''); g.cell.dirty = true; }); renderProps(); }
     else if (a === 'gdrop') { const g = gref(b.dataset.g); if (g) edit(() => setItems(g.cell, g.cell.items.filter((x: any) => x !== g.it))); }
+    else if (a === 'vw') {
+      const cell = at(s.r1, s.c1), m = cell && !cell.opaque && mainOf(cell), v = b.dataset.v;
+      if (m && LINE_KINDS.has(m.name)) edit(() => { m.vw = v; if (v !== 'auto') setLine(m, v); cell.dirty = true; });
+    }
     else if (a === 'wt') { const cell = at(s.r1, s.c1); edit(() => { cell.items[+b.dataset.i].a[0] = b.dataset.v; cell.dirty = true; }); }
   }
   // the drawing writes the code, except while it is being typed in; typing is read back after a pause
@@ -1431,7 +1484,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   // host: embedded in a pane (Quick) instead of opening over the page; each edit is handed back to done
   function open(block: any, done: any, _options?: unknown, host?: any) {
     const M = load(block.src);
-    E = { M, sel: null, arm: null, view: { ox: 0, oy: 0, k: 1.5 }, undo: [], redo: [], pending: null, done, drag: null, hover: null, ghost: null, st: { size: block.size || 'normalsize', font: block.font || 'default' }, codeAt: null, codeTimer: null, clip: null };
+    E = { M, sel: null, arm: null, view: { ox: 0, oy: 0, k: 1.5 }, undo: [], redo: [], pending: null, done, drag: null, hover: null, ghost: null, st: { size: block.size || 'normalsize', font: block.font || 'default', lib: block.lib }, codeAt: null, codeTimer: null, clip: null };
     // an untouched circuit hands its own text back
     E.typed = String(block.src || ''); E.start = snap();
     dock.show(host);

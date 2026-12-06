@@ -815,7 +815,7 @@ function build(s: any) {
   if (!(x2 > x1)) { x1 = colL[0]; x2 = colL[C - 1] + colW[C - 1]; }
   if (!(y2 > y1)) { y1 = rowT[0]; y2 = rowT[R - 1] + rowH[R - 1]; }
   const look = { gap: GAP, lw: LW, clear, ink: hue(env.map.color), paper: hue((env.map as Record<string, any>)['background color']) };
-  return { ops, bb: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, warnings, R, C, look, groups, geo: { colL, colW, cx, rowT, rowH, cy, cs: cs.px, rs: rs.px } };
+  return { ops, bb: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, warnings, R, C, look, groups, geo: { colL, colW, cx, rowT, rowH, cy, cs: cs.px, rs: rs.px, types: typeAt } };
 }
 
 // ---------------------------------------------------------------- drawing

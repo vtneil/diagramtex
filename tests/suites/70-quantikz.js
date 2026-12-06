@@ -414,3 +414,37 @@ T.test('quantikz editor: a stick label is maths by default (the palette writes $
     await close(box);
   } finally { document.querySelector('#qcModal [data-qe="done"]')?.click(); await frame(); }
 });
+
+T.test('quantikz editor: a control\'s line down is Auto (classical from a classical wire), Quantum or Classical', async () => {
+  const start = '\\meter{} & \\setwiretype{c} \\ctrl{1} & \\gate{U} \\\\\n & \\targ{} & \\targ{}';
+  TD.qcEditor.open(qc(wrap(start)), () => {});
+  await new Promise(r => setTimeout(r, 50));
+  const root = document.querySelector('#qcModal'), q = s => root.querySelector(s);
+  const src = () => q('.cz-code textarea').value;
+  const key = k => window.dispatchEvent(new KeyboardEvent('keydown', {key:k, bubbles:true}));
+  const on = () => q('[data-qe="vw"].on')?.dataset.v;
+  const lines = () => (src().match(/vertical wire=\w/g) || []).join(' ');
+  try {
+    T.ok(!/vertical wire/.test(src()), 'opening leaves the code as written');
+    key('ArrowUp'); key('ArrowRight');
+    T.eq(on(), 'q', 'a quantum line from a classical wire, as written, shows Quantum');
+    q('[data-qe="vw"][data-v="auto"]').click();
+    T.eq(lines(), 'vertical wire=c', 'Auto: a classical line from a classical wire');
+    q('[data-qe="vw"][data-v="q"]').click();
+    T.eq(lines(), 'vertical wire=q', 'Quantum is written');
+    q('[data-qe="vw"][data-v="auto"]').click();
+    key('ArrowRight'); key('c');
+    T.eq(QC.grid(QC.unwrap(src()).inner)[0][2].trim(), '\\ctrl[vertical wire=c]{1}', 'a control placed on a classical wire draws a classical line');
+    T.eq(lines(), 'vertical wire=c vertical wire=c', 'both Auto controls are classical');
+    key('ArrowLeft'); key('ArrowLeft'); // placing stepped on
+    q('[data-qe="wt"][data-v="q"]').click();
+    T.ok(!/vertical wire/.test(src()), 'the wire turned quantum: Auto controls follow');
+    q('[data-qe="undo"]').click();
+    T.eq(lines(), 'vertical wire=c vertical wire=c', 'undo brings the classical lines back');
+    key('ArrowRight');
+    q('[data-qe="vw"][data-v="c"]').click();
+    key('ArrowLeft');
+    q('[data-qe="wt"][data-v="q"]').click();
+    T.eq(lines(), 'vertical wire=c', 'a chosen Classical stays when the wire turns quantum');
+  } finally { q('[data-qe="done"]').click(); }
+});
