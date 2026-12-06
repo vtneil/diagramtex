@@ -5,7 +5,7 @@
 // fallback for HTML export fonts) pass straight through.
 // Bump CACHE when the file list below changes; stale caches are deleted on activate. (This literal is for the
 // dev server only: scripts/build.js names dist/sw.js's cache after a hash of everything it precaches.)
-const CACHE = 'diagramtex-v160';
+const CACHE = 'diagramtex-v161';
 const SLOW_MS = 4000;
 // The in-browser pdfLaTeX (tex/: the engine and its TeX Live bundle) is not precached: it is downloaded the first time
 // someone compiles, into a cache of its own that a deploy doesn't clear. The bundle's chunks are named after their
@@ -57,6 +57,8 @@ const PRECACHE = [
     'icons/icon-maskable.svg',
     'icons/icon.svg',
     'js/app.bundle.js',
+    'math-fonts/katex-palatino.js',
+    'math-fonts/katex-times.js',
     'math-fonts/palatino.js',
     'math-fonts/sans.js',
     'math-fonts/times.js',
@@ -109,8 +111,8 @@ const PRECACHE = [
     'vendor/katex/fonts/TDScript_Math8-Italic.woff2',
     'vendor/katex/fonts/TDScript_Math9-Italic.woff2',
     'vendor/katex/katex.min.css',
-    'vendor/katex/katex-scripts-td2.css',
-    'vendor/katex/katex-td3.min.js',
+    'vendor/katex/katex-scripts-td3.css',
+    'vendor/katex/katex-td4.min.js',
     'vendor/katex/contrib/mhchem.min.js',
     'vendor/temml/Temml-Latin-Modern.css',
     'vendor/temml/Temml.woff2',

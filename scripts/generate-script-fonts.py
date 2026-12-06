@@ -4,7 +4,7 @@
 # cmr7/cmr5, cmmi7/cmmi5, cmsy7/cmsy5 …), which are wider and heavier per em than the 10pt design KaTeX shrinks. Each
 # face here is a copy of a KaTeX face with the glyphs KaTeX took from a TeX font (KaTeX's src/metrics/mapping.pl: TeX
 # font and slot -> code point) replaced by that slot of the same font at 7pt or 5pt, from TeX Live's AMS Type 1 fonts.
-# Glyphs KaTeX made of its own stay as they are. public/vendor/katex/katex-scripts-td2.css picks them by KaTeX's size class.
+# Glyphs KaTeX made of its own stay as they are. public/vendor/katex/katex-scripts-td3.css picks them by KaTeX's size class.
 #
 #   python3 -I scripts/generate-script-fonts.py      (fontTools and brotli installed; kpsewhich from TeX Live on PATH)
 import json, os, subprocess, sys
@@ -33,7 +33,7 @@ SIZES = {'cmr10': designs('cmr', {12: 'cmr12', 17: 'cmr17'}), 'cmmi10': designs(
          'cmti10': designs('cmti', {12: 'cmti12', 17: 'cmti12'}, {5: 'cmti7', 6: 'cmti7'})}
 DESIGN_SIZES = (7, 5, 6, 8, 9, 12, 17)
 # KaTeX file -> its face in MAP: the faces scripts use most. \mathit, \boldsymbol, \mathbb and bold \mathcal in a
-# script keep KaTeX's 10pt faces (katex-scripts-td2.css), which keeps the label glyph tables (label-glyphs.ts) small.
+# script keep KaTeX's 10pt faces (katex-scripts-td3.css), which keeps the label glyph tables (label-glyphs.ts) small.
 FACES = {'Main-Regular': 'Main-Regular', 'Main-Bold': 'Main-Bold', 'Math-Italic': 'Math-Italic', 'Caligraphic-Regular': 'Caligraphic-Regular',
          'Main-Italic': 'Main-Italic'}
 

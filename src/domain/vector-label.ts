@@ -37,12 +37,18 @@ function decorations(element: Element | null): string {
   return [...values].join(' ') || 'none';
 }
 
-function fontOf(style: CSSStyleDeclaration): Font | undefined {
-  for (const family of style.fontFamily.replace(/["']/g, '').split(',').map(s => s.trim())) {
-    const font = fonts[[family, style.fontStyle, style.fontWeight].join('|')];
-    if (font) return font;
-  }
+/** Outline tables of more faces (a maths font's KaTeX faces: src/domain/katex-fonts.ts), in label-glyphs.ts's form. */
+export function addGlyphTables(tables: { fonts: Record<string, Font>; derived: Record<string, [string, Record<string, Font['glyphs'][number]>]>; aliases: Record<string, string> }) {
+  Object.assign(fonts, tables.fonts);
+  for (const [key, [base, glyphs]] of Object.entries(tables.derived)) fonts[key] = { ...fonts[base], glyphs: { ...fonts[base].glyphs, ...glyphs } };
+  for (const [key, other] of Object.entries(tables.aliases)) fonts[key] = fonts[other];
 }
+// The faces of an element's font-family list that have outlines here, in its order: a character is drawn from the
+// first that has it, as the browser falls back (a maths font's faces, then KaTeX's own: src/domain/katex-fonts.ts)
+function fontsOf(style: CSSStyleDeclaration): Font[] {
+  return style.fontFamily.replace(/["']/g, '').split(',').map(s => fonts[[s.trim(), style.fontStyle, style.fontWeight].join('|')]).filter((f): f is Font => !!f);
+}
+const faceFor = (list: Font[], char: string) => list.find(font => font.chars[char.codePointAt(0)!] != null);
 // These bundled TrueType outlines contain absolute move/line/quadratic commands.
 // Translate the actual font coordinates; keep their original precision.
 function shifted(path: string, advance: number): string {
@@ -72,7 +78,7 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
     include(x, y, rect.width, rect.height);
   };
   function text(node: Text, style: CSSStyleDeclaration, decoration: string, mirrored: boolean) {
-    const value = node.data, font = fontOf(style), size = parseFloat(style.fontSize);
+    const value = node.data, list = fontsOf(style), size = parseFloat(style.fontSize);
     const base = measuredBaselines.get(node), range = document.createRange();
     if (!base) return;
     // A word is shaped from the font's own advances. Whitespace remains in the
@@ -99,11 +105,15 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
       }
       for (const run of runs) {
         const x = (mirrored ? run.rect.right : run.rect.left) - origin.left, y = base.y - origin.top + run.rect.top - base.top;
-        const outlined = font && style.fontVariantCaps === 'normal' && !/\p{Mark}/u.test(run.value) &&
-          [...run.value].every(char => font.chars[char.codePointAt(0)!] != null) && decoration === 'none';
+        // each character from the first face that has it; one path while they share an em (every face here has 1000)
+        const faces = [...run.value].map(char => faceFor(list, char));
+        const em = faces[0]?.em;
+        const outlined = em && style.fontVariantCaps === 'normal' && !/\p{Mark}/u.test(run.value) &&
+          faces.every(face => face && face.em === em) && decoration === 'none';
         if (outlined) {
-          let advance = 0, path = ''; const scale = size / font.em;
+          let advance = 0, path = '', i = 0; const scale = size / em;
           for (const char of run.value) {
+            const font = faces[i++]!;
             const [w, d, x0, y0, x1, y1] = font.glyphs[font.chars[char.codePointAt(0)!]];
             path += shifted(d, advance);
             if (d) include(x + (mirrored ? -(advance + x1) : advance + x0) * scale, y - y1 * scale, (x1 - x0) * scale, (y1 - y0) * scale);
@@ -111,7 +121,7 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
           }
           parts.push(`<path data-label-text="${esc(run.value)}"${node.parentElement?.closest('.accent-body') ? ' data-label-accent="true"' : ''} data-baseline="${y}" data-advance="${advance * scale}" transform="translate(${x} ${y}) scale(${mirrored ? -scale : scale} ${-scale})" fill="${esc(style.color)}" d="${path}"/>`);
         } else {
-          const usesBundled = !!font && [...run.value].some(char => font.chars[char.codePointAt(0)!] != null);
+          const usesBundled = [...run.value].some(char => !!faceFor(list, char));
           if (usesBundled) needsFonts = true;
           const family = usesBundled ? style.fontFamily : style.fontFamily.replace(/\bKaTeX_\w+\s*,\s*/g, '') || 'serif';
           parts.push(`<text x="0" y="0" transform="translate(${x} ${y}) scale(${mirrored ? -1 : 1} 1)" fill="${esc(style.color)}" style="font-family:${esc(family)};font-size:${size}px;font-weight:${style.fontWeight};font-style:${style.fontStyle};font-variant:${style.fontVariant};text-decoration:${decoration};word-spacing:${style.wordSpacing};white-space:pre">${esc(run.value)}</text>`);

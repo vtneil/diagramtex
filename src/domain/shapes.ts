@@ -7,12 +7,13 @@ import { closesAt } from '../core/tex-scan';
 import { inlineEnvs, logicalLines, mathEnvAt } from '../core/tex-envs';
 import { textModeMath } from './math-rewrite';
 import { escapeHtml } from '../core/html';
+import { katexTextFace } from './katex-fonts';
 let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each drawing
 // Shape definitions: geometry, handles, SVG rendering and TikZ export.
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.15'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.16'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -707,7 +708,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 
   // `size`: the LaTeX size the text is drawn at (textStyle's mathSize). Its formulas are drawn with that size's command
   // in a box at 10pt: both engines' size tables are LaTeX's (\small maths has 6pt and 5pt scripts, \large 8pt and 6pt),
-  // and each size is drawn in TeX's design for it (KaTeX: katex-scripts-td2.css; Temml: mathml-svg.ts)
+  // and each size is drawn in TeX's design for it (KaTeX: katex-scripts-td3.css; Temml: mathml-svg.ts)
   function textHtml(text: any, size = '') {
     const pt = size && TD.math ? PROSE_SIZES[size] : 0, cacheKey = pt ? text + '\u0000' + size : text;
     if (htmlCache.has(cacheKey)) return htmlCache.get(cacheKey);
@@ -769,6 +770,16 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     }
     return css;
   }
+  // A formula's \text is in its text's font, as LaTeX sets it (katex-scripts-td3.css): Computer Modern roman is the
+  // formula's own (at its sizes' designs); another font is given as --td-text, with --td-cmt:0 (it has every size: a
+  // maths font's stylesheet sets Computer Modern at the size LaTeX has nearest). Times text beside Times maths drawn by
+  // KaTeX is in that font's own text face (newtx's Termes), which the browser's Times isn't.
+  function textInMaths(key: string, fam: string) {
+    if (/^KaTeX_Main\b/.test(fam)) return '';
+    const own = TD.math?.engine === 'katex' && TD.math.font === key ? katexTextFace(key) : '';
+    return `--td-text:${((own ? own + ', ' : '') + fam).replace(/"/g, "'")};--td-cmt:0;`;
+  }
+  TD.textInMaths = textInMaths;
   // Measure rendered size of a text block in px.
   // st: { size, font, bold, italic } (any object carrying those keys, e.g. the shape)
   function textStyle(st: any) {
@@ -776,7 +787,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     // the font default: the document's font (a Classic Document's page.family), Computer Modern unless one is set
     const df = docFont(TD.docFontKey()), fam = (!st || !st.font || st.font === 'default') && df.key !== 'cm' ? df.css : fontOf(st && st.font)[2];
     // A LaTeX size is set in TeX's design for it: in Computer Modern roman, the copies of KaTeX's faces made from it
-    // (TDScript_Main9 for \small: katex-scripts-td2.css), formulas included (mathSize, for textHtml). Sans and typewriter
+    // (TDScript_Main9 for \small: katex-scripts-td3.css), formulas included (mathSize, for textHtml). Sans and typewriter
     // have no copies: textBox and textSvg lay the text out narrower by TD.designWidth and draw it widened (`design: 1`
     // in st: already done; its formulas then keep KaTeX's sizes, widened with it)
     const named = !!st && typeof st.size === 'string', pt = px * K;
@@ -784,7 +795,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const design = named && st.design !== 1 && /^KaTeX_(SansSerif|Typewriter)\b/.test(fam) ? TD.designWidth(pt, !!st.bold, !!st.italic) : 1;
     const mathSize = named && st.design !== 1 && design === 1 && st.size !== 'normalsize' && PROSE_SIZES[st.size] ? st.size : '';
     const face = (n !== 10 ? `TDScript_Main${n}, ` : '') + fam;
-    return { px, design, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}` };
+    const key = !st || !st.font || st.font === 'default' ? df.key : st.font;
+    return { px, design, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}${textInMaths(key, fam)}` };
   }
   TD.textStyle = textStyle;
   // a wrapping text is exactly its text width wide (the TikZ text width), so resizing it keeps its edges

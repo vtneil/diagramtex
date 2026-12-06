@@ -226,6 +226,12 @@ snippets don't reach that block yet.
   molecules 87.4 → 100 %, Feynman diagrams 97.4 → 100 %, 2D geometry 97.4 → 99.6 %, 3D geometry
   97.0 → 98.0 %, text and maths labels 98.9 → 99.7 % (all within 0.5 mm).
 - **Safari:** maths labels fill their box exactly, so left-aligned text no longer drifts right.
+- **Times and Palatino maths** are drawn in the packages' own fonts and metrics, as wide, tall and deep as pdfLaTeX
+  sets them (above, under Quirks), and every font gets TeX's spacing between `\int`s and around `\iint`, mathtools'
+  `rcases` and `dcases`, and big delimiters centred on the axis.
+- **Computer Modern maths** is kerned as TeX kerns it, puts `\iint`, long arrows, `\bowtie`, `\models`, `\notin` and
+  the dots together as LaTeX does, and its delimiters grow with the text size as amsmath's do. An AMS, Fraktur or
+  sans symbol alone at a text size other than 10pt (`\scriptsize\leadsto`) is drawn in its own face again.
 
 The rounds before this one are described in the git history of this file.
 
@@ -304,10 +310,23 @@ ends within about 0.3 mm.
   slightly heavier. The canvas sets text and maths (with either renderer) as wide as LaTeX does: TeX's interword
   space (and the extra space after a sentence's `.`, `?`, `!` or `:`), each size in TeX's own design (`\small` is
   cmr9 and cmmi9, with 6pt and 5pt scripts; `\large` is cmr12 with 8pt and 6pt scripts), and the maths spacing of
-  each size. What is left: the canvas doesn't kern pairs of capitals (bold capitals run up to 1% wide), and large
-  operators and big delimiters below 10pt keep the 10pt shapes (a `\tiny` sum runs 2% narrow, a `\tiny` `\binom` up to
-  6%). Temml draws other maths fonts
-  (Times, Palatino, sans) from their one design, scaled to each size. This is still the largest remaining difference.
+  each size. Maths is kerned as TeX kerns it (`\mathrm{AV}`, `$df$`, `$V,W$`), and what LaTeX puts together of two or
+  more symbols (`\iint`, `\longrightarrow`, `\bowtie`, `\models`, `\notin`, `\doteq`, `\ldots`, `\ddots`) is put
+  together the same way, so it is as wide, tall and deep as LaTeX's; `\big`…`\Bigg` and `\left…\right` grow with the
+  text size as amsmath's do. What is left: text outside maths doesn't kern pairs of capitals (bold capitals run up to
+  1% wide), and no ligatures are formed in maths (`\mathrm{ff}` is 0.3pt wide). Below 10pt, large operators and big
+  delimiters keep the 10pt shapes (a `\tiny` sum runs 2% narrow, a `\tiny` `\binom` up to 6%; their heights and depths
+  match), as do `\mapsto`, `\hookrightarrow` and `\cong`, which KaTeX draws whole, and `\mathsf`. latexsym's `\Join` is
+  drawn as `\bowtie`, `\surd` sits on the baseline where TeX centres it on the axis, `\xrightarrow` runs 0.6pt
+  wide, and mathtools' centred colons (`\coloneqq`) are drawn centred in a box as tall as the plain colon's.
+- **Times and Palatino maths.** KaTeX draws them in newtx's and newpx's own glyphs, with the packages' sizes,
+  designs, italic corrections, kerns, radicals and delimiters, and the commands TeX builds from two glyphs (`\mapsto`,
+  `\longrightarrow`, `\neq`) built the same way. In an overlay of 166 formulas against pdfLaTeX at 1000 dpi, 99.2 %
+  (Times) and 99.0 % (Palatino) of the ink lies within 0.08 mm of the other's (Computer Modern: 98.7 %). What is
+  left: wide accents (`\widehat`, `\widetilde`) and horizontal braces (`\overbrace`, `\underbrace`) keep Computer
+  Modern's shapes, `\mathscr` isn't rsfs, `\boldsymbol{\Gamma}` and `\mathbf{\Gamma}` share one glyph where the
+  packages have two, and the packages' `\iiiint` and `\idotsint` aren't drawn (an error). Sans maths (newtxsf) is
+  drawn by Temml from one design, scaled to each size.
 - **CMYK colour names.** xcolor defines `cyan`, `magenta` and `yellow` as CMYK colours, so a PDF viewer shows
   them as print colours (cyan comes out a deeper blue). The canvas shows the screen colours. Load
   `\usepackage[rgb]{xcolor}` (or pass `rgb` to the document class) if they must look the same.

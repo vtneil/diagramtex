@@ -4,7 +4,7 @@ import { vectorLabel } from './vector-label';
 // SVG geometry. Font outlines preserve advances and baselines under scene transforms;
 // native SVG text remains available for unsupported scripts and system fonts.
 import katexCss from '../../public/vendor/katex/katex.min.css';
-import scriptsCss from '../../public/vendor/katex/katex-scripts-td2.css';
+import scriptsCss from '../../public/vendor/katex/katex-scripts-td3.css';
 import { fontData } from './label-fonts';
 import { svgToSrc } from '../platform/images';
 import { escapeHtml } from '../core/html';
@@ -27,6 +27,25 @@ for (const face of faces) {
   document.fonts.add(font); registered.set(key, font);
 }
 export const labelFontsReady = Promise.all([...registered.values()].map(face => face.load()));
+/**
+ * More faces for label pictures (a maths font's KaTeX faces, their sources data: URLs: src/domain/katex-fonts.ts), each
+ * registered with the page; resolves once they have loaded, so nothing is measured in a stand-in.
+ */
+export function addLabelFaces(css: string): Promise<unknown> {
+  const added: Promise<unknown>[] = [];
+  for (const match of css.matchAll(/@font-face\s*\{[^}]*\}/g)) {
+    const rule = match[0], property = (name: string) => new RegExp(name + '\\s*:\\s*([^;}]*)').exec(rule)?.[1].trim().replace(/["']/g, '') || '';
+    const source = /url\(['"]?(data:[^'")]+)['"]?\)/.exec(rule)?.[1];
+    if (!source) continue;
+    const face = { source, family: property('font-family'), style: property('font-style') || 'normal', weight: property('font-weight') || '400', css: rule };
+    const key = [face.family, face.style, face.weight].join('|');
+    if (registered.has(key)) continue;
+    faces.push(face);
+    const font = new FontFace(face.family, `url("${face.source}")`, { style: face.style, weight: face.weight });
+    document.fonts.add(font); registered.set(key, font); added.push(font.load());
+  }
+  return Promise.all(added);
+}
 
 // The text fonts served with the app (public/css/style.css: TD.FONTS' Garuda, Kinnari and Laksaman, also the Thai
 // document fonts). A label's picture is a document of its own and can't see the page's fonts, so each face a label

@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const esbuild = require('esbuild');
-const { compileApp, renderIndex, MATH_FONTS } = require('./compile');
+const { compileApp, renderIndex, MATH_FONTS, KATEX_FONTS } = require('./compile');
 
 // the interface kit catalog, served by the dev server only
 const DEV_ONLY = 'kit.html';
@@ -105,7 +105,7 @@ async function main() {
   scriptName = named('js', 'bundle', 'js', appCode);
   write(scriptName, appCode);
   write('math-render-worker.js', application.outputFiles.find(file => file.path.endsWith('math-render-worker.js')).text);
-  for (const key of [...Object.keys(MATH_FONTS), 'cm-designs']) write(`math-fonts/${key}.js`, application.outputFiles.find(file => file.path.endsWith(`math-fonts${path.sep}${key}.js`)).text);
+  for (const key of [...Object.keys(MATH_FONTS), 'cm-designs', ...KATEX_FONTS.map(k => 'katex-' + k)]) write(`math-fonts/${key}.js`, application.outputFiles.find(file => file.path.endsWith(`math-fonts${path.sep}${key}.js`)).text);
   write('tex/tex-worker.js', application.outputFiles.find(file => file.path.endsWith('tex-worker.js')).text);
   styleName = bundle(styles.files, 'css', 'css/app', '\n');
   linkAssets();

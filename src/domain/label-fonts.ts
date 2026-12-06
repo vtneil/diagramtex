@@ -19,7 +19,7 @@ import font16 from '../../public/vendor/katex/fonts/KaTeX_Main-Italic.woff2';
 import font17 from '../../public/vendor/katex/fonts/KaTeX_Size1-Regular.woff2';
 import font18 from '../../public/vendor/katex/fonts/KaTeX_Size2-Regular.woff2';
 import font19 from '../../public/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2';
-// TeX's own designs at each size (public/vendor/katex/katex-scripts-td2.css)
+// TeX's own designs at each size (public/vendor/katex/katex-scripts-td3.css)
 import font20 from '../../public/vendor/katex/fonts/TDScript_Caligraphic5-Regular.woff2';
 import font21 from '../../public/vendor/katex/fonts/TDScript_Caligraphic6-Regular.woff2';
 import font22 from '../../public/vendor/katex/fonts/TDScript_Caligraphic7-Regular.woff2';

@@ -1,5 +1,5 @@
 import katexCss from '../../public/vendor/katex/katex.min.css';
-import scriptsCss from '../../public/vendor/katex/katex-scripts-td2.css';
+import scriptsCss from '../../public/vendor/katex/katex-scripts-td3.css';
 let root: ShadowRoot | undefined;
 let measure: HTMLDivElement;
 
@@ -26,3 +26,9 @@ export function measurementRoot(): ShadowRoot {
   return root;
 }
 export function measurementElement(): HTMLDivElement { measurementRoot(); return measure; }
+/** More rules for the measurement surface (a maths font's KaTeX rules: src/domain/katex-fonts.ts). */
+export function addMeasurementCss(css: string) {
+  const style = document.createElement('style');
+  style.textContent = css;
+  measurementRoot().append(style);
+}

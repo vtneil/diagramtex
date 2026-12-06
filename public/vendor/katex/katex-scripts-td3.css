@@ -59,18 +59,26 @@
 @font-face{font-family:TDScript_Main17;src:url(fonts/KaTeX_Main-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
 @font-face{font-family:TDScript_Math17;src:url(fonts/TDScript_Math12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
 @font-face{font-family:TDScript_Math17;src:url(fonts/KaTeX_Math-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic}
-.katex .katex-sizing{--td-main:KaTeX_Main;--td-math:KaTeX_Math;--td-cal:KaTeX_Caligraphic;font-family:var(--td-main)}
-.katex .katex-sizing.size1{--td-main:TDScript_Main5;--td-math:TDScript_Math5;--td-cal:TDScript_Caligraphic5}
-.katex .katex-sizing.size2{--td-main:TDScript_Main6;--td-math:TDScript_Math6;--td-cal:TDScript_Caligraphic6}
-.katex .katex-sizing.size3{--td-main:TDScript_Main7;--td-math:TDScript_Math7;--td-cal:TDScript_Caligraphic7}
-.katex .katex-sizing.size4{--td-main:TDScript_Main8;--td-math:TDScript_Math8;--td-cal:TDScript_Caligraphic8}
-.katex .katex-sizing.size5{--td-main:TDScript_Main9;--td-math:TDScript_Math9;--td-cal:TDScript_Caligraphic9}
-.katex .katex-sizing.size7{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic}
-.katex .katex-sizing.size8{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic}
-.katex .katex-sizing.size9{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
-.katex .katex-sizing.size10{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
-.katex .katex-sizing.size11{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic}
-.katex .textrm,.katex .mathit,.katex .mathbf,.katex .mainrm{font-family:var(--td-main,KaTeX_Main)}
+.katex .katex-sizing{--td-main:KaTeX_Main;--td-math:KaTeX_Math;--td-cal:KaTeX_Caligraphic;--td-tws:0.08333em}
+/* a size's Main face for what is in it, below any face a symbol at the size names itself (\scriptsize\leadsto: its
+   span is .amsrm and .katex-sizing at once, and KaTeX_AMS draws it) */
+:where(.katex .katex-sizing){font-family:var(--td-main)}
+.katex .katex-sizing.size1{--td-main:TDScript_Main5;--td-math:TDScript_Math5;--td-cal:TDScript_Caligraphic5;--td-tws:0.22223em}
+.katex .katex-sizing.size2{--td-main:TDScript_Main6;--td-math:TDScript_Math6;--td-cal:TDScript_Caligraphic6;--td-tws:0.16666em}
+.katex .katex-sizing.size3{--td-main:TDScript_Main7;--td-math:TDScript_Math7;--td-cal:TDScript_Caligraphic7;--td-tws:0.13492em}
+.katex .katex-sizing.size4{--td-main:TDScript_Main8;--td-math:TDScript_Math8;--td-cal:TDScript_Caligraphic8;--td-tws:0.10417em}
+.katex .katex-sizing.size5{--td-main:TDScript_Main9;--td-math:TDScript_Math9;--td-cal:TDScript_Caligraphic9;--td-tws:0.09259em}
+.katex .katex-sizing.size7{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic;--td-tws:0.07639em}
+.katex .katex-sizing.size8{--td-main:TDScript_Main12;--td-math:TDScript_Math12;--td-cal:KaTeX_Caligraphic;--td-tws:0.07639em}
+.katex .katex-sizing.size9{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic;--td-tws:0.05189em}
+.katex .katex-sizing.size10{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic;--td-tws:0.05189em}
+.katex .katex-sizing.size11{--td-main:TDScript_Main17;--td-math:TDScript_Math17;--td-cal:KaTeX_Caligraphic;--td-tws:0.05189em}
+/* \text in the text's own font when it isn't Computer Modern (--td-text, set with it: shapes.ts textStyle) */
+.katex .text,.katex .textrm{font-family:var(--td-text,var(--td-main,KaTeX_Main))}
+/* and its spaces as wide as TeX's (KaTeX's faces' space is 0.25em; cmr10's is 0.333em, cmr7's 0.385em: --td-tws at each
+   size), unless it is in another font (--td-cmt:0) */
+.katex .text{word-spacing:calc(var(--td-tws,0.08333em)*var(--td-cmt,1))}
+.katex .mathit,.katex .mathbf,.katex .mainrm{font-family:var(--td-main,KaTeX_Main)}
 .katex .mathnormal,.katex .boldsymbol{font-family:var(--td-math,KaTeX_Math)}
 .katex .mathcal{font-family:var(--td-cal,KaTeX_Caligraphic)}
 /* a formula drawn with its text's size command sits in a 10pt box (shapes.ts textHtml). Its rows are as tall as KaTeX's

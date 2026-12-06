@@ -1,5 +1,5 @@
 // Formulas drawn as LaTeX draws them (src/domain/mathengine.ts, math-rewrite.ts, src/core/doc-macros.ts and the
-// script-size faces in public/vendor/katex/katex-scripts-td2.css). The numbers below are pdfLaTeX's (TeX Live 2026,
+// script-size faces in public/vendor/katex/katex-scripts-td3.css). The numbers below are pdfLaTeX's (TeX Live 2026,
 // article 10pt, amsmath, mathtools, physics, stmaryrd, xcolor, xparse, array): \setbox0\hbox{$…$} and its \wd, in pt.
 {
   const wd = (f) => (TD.textBox('$' + f + '$', { size: 'normalsize' }).w - 2) * TD.PT_PER_PX; // 2px of slack round the glyphs
@@ -243,6 +243,84 @@
     widths([['\\displaystyle\\int\\limits^{xxxxxx}', 27.20837], ['\\displaystyle\\int\\limits_{n\\tau_p}', 12.82974],
       ['\\displaystyle\\int\\limits_{n\\tau_p}^{(n+1)\\tau_p}', 29.20482], ['\\displaystyle\\sum\\limits_{xxxxxxxxxx}', 45.34729],
       ['\\begin{cases}a\\\\b\\end{cases}x', 31.92339], ['\\begin{cases}a&b\\\\c\\end{cases}x', 36.21504], ['\\begin{rcases}a\\\\b\\end{rcases}x', 21.92337]]);
+  });
+  T.test('math parity: no italic correction between \\int\\int or before a subscript, a two-column rcases\' rows, big delimiters centred on the axis', async () => {
+    await fontsLoaded();
+    widths([['\\int\\int', 14.99997], ['\\displaystyle\\int_0', 10.0417], ['\\begin{rcases}a&x\\\\b&y\\end{rcases}', 30.25676],
+      ['\\big(\\Big(\\bigg(\\Bigg(', 25.83342]]);
+    // the height and depth (pdfLaTeX's \ht and \dp), from the struts KaTeX sets
+    const off = [['\\displaystyle\\int_0', 13.61122, 9.11122], ['\\begin{rcases}a&x\\\\b&y\\end{rcases}', 17.50014, 12.50015],
+      ['\\big(\\Big(\\bigg(\\Bigg(', 17.50014, 12.50015]].filter(([f, h, d]) => {
+      const box = document.createElement('div');
+      box.innerHTML = TD.math.synchronous(() => TD.math.render(f));
+      let x = 0, y = 0;
+      for (const s of box.querySelectorAll('.katex-html > .katex-base > .katex-strut')) {
+        const a = parseFloat(s.style.height) || 0, b = -(parseFloat(s.style.verticalAlign) || 0);
+        x = Math.max(x, a - b); y = Math.max(y, b);
+      }
+      return !(Math.abs(x * 10 - h) < 0.05 && Math.abs(y * 10 - d) < 0.05);
+    });
+    T.eq(off.map(([f]) => f), [], 'as tall and deep as TeX');
+  });
+  // a formula's width (as wd) and its height and depth (KaTeX's struts) at a text size, in pt; each within eps of TeX's
+  const box = (f, size = 'normalsize') => {
+    const el = document.createElement('div');
+    el.innerHTML = TD.math.synchronous(() => TD.math.render(size === 'normalsize' ? f : `\\${size} ${f}`));
+    let h = 0, d = 0;
+    for (const s of el.querySelectorAll('.katex-html > .katex-base > .katex-strut')) {
+      const a = parseFloat(s.style.height) || 0, b = -(parseFloat(s.style.verticalAlign) || 0);
+      h = Math.max(h, a - b); d = Math.max(d, b);
+    }
+    return [(TD.textBox('$' + f + '$', { size }).w - 2) * TD.PT_PER_PX, h * 10, d * 10];
+  };
+  const boxes = (cases, size, eps = 0.03) => {
+    const off = cases.map(([f, ...tex]) => [f, box(f, size), tex]).filter(([, app, tex]) => app.some((v, i) => tex[i] != null && !(Math.abs(v - tex[i]) < eps)));
+    T.eq(off.map(([f, app, tex]) => `${f} at ${size || 'normalsize'}: ${app.map((v) => v.toFixed(3)).join(', ')} vs TeX ${tex.join(', ')}`), [], 'as wide, tall and deep as TeX');
+  };
+  T.test('math parity: Computer Modern\'s composites as LaTeX puts them together (\\iint, long arrows, \\bowtie, \\models, \\notin, dots), \\cong and \\mapsto as tall as TeX\'s', async () => {
+    await fontsLoaded();
+    boxes([['\\iint', 11.66672, 8.0556, 3.05562], ['\\iiiint', 21.66681, 8.0556, 3.05562], ['\\idotsint', 26.66658, 8.0556, 3.05562],
+      ['\\iint_a^b', 15.68338, 10.4445, 3.5556], ['\\displaystyle\\iint_D', 19.4761, 13.61122, 9.11122], ['\\iint\\limits_D', 11.66672, 8.0556, 10.50562],
+      ['\\longrightarrow', 16.11119, 3.66875, 0], ['\\Longleftrightarrow', 18.3334, 3.66875, 0], ['\\iff', 23.88882, 3.66875, 0],
+      ['\\mapsto', 10.00002, 3.66875, 0], ['\\longmapsto', 16.11119, 3.66875, 0], ['\\hookrightarrow', 11.11118, 4.63747, 0],
+      ['\\cong', 7.7778, 6.3375, 0.5], ['\\rightleftharpoons', 10.00002, 5.22394, 0.13539], ['\\notin', 6.66669, 7.5, 0.39098],
+      ['\\bowtie', 8.3334, 4.65279, 0], ['\\models', 8.88896, 7.5, 2.5], ['\\doteq', 7.7778, 7.72427, 0],
+      ['\\ddots', 11.66661, 15.05554, 0], ['\\vdots', 2.77779, 15.05554, 0], ['\\ldots', 11.66661, 1.05554, 0], ['\\cdots', 13.33324, 4.44444, 0],
+      ['\\dots', 13.33324, 1.05554, 0], ['x_1,\\dots,x_n', 43.58206, 4.30554, 1.94444],
+      ['\\begin{pmatrix}a&\\cdots&b\\\\\\vdots&\\ddots&\\vdots\\\\c&\\cdots&d\\end{pmatrix}', 59.65744, 23.82779, 18.82779]]);
+    // and KaTeX's own pieces of them, which it hadn't
+    T.eq(errors(['\\relbar', '\\Relbar', '\\joinrel', 'a\\relbar\\joinrel\\relbar b']), [], 'LaTeX\'s arrow pieces');
+  });
+  T.test('math parity: Computer Modern\'s kerns between two symbols of one font (\\mathrm{AV}, $df$, $V,W$), once at any size; \\mathit keeps its last italic correction', async () => {
+    await fontsLoaded();
+    boxes([['\\mathrm{AV}', 14.02777], ['\\mathbf{AV}', 16.27075], ['\\mathsf{AV}', 12.36111], ['\\mathit{V}', 9.2694],
+      ['V,W', 21.66664], ['df', 9.51045], ['Y/Z', 18.90279], ['\\mathrm{f})', 7.72226], ['\\partial(x)', 19.35765]]);
+    // a size change hands its symbols on to the formula round it: kerned once
+    boxes([['df', 8.71976], ['V,W', 20.03879]], 'small', 0.1);
+  });
+  T.test('math parity: \\big, \\left and \\binom delimiters grow with the text size as LaTeX\'s do', async () => {
+    await fontsLoaded();
+    // heights and depths at every size; widths from 10pt (smaller sizes draw cmex10's shapes, LaTeX cmex7 to cmex9's)
+    boxes([['\\big(', null, 10.20006, 4.20007]], 'large');
+    boxes([['\\big(', null, 4.25002, 1.75003]], 'tiny');
+    boxes([['\\Bigg(', null, 14.00012, 10.00012]], 'footnotesize');
+    boxes([['\\left(x\\right)', 31.46523, 18.6384, 6.1984]], 'Huge');
+    boxes([['\\displaystyle\\binom{n}{k}', null, 15.75012, 11.25014]], 'small');
+    boxes([['\\left[\\begin{matrix}a\\\\b\\end{matrix}\\right]', 22.60164, 21.59999, 14.40001]], 'Large');
+    boxes([['\\left(\\frac{a}{b}\\right)', null, 5.95003, 2.45004]], 'scriptsize');
+  });
+  T.test('math parity: a symbol of KaTeX\'s other faces drawn alone at a text size keeps its face (\\scriptsize\\leadsto in AMS)', async () => {
+    await fontsLoaded();
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    try {
+      const faces = ['\\leadsto', '\\varnothing', '\\mathbb{R}', '\\mathfrak{g}', '\\mathsf{x}', '\\mathtt{x}'].map((f) => {
+        el.innerHTML = TD.math.synchronous(() => TD.math.render('\\scriptsize ' + f));
+        const leaf = [...el.querySelectorAll('.katex-html span')].find((s) => !s.children.length && s.textContent.trim());
+        return [f, getComputedStyle(leaf).fontFamily.split(',')[0].trim()];
+      });
+      T.eq(faces.filter(([, family]) => family.startsWith('TDScript_Main')), [], 'not the size\'s Main face');
+    } finally { el.remove(); }
   });
   T.test('math parity: maths inside \\text in a script is set at the script\'s size, in text style', async () => {
     await fontsLoaded();

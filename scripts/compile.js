@@ -95,6 +95,15 @@ function cmDesignsOptions({ minify = false, write = true } = {}) {
     outfile: path.resolve(__dirname, '../public/math-fonts/cm-designs.js'),
     bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify, write, legalComments: 'inline' };
 }
+// The maths fonts KaTeX draws besides Computer Modern (src/domain/katex-fonts.ts KATEX_FONTS): each one's faces, metrics
+// and outlines (src/domain/katex-font-<key>.ts, made by scripts/generate-math-font-katex.py), loaded when a file uses it
+const KATEX_FONTS = ['times', 'palatino'];
+function katexFontOptions(key, { minify = false, write = true } = {}) {
+  return { stdin: { resolveDir: path.resolve(__dirname, '../src/domain'), sourcefile: `katex-${key}.js`, loader: 'ts', contents:
+      `import { KATEX_FONT } from './katex-font-${key}';\n(globalThis.TDKatexFonts ??= {}).${key} = KATEX_FONT;\n` },
+    outfile: path.resolve(__dirname, `../public/math-fonts/katex-${key}.js`),
+    bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify, write, legalComments: 'inline' };
+}
 // the in-browser pdfLaTeX's worker (src/platform/tex-worker.ts), beside the engine it loads in public/tex/
 function texWorkerOptions({ minify = false, write = true } = {}) {
   return { entryPoints: [path.resolve(__dirname, '../src/platform/tex-worker.ts')], outfile: path.resolve(__dirname, '../public/tex/tex-worker.js'),
@@ -102,7 +111,8 @@ function texWorkerOptions({ minify = false, write = true } = {}) {
 }
 async function compileApp(settings) {
   const [application, ...others] = await Promise.all([options(settings), workerOptions(settings), texWorkerOptions(settings),
-    ...Object.keys(MATH_FONTS).map(key => mathFontOptions(key, settings)), cmDesignsOptions(settings)].map(o => esbuild.build(o)));
+    ...Object.keys(MATH_FONTS).map(key => mathFontOptions(key, settings)), cmDesignsOptions(settings),
+    ...KATEX_FONTS.map(key => katexFontOptions(key, settings))].map(o => esbuild.build(o)));
   if (application.outputFiles) application.outputFiles.push(...others.flatMap(o => o.outputFiles));
   return application;
 }
@@ -112,5 +122,5 @@ function catalogOptions() {
   return { ...base, entryPoints: [path.resolve(__dirname, '../src/ui/kit/catalog/main.ts')],
     outfile: path.resolve(__dirname, '../public/js/kit.bundle.js'), plugins: base.plugins.filter(p => p.name !== 'prerender') };
 }
-module.exports = { compileApp, options, workerOptions, texWorkerOptions, mathFontOptions, cmDesignsOptions, MATH_FONTS, catalogOptions, renderIndex };
+module.exports = { compileApp, options, workerOptions, texWorkerOptions, mathFontOptions, cmDesignsOptions, katexFontOptions, KATEX_FONTS, MATH_FONTS, catalogOptions, renderIndex };
 if (require.main === module) compileApp().catch(() => { process.exitCode = 1; });

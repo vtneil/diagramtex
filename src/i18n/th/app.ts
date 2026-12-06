@@ -243,7 +243,7 @@ export const thai: Record<string, string> = {
   "mathFont.sans": "ไม่มีเชิง (Sans serif)",
   "mathFont.sans.help": "ส่งออกเป็น STIX Sans (newtxsf) · ตัวอย่างใช้ Fira Math",
   "engine.fontNote": "วาดแบบอักษรสูตรด้วย Temml (เฉพาะไฟล์นี้)",
-  "engine.locked": "{name}: มีเฉพาะ Computer Modern · ไฟล์นี้วาดด้วย Temml",
+  "engine.locked": "{name} ไม่มีแบบอักษรสูตรของไฟล์นี้ · วาดด้วย Temml",
   "hint.mathFont.failed": "โหลดแบบอักษรสูตรไม่ได้: แสดงด้วย Computer Modern แต่ LaTeX ไม่เปลี่ยน",
   "page.font.thai": "XeLaTeX: ข้อความทั้งหมดใช้แบบอักษรนี้ · pdfLaTeX: เฉพาะภาษาไทย · เลือกเอนจินเมื่อคอมไพล์ พิมพ์ หรือส่งออก PDF",
   "tex.compilingWith": "กำลังคอมไพล์ด้วย {engine}…",

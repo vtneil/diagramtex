@@ -559,7 +559,7 @@ import { createDocHistory } from './doc-history';
   });
   function pageStyle(P: any) {
     const font = docFontOf(P.family); // the document's font (Computer Modern: the page's own, --font-tex)
-    return `width:${P.W}cm;min-height:${P.H}cm;padding:${P.mt}cm ${P.mr}cm ${P.mb}cm ${P.ml}cm;font-size:${P.font}pt;--spread:${+P.spread || 1}${font.key !== 'cm' ? `;font-family:${font.css.replace(/"/g, "'")}` : ''}`;
+    return `width:${P.W}cm;min-height:${P.H}cm;padding:${P.mt}cm ${P.mr}cm ${P.mb}cm ${P.ml}cm;font-size:${P.font}pt;--spread:${+P.spread || 1}${font.key !== 'cm' ? `;font-family:${font.css.replace(/"/g, "'")};${TD.textInMaths(font.key, font.css)}` : ''}`;
   }
   // forPrint: no editing chrome. ctx: { export } — used by the HTML export.
   function pageHtml(forPrint: any) {
@@ -1668,8 +1668,8 @@ import { createDocHistory } from './doc-history';
     return `data:${type};base64,${btoa(s)}`;
   };
   // Where each maths stylesheet lives (vendor/). Fonts are only ever embedded from these local copies. KaTeX's own,
-  // then TeX's script-size faces over it (katex-scripts-td2.css).
-  const MATH_CSS = ['vendor/katex/katex.min.css', 'vendor/katex/katex-scripts-td2.css'];
+  // then TeX's script-size faces over it (katex-scripts-td3.css).
+  const MATH_CSS = ['vendor/katex/katex.min.css', 'vendor/katex/katex-scripts-td3.css'];
   const fetchOk = async (url: any) => {
     for (let k = 0; k < 2; k++) { // one retry: a dev server mid-restart usually answers the second time
       try { const r = await fetch(url); if (r.ok) return r; } catch (e: any) { /* retry */ }
@@ -1706,8 +1706,8 @@ import { createDocHistory } from './doc-history';
       all += css;
     }
     TD.mathFontsLinked = linked;
-    // keep only the woff2 sources
-    return all.replace(/,\s*url\([^)]*\.(woff|ttf)\)\s*format\(["'](woff|truetype)["']\)/g, '');
+    // keep only the woff2 sources; then the open file's maths font, when KaTeX draws one (its faces already embedded)
+    return all.replace(/,\s*url\([^)]*\.(woff|ttf)\)\s*format\(["'](woff|truetype)["']\)/g, '') + (TD.math?.fontCss?.() || '');
   }
   // the maths stylesheet with its fonts embedded (for PNG / PDF export)
   TD.inlineMathCss = inlineFonts;

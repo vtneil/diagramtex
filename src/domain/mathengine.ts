@@ -6,6 +6,8 @@ import { defineFunctions } from './math-functions';
 import { runtime as TD } from '../runtime';
 import { t } from '../i18n';
 import { escapeHtml } from '../core/html';
+import { KATEX_FONTS, hasKatexFont, katexFontMacros, markKatexFont, useKatexFont } from './katex-fonts';
+import { installKatexFont, katexFontCss } from './katex-font-install';
 // Maths parsing: KaTeX HTML or Temml MathML with deterministic SVG layout.
 // Scene labels isolate the resulting layout before applying SVG scene transforms.
 // Everything that draws maths calls TD.math.render(); the choice is a per-browser preference.
@@ -19,8 +21,9 @@ import { escapeHtml } from '../core/html';
   try { const v = localStorage.getItem(KEY); if (v && ENGINES[v]) engine = v; } catch (e: any) { /* storage blocked */ }
   const lib = (e: any) => (e === 'temml' ? window.temml : window.katex);
   if (!lib(engine)) engine = 'katex';
-  // The renderer chosen, and the one in use: KaTeX has Computer Modern only, so a file with another maths font
-  // (page.mathFont, src/core/doc-fonts.ts) is drawn by Temml while it is open.
+  // The renderer chosen, and the one in use: KaTeX draws Computer Modern and the maths fonts it has data for
+  // (katex-fonts.ts: Times, Palatino), so a file with another maths font (page.mathFont, src/core/doc-fonts.ts) is drawn by Temml
+  // while it is open.
   let chosen = engine;
   // The open file's maths font, and the one formulas are drawn in: Computer Modern until its script has loaded.
   let wantedFont = 'cm', font = 'cm';
@@ -194,10 +197,11 @@ import { escapeHtml } from '../core/html';
   function compileResult(work: { engine: 'katex' | 'temml'; tex: string; display: boolean; macros: Record<string, string>; font?: string }) {
     // KaTeX's strict mode only warns in the console (an accent like \r in maths, met while a command is still being
     // typed); the drawing is the same. Temml's strict is a switch, left off.
-    const options = { displayMode: work.display, macros: { ...work.macros }, throwOnError: true, ...(work.engine === 'katex' ? { strict: 'ignore' } : {}) };
+    const options = { displayMode: work.display, macros: work.engine === 'katex' ? katexFontMacros(work.font, work.macros) : { ...work.macros }, throwOnError: true, ...(work.engine === 'katex' ? { strict: 'ignore' } : {}) };
+    if (work.engine === 'katex') useKatexFont(lib('katex'), work.font || 'cm');
     try {
       const html = lib(work.engine).renderToString(work.tex, options);
-      return { html: work.engine === 'temml' ? mathmlSvg(html, work.font) : html };
+      return { html: work.engine === 'temml' ? mathmlSvg(html, work.font) : markKatexFont(html, work.font) };
     } catch (error) {
       const html = lib(work.engine).renderToString(work.tex, { ...options, throwOnError: false });
       return { html: /(?:temml|katex)-error/.test(html) ? html : `<i>${esc(work.tex)}</i>`, error: String((error as Error).message || error) };
@@ -206,7 +210,7 @@ import { escapeHtml } from '../core/html';
   const queue = new MathRenderQueue(compileResult, ids => {
     try { if (ids.length) { TD.clearPendingTextCache?.(ids); for (const fn of progress) fn(ids); } } finally { if (!queue.pending && !viewWork.size) transitioning = false; updateNote(); }
   });
-  const resultKey = (e: string, source: string, display: boolean, f = font) => e + ':' + JSON.stringify([source, display, docKey, ...(e === 'temml' && f !== 'cm' ? [f] : [])]);
+  const resultKey = (e: string, source: string, display: boolean, f = font) => e + ':' + JSON.stringify([source, display, docKey, ...(f !== 'cm' ? [f] : [])]);
   // KaTeX's MathML writes empty elements self-closed (<mspace width="…"/>). Inside a token element (<mo>, <mi>: a
   // relation built of others, \mathrel{\perp\!\!\!\perp} at a size, nests them) the HTML parser reads tags as HTML,
   // where /> closes nothing: the element would hold the rest of the text, hidden with the MathML. Closed explicitly.
@@ -225,7 +229,7 @@ import { escapeHtml } from '../core/html';
     if (M['\\textsc']) prepared = smallCaps(prepared);
     // aligned's and gathered's position option, which only KaTeX reads (scripts/patch-katex.js): Temml would draw it
     if (engine === 'temml') prepared = prepared.replace(/\\begin\s*\{(aligned|gathered)\}\s*\[(?:[tcb]|[^\]]*\\tdmultlined)\]/g, '\\begin{$1}');
-    const input = docPrelude + prepared, work = { engine: engine as 'katex' | 'temml', tex: input, display, macros: M, ...(engine === 'temml' && font !== 'cm' ? { font } : {}) };
+    const input = docPrelude + prepared, work = { engine: engine as 'katex' | 'temml', tex: input, display, macros: M, ...(font !== 'cm' ? { font } : {}) };
     let result = queue.results.get(key);
     if (!result && previewDepth && (engine === 'temml' || transitioning || deferDepth > 0 || syncSpent > SYNC_BUDGET_MS)) {
       const id = queue.request(key, work, priority);
@@ -275,6 +279,8 @@ import { escapeHtml } from '../core/html';
     transitioning = true;
     queue.deferCached(e + ':');
     engine = chosen = e;
+    font = ready(e, wantedFont) ? wantedFont : 'cm';
+    ensureFont();
     try { localStorage.setItem(KEY, e); } catch (err: any) { /* ignore */ }
     document.documentElement.dataset.engine = e;
     if (TD.clearTextCache) TD.clearTextCache();
@@ -284,7 +290,10 @@ import { escapeHtml } from '../core/html';
   document.documentElement.dataset.engine = engine;
 
   /** Whether the open file's maths font rules this renderer out. */
-  const locked = (e: string) => wantedFont !== 'cm' && e !== 'temml' && !!lib('temml');
+  const locked = (e: string) => wantedFont !== 'cm' && e !== 'temml' && !!lib('temml') && !KATEX_FONTS.has(wantedFont);
+  // the maths fonts each renderer can draw now (KaTeX's once its faces have loaded: katex-font-install.ts)
+  const installed = new Set<string>();
+  const ready = (e: string, key: string) => key === 'cm' || (e === 'temml' ? hasMathFont(key) : hasKatexFont(key) && installed.has(key));
   function loadFont(key: string) {
     let load = fontLoads.get(key);
     if (!load) {
@@ -301,7 +310,7 @@ import { escapeHtml } from '../core/html';
   }
   // what formulas are drawn by and in, from the choice and the open file's font: the drawn ones are forgotten when it changes
   function applyFont() {
-    const e = locked(chosen) ? 'temml' : chosen, f = hasMathFont(wantedFont) ? wantedFont : 'cm';
+    const e = locked(chosen) ? 'temml' : chosen, f = ready(e, wantedFont) ? wantedFont : 'cm';
     if (e === engine && f === font) return;
     TD.retainPreviewSizes?.();
     engine = e; font = f;
@@ -317,14 +326,18 @@ import { escapeHtml } from '../core/html';
     if (key === wantedFont) return false;
     wantedFont = key;
     applyFont();
-    if (!hasMathFont(key)) {
-      const load = loadFont(key);
-      const drawn = load.then(() => { if (wantedFont === key) { applyFont(); for (const fn of fontListeners) fn(false); } },
-        () => { if (wantedFont === key) for (const fn of fontListeners) fn(true); });
-      TD.math.trackView(drawn);
-    }
+    ensureFont();
     updateNote();
     return true;
+  }
+  // the open file's font for the renderer in use, fetched the first time (Temml's MathJax data, or KaTeX's faces)
+  function ensureFont() {
+    const key = wantedFont, e = locked(chosen) ? 'temml' : chosen;
+    if (ready(e, key)) return;
+    const load = e === 'temml' ? loadFont(key) : installKatexFont(key).then(() => { installed.add(key); });
+    const drawn = load.then(() => { if (wantedFont === key) { applyFont(); for (const fn of fontListeners) fn(false); } },
+      () => { if (wantedFont === key) for (const fn of fontListeners) fn(true); });
+    TD.math.trackView(drawn);
   }
 
   // the engine's readiness changed (rendering started or finished): the sidebar's picker
@@ -356,6 +369,8 @@ import { escapeHtml } from '../core/html';
     useMacros, useFont, locked,
     /** the maths font formulas are drawn in */
     get font() { return font; },
+    /** the stylesheet (faces embedded) that draws KaTeX's formulas in the maths font, '' for Computer Modern or Temml's */
+    fontCss: () => (engine === 'katex' && font !== 'cm' ? katexFontCss(font) : ''),
     /** the file's maths font has loaded (failed: it can't be, and Computer Modern stays) */
     onFontLoad(fn: (failed: boolean) => void) { fontListeners.push(fn); },
     /** whether the open file's macros define \name */
