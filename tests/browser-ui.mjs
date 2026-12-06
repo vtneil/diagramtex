@@ -131,7 +131,7 @@ export async function runBrowserUI(page, filter = '') {
     assert.equal(await pageTop(), top0, 'hiding the toolbar does not move the page');
   });
   await test('Document text is edited in place and written back as its LaTeX source', async () => {
-    const SRC = '# Intro\n\nSome \\textbf{bold}, $x^2$, ``quotes\'\' -- \\LaTeX{} and \\foo{bar}.\n\n- one\n  - nested\n- [ ] task\n\n$$\\int_0^1 f$$\n\nLast.';
+    const SRC = '# Intro\n\nSome \\textbf{bold}, $x^2$, ``quotes\'\' -- \\LaTeX{} and \\foo{bar}.\n\n- one\n  - nested\n- [ ] task\n\n$$\\int_0^1 f$$\n\nLast, don\'t `stop\'.';
     await page.evaluate((text) => {
       TD.app.newDoc('Inline editor', null, null, [{ type: 'text', text }, { type: 'diagram', shapes: [] }], null, 'classic');
       TD.app.cmd.setMode('document');
@@ -144,8 +144,9 @@ export async function runBrowserUI(page, filter = '') {
     assert.deepEqual(await geo(), before, 'the editor lays the text out as the page does');
     await editor.evaluate(ed => { const p = [...ed.querySelectorAll(':scope > p')].pop(); const r = document.createRange(); r.setStart(p.firstChild, p.firstChild.nodeValue.length); r.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(r); });
     assert.equal(await text(), SRC, 'opening the editor keeps the source exactly');
+    assert((await editor.locator(':scope > p').last().textContent()).includes('don’t ‘stop’'), "TeX's single quotes show curly, as they print");
     await page.keyboard.type(' Then $y$ ok');
-    assert((await text()).endsWith('Last. Then $y$ ok'), 'a closing $ turns the formula into maths');
+    assert((await text()).endsWith("Last, don't `stop'. Then $y$ ok"), 'a closing $ turns the formula into maths; the quotes go back as typed');
     assert.equal(await editor.locator('p:last-child .ie-m').count(), 1);
     await page.keyboard.press('Enter');
     await page.keyboard.type('- item');

@@ -139,3 +139,16 @@ T.test('text styles: a formula at a size whose MathML nests empty elements in a 
     T.ok(!/<m[a-z]+\b[^<>]*\/>/.test(h), `${size}: no self-closed MathML element`);
   }
 });
+
+// TeX's quotes and dashes in a label's prose, as pdfLaTeX prints them in every font: ` and ' are ‘ ’ (don't is don’t;
+// Palatino's and Times' own ' and ` are a straight quote and a grave accent), `` and '' are “ ”; a straight " is the
+// font's own; maths keeps its prime
+T.test("text: TeX's quotes and dashes are drawn as they print, in every font", () => {
+  const shown = (text, font) => new DOMParser().parseFromString(TD.textBox(text, { size: 'normalsize', font }).html, 'text/html').body.textContent;
+  for (const font of ['cmr', 'palatino', 'times', 'cmtt']) {
+    T.eq(shown("``double'' `single' don't x--y---z", font), '“double” ‘single’ don’t x–y—z', font);
+    T.eq(shown('"straight"', font), '"straight"', font + ': a straight " is left to the font');
+  }
+  T.ok(/<math|katex/.test(TD.textBox("$f'(x)$ isn't", { size: 'normalsize' }).html), 'maths still drawn');
+  T.ok(!TD.textBox("$f'(x)$", { size: 'normalsize' }).html.includes('’'), "a prime in maths stays a prime");
+});

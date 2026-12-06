@@ -13,7 +13,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.61.22'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.61.23'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -620,7 +620,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const tip = `Maths command: put it in $…$${TEXT_FOR[name] ? ` (or use ${TEXT_FOR[name]} in text)` : ''}`;
     return `<span class="tx-warn" title="${esc(tip)}">${esc(raw)}</span>`;
   }
-  const ligatures = (h: any) => h.replace(/---/g, '—').replace(/--/g, '–').replace(/``/g, '“').replace(/''/g, '”');
+  // TeX's text ligatures and quotes: in every encoding ` and ' are the curly quotes ‘ ’ (don't is don’t), `` and '' the
+  // double ones (a straight " stays: it is the font's, ” in Computer Modern's OT1, straight in T1)
+  const ligatures = (h: any) => h.replace(/---/g, '—').replace(/--/g, '–').replace(/``/g, '“').replace(/''/g, '”').replace(/`/g, '‘').replace(/'/g, '’');
   // TeX's space factor (\nonfrenchspacing): a space after . ? ! or : (closing brackets and quotes between) gets the
   // font's extra space too, unless a capital letter comes just before (U.S. Army). \uE102 marks it while the text is
   // escaped; the extra (--tx…, textStyle's texSpaces) is set on the space alone, so a line that breaks there loses it

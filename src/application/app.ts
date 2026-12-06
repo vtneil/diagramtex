@@ -673,6 +673,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const gone = dropRetiredDoc(d);
     state.docId = id;
     const kind = normKind(d.kind);
+    // its macros and maths font before it is read in: reading it checks each shape's bounds, which lays out every
+    // label and compiles each formula then and there. In the font render() would change to after, every one of them
+    // would be dropped and compiled again a few at a time (a Times or Palatino file came up as dashed placeholders)
+    TD.math.useMacros(d.page?.macros);
+    if (!inTool() && TD.math.useFont(mathFontOf(d.page?.mathFont, d.page?.family))) { thumbs.clear(); sidebarPending.clear(); }
     state.doc = makeDoc(d.name, d.blocks || [{ type: 'diagram', shapes: d.shapes || [] }], d.active ?? 0, d.page, d.sheet, kind);
     // a file changed by a version without named styles: what differs from a shape's style is an override
     for (const o of styleOwners()) markOverrides(o.shapes, namedStyles());

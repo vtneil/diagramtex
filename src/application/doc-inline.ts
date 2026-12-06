@@ -148,6 +148,8 @@ export function inlineHtml(src: string, D: InlineDeps): string {
     if (c === '-' && src[i + 1] === '-') { const em = src[i + 2] === '-'; out += em ? '—' : '–'; i += em ? 3 : 2; continue; }
     if (c === '`' && src[i + 1] === '`') { out += '“'; i += 2; continue; }
     if (c === "'" && src[i + 1] === "'") { out += '”'; i += 2; continue; }
+    if (c === '`') { out += '‘'; i++; continue; } // TeX's single quotes: ‘ and ’ in any font (don't is don’t)
+    if (c === "'") { out += '’'; i++; continue; }
     if (c === '{' || c === '}') { i++; continue; }
     out += esc(c);
     i++;
@@ -237,9 +239,9 @@ export function editableHtml(text: string, ctx: { sec: number[]; numbered?: bool
 // ---------------------------------------------------------------- editable → source
 const TEXT_ESC: Record<string, string> = {
   '\\': '\\textbackslash{}', '{': '\\{', '}': '\\}', $: '\\$', '%': '\\%', '&': '\\&', '#': '\\#', _: '\\_', '^': '\\^{}', '~': '\\~{}',
-  ' ': '~', ' ': '\\,', '–': '--', '—': '---', '“': '``', '”': "''", '​': '', '\n': ' ',
+  ' ': '~', ' ': '\\,', '–': '--', '—': '---', '“': '``', '”': "''", '‘': '`', '’': "'", '​': '', '\n': ' ',
 };
-const serText = (s: string) => s.replace(/[\\{}$%&#_^~  –—“”​\n]/g, (c) => TEXT_ESC[c]);
+const serText = (s: string) => s.replace(/[\\{}$%&#_^~  –—“”‘’​\n]/g, (c) => TEXT_ESC[c]);
 const TAG_CMD: Record<string, string> = { B: 'textbf', STRONG: 'textbf', I: 'textit', EM: 'emph', U: 'underline', S: 'sout', STRIKE: 'sout', DEL: 'sout', A: 'href' };
 const isList = (n: Node | null): boolean => !!n && n.nodeType === 1 && /^(UL|OL)$/.test((n as Element).tagName);
 const atomic = (n: Node) => n.nodeType === 1 && (n as Element).getAttribute('contenteditable') === 'false';
