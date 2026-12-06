@@ -8,24 +8,48 @@ let fontMetrics: CanvasRenderingContext2D | null | undefined;
 // Read baselines in their real inline contexts. A font box alone is insufficient:
 // WebKit's Range top can depend on the glyphs. Batch all marker writes and reads
 // so one label does not force a new layout for every glyph or text run.
+// The marker (an atomic inline: a place a line may break) goes with the text's first character in an element that
+// doesn't wrap, so the two share a line: a marker alone before the text stayed at the end of the line above when the
+// text began a line after a space, and the text was drawn there, over that line. Should the marker move a break, the
+// first character moves with it, and the baseline is taken back by how far that character moved.
+const NO_WRAP = typeof CSS !== 'undefined' && CSS.supports('text-wrap-mode', 'nowrap');
+// Intl.Segmenter is newer than this project's TypeScript library (as in src/ui/kit/fit-item.ts)
+type Graphemes = { segment(text: string): Iterable<{ segment: string }> };
+const Segmenter = typeof Intl !== 'undefined' ? (Intl as unknown as { Segmenter?: new (lang?: string, o?: { granularity: 'grapheme' }) => Graphemes }).Segmenter : undefined;
+const graphemes = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const firstLength = (text: string) => ((graphemes ? graphemes.segment(text)[Symbol.iterator]().next().value?.segment : [...text][0])?.length || 1);
 function baselines(root: HTMLElement): WeakMap<Text, { y: number; top: number }> {
   const values = new WeakMap<Text, { y: number; top: number }>();
-  const entries: { node: Text; marker: HTMLElement; top: number }[] = [];
+  const entries: { node: Text; length: number; rest: Text | null; wrap: HTMLElement; marker: HTMLElement; top: number; first: number }[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = document.createRange();
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
     if ((!/[^\s\u200b]/u.test(node.data) && decorations(node.parentElement) === 'none') || node.parentElement?.closest('svg,math,style,script,.katex-mathml')) continue;
     range.selectNodeContents(node); const rect = range.getClientRects()[0]; if (!rect) continue;
+    // the first character (a whole grapheme: a Thai consonant with its marks), where it is before anything is added
+    const length = firstLength(node.data);
+    range.setStart(node, 0); range.setEnd(node, length);
+    const first = range.getClientRects()[0]?.top ?? rect.top;
     const marker = document.createElement('span');
     marker.style.cssText = 'display:inline-block!important;position:static!important;width:0!important;height:0!important;padding:0!important;margin:0!important;border:0!important;vertical-align:baseline!important;font-size:0!important;line-height:0!important';
-    entries.push({ node, marker, top: rect.top });
+    // an element no stylesheet names (KaTeX styles spans by where they sit), spaces kept or collapsed as around it
+    const wrap = document.createElement('td-baseline'), ws = getComputedStyle(node.parentElement!).whiteSpace;
+    wrap.style.cssText = 'display:inline!important;position:static!important;padding:0!important;margin:0!important;border:0!important;' +
+      (NO_WRAP ? 'text-wrap-mode:nowrap!important' : `white-space:${/pre|break-spaces/.test(ws) && ws !== 'pre-line' ? 'pre' : 'nowrap'}!important`);
+    entries.push({ node, length, rest: null, wrap, marker, top: rect.top, first });
   }
-  for (const { node, marker } of entries) node.before(marker);
-  for (const { node, marker, top } of entries) {
+  for (const e of entries) {
+    if (e.length < e.node.data.length) e.rest = e.node.splitText(e.length);
+    e.node.before(e.wrap); e.wrap.append(e.marker, e.node);
+  }
+  for (const { node, marker, top, first } of entries) {
     range.selectNodeContents(node); const after = range.getClientRects()[0];
-    values.set(node, { y: marker.getBoundingClientRect().top - ((after?.top ?? top) - top), top });
+    values.set(node, { y: marker.getBoundingClientRect().top - ((after?.top ?? first) - first), top });
   }
-  for (const { marker } of entries) marker.remove();
+  for (const { node, rest, wrap } of entries) {
+    wrap.before(node); wrap.remove();
+    if (rest) { node.data += rest.data; rest.remove(); }
+  }
   return values;
 }
 

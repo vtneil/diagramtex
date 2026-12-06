@@ -99,11 +99,13 @@ const LAZY = ['fonts/type1/public/cm-super'];
 const FONTS_XE = ['fonts/opentype/public/lm', 'fonts/map/dvipdfmx', 'fonts/map/glyphlist', 'fonts/cmap/dvipdfmx'];
 const OTF_XE = [[/^(texgyre(termes|pagella|heros|cursor)-(regular|bold|italic|bolditalic)\.otf)$/, 'fonts/opentype/public/tex-gyre'],
   [/^(Kinnari|Garuda|Laksaman)(-(Bold|Italic|BoldItalic|Oblique|BoldOblique))?\.otf$/, 'fonts/opentype/public/fonts-tlwg']];
-// Every size, family, series and shape the app's labels and documents write, each with bold maths and a T1 character
-// (the document class's 10, 11 and 12 pt): what TeX asks for here must all be in the bundle. The maths alphabets too:
-// a maths font takes \mathit, \mathrm, \mathsf and \mathtt from faces of its own (newtxmath's \mathit is OT1/ntxtlf/m/it),
-// which its symbol fonts (MATH_ALL) never open.
-const PROBE = String.raw`x\textbf{b}\textit{i}\textbf{\textit{bi}}\textsl{s}\textsc{Sc}{\fontencoding{T1}\selectfont\char34}$x^2_i\boldsymbol{x\alpha}\bm{y}\mathbf{B}\mathit{n}\mathrm{d}\mathsf{s}\mathtt{t}\mathnormal{v}\operatorname{tr}\text{w}\mathcal{C}\mathbb{R}\mathfrak{g}\mathscr{L}\mathds{1}\sum\int$`;
+// Every size, family, series and shape the app's labels and documents write, each with bold maths, a T1 character and a
+// TS1 one (the document class's 10, 11 and 12 pt): what TeX asks for here must all be in the bundle. The maths alphabets
+// too: a maths font takes \mathit, \mathrm, \mathsf and \mathtt from faces of its own (newtxmath's \mathit is
+// OT1/ntxtlf/m/it), which its symbol fonts (MATH_ALL) never open. Every character of T1 and TS1 is set once in each
+// family, series and shape (ENC_ALL): a text symbol (TS1: \textdegree, \texteuro…) asks for its family's TS1 metrics,
+// left out of Palatino's, Times' and Helvetica's before ("Font TS1/zpltlf/m/n/10=zplTLF-Regular-ts1 … not loadable").
+const PROBE = String.raw`x\textbf{b}\textit{i}\textbf{\textit{bi}}\textsl{s}\textsc{Sc}{\fontencoding{T1}\selectfont\char34}{\fontencoding{TS1}\selectfont\char176}$x^2_i\boldsymbol{x\alpha}\bm{y}\mathbf{B}\mathit{n}\mathrm{d}\mathsf{s}\mathtt{t}\mathnormal{v}\operatorname{tr}\text{w}\mathcal{C}\mathbb{R}\mathfrak{g}\mathscr{L}\mathds{1}\sum\int$`;
 const PROBE_XE = PROBE + String.raw` ภาษาไทย\tdbr ตัว\tdbr หนา`;
 // pdfLaTeX: every Thai letter (U+0E01–U+0E5B), in a run as the app writes it (\tdth{…}: the TLWG fonts' LTH faces)
 const THAI_ALL = Array.from({ length: 0x5B }, (_, i) => String.fromCharCode(0x0E01 + i)).filter((c) => /\p{L}|\p{M}|\p{N}|\p{P}|\p{S}/u.test(c)).join('');
@@ -114,6 +116,8 @@ const MATH_ALL = String.raw`\ExplSyntaxOn
 \cs_new:Npn \tdof #1 { \int_step_inline:nnn {0} {255} { \tex_iffontchar:D #1 ~ ##1 \exp_stop_f: \hbox{ \tex_the:D #1 \tex_char:D ##1 \scan_stop: } \penalty0 \fi: } }
 \cs_new:Npn \tdmathall { \int_step_inline:nnn {0} {15} { \tdof{\textfont##1} \tdof{\scriptfont##1} \tdof{\scriptscriptfont##1} } }
 \ExplSyntaxOff`;
+const ENC_ALL = String.raw`\newcommand\tdenc{{\fontencoding{T1}\selectfont\tdof\font}{\fontencoding{TS1}\selectfont\tdof\font}}
+\newcommand\encall{\tdenc{\bfseries\tdenc}{\itshape\tdenc}{\bfseries\itshape\tdenc}{\slshape\tdenc}{\scshape\tdenc}}`;
 const OBJ = ['cmr', 'cmss', 'cmtt', 'times', 'palatino', 'arial', 'courier', 'garuda', 'kinnari', 'laksaman'];
 function fontDocs(engine) {
   const tex = engine === 'xetex' ? 'xelatex' : 'pdflatex', probe = engine === 'xetex' ? PROBE_XE : PROBE_PDF_THAI;
@@ -129,10 +133,13 @@ ${docFontPreamble(font.key, tex, math).join('\n')}
 \usepackage{bm,mathrsfs,dsfont}
 ${[...new Set([...pre, ...thai])].filter((l) => !docFontPreamble(font.key, tex, math).includes(l) && !(l === '\\usepackage{fontspec}' && docFontPreamble(font.key, tex, math).includes('\\usepackage[no-math]{fontspec}'))).join('\n')}
 \newcommand\probe{${probe} {\bfseries ${probe}} {\itshape ${probe}} {\bfseries\itshape ${probe}} {\boldmath ${probe}}}
-\newcommand\fams{\probe\ {\sffamily\probe} {\ttfamily\probe} ${objs.filter((o) => o.code).map((o) => String.raw`{${o.code}\probe}`).join(' ')}\par}
+\newcommand\famsof[1]{#1\ {\sffamily#1} {\ttfamily#1} ${objs.filter((o) => o.code).map((o) => String.raw`{${o.code}#1}`).join(' ')}\par}
+\newcommand\fams{\famsof\probe}
 ${MATH_ALL}
+${ENC_ALL}
 \begin{document}
 {\tiny$x$\tdmathall\par}{\normalsize$x$\tdmathall\par}{\boldmath\normalsize$x$\tdmathall\par}
+{\normalsize\famsof\encall}
 {\tiny\fams}{\scriptsize\fams}{\footnotesize\fams}{\small\fams}{\normalsize\fams}{\large\fams}{\Large\fams}{\LARGE\fams}{\huge\fams}{\Huge\fams}
 \tikz\node[font=\footnotesize]{${probe}};
 \end{document}

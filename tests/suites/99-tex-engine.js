@@ -47,6 +47,19 @@
     T.ok(r.ok, 'compiled; missing: ' + r.missing.join(', ') + '\n' + r.errors.map((e) => e.line + ': ' + e.message).join('\n'));
   });
 
+  T.test('tex engine: text symbols (TS1) in Palatino, Times and Helvetica, as document fonts and as a shape\'s font', async () => {
+    const s = await E().support();
+    if (!s.ok) return;
+    // "Font TS1/zpltlf/m/n/10=zplTLF-Regular-ts1 at 10.0pt not loadable": the bundles had TS1 metrics for Latin Modern only
+    const symbols = '\\textdegree\\texteuro\\textbullet\\textmu\\textcelsius';
+    for (const pkg of ['', '\\usepackage[T1]{fontenc}\\usepackage{newpxtext}', '\\usepackage[T1]{fontenc}\\usepackage{newtxtext}', '\\usepackage[T1]{fontenc}\\usepackage{tgheros}']) {
+      const r = await E().compile(`\\documentclass{article}\n${pkg}\n\\begin{document}\n${symbols} \\textbf{${symbols}} \\textit{${symbols}}\n`
+        + ['zpltlf', 'ptm', 'phv'].map((f) => `{\\fontencoding{T1}\\fontfamily{${f}}\\selectfont ${symbols} \\textbf{${symbols}} \\textit{\\textbf{${symbols}}}}`).join('\n')
+        + '\n\\end{document}\n');
+      T.ok(r.ok, `${pkg || 'Computer Modern'}: compiled; missing: ` + r.missing.join(', ') + '\n' + r.errors.map((e) => e.line + ': ' + e.message).join('\n'));
+    }
+  });
+
   T.test('tex engine: what the installed app offers to download for offline (both engines, only what this browser lacks)', async () => {
     const need = await E().offlineNeed();
     T.ok(Array.isArray(need.engines) && need.engines.every((e) => e === 'pdflatex' || e === 'xelatex'), JSON.stringify(need));
