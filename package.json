@@ -39,6 +39,7 @@
     "test:display": "node tests/label-display.mjs",
     "test:document-performance": "node tests/document-performance.mjs",
     "test:math-loading": "node tests/math-loading.mjs",
+    "test:reload-font": "node tests/reload-font.mjs",
     "test:math-loading-performance": "node tests/math-loading-performance.mjs",
     "generate:stress": "node tests/generate-stress-bundle.mjs",
     "test:stress": "node tests/stress-bundle.mjs",

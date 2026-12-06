@@ -178,9 +178,13 @@ export class MathRenderQueue {
   ready(): Promise<void> {
     return this.jobs.size || this.frame || this.rest ? new Promise(resolve => this.waiters.push(resolve)) : Promise.resolve();
   }
-  cancel(): void {
+  /**
+   * Drops every job. A worker drawing is stopped; an idle one is kept when `keepIdle` (another file opened: the fonts
+   * it has read stay read, and nothing of it can answer late), and stopped otherwise (the renderer switched).
+   */
+  cancel(keepIdle = false): void {
+    if (this.active.size || !keepIdle) { this.worker?.terminate(); this.worker = null; }
     this.generation++; this.scheduled = false; this.active.clear();
-    this.worker?.terminate(); this.worker = null;
     clearTimeout(this.timer); this.timer = 0;
     for (const [key, result] of this.deferred) this.remember(key, result);
     this.deferred.clear();

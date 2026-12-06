@@ -290,7 +290,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
   document.documentElement.dataset.engine = engine;
 
   /** Whether the open file's maths font rules this renderer out. */
-  const locked = (e: string) => wantedFont !== 'cm' && e !== 'temml' && !!lib('temml') && !KATEX_FONTS.has(wantedFont);
+  const locked = (e: string, key = wantedFont) => key !== 'cm' && e !== 'temml' && !!lib('temml') && !KATEX_FONTS.has(key);
   // the maths fonts each renderer can draw now (KaTeX's once its faces have loaded: katex-font-install.ts)
   const installed = new Set<string>();
   const ready = (e: string, key: string) => key === 'cm' || (e === 'temml' ? hasMathFont(key) : hasKatexFont(key) && installed.has(key));
@@ -330,6 +330,20 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
     updateNote();
     return true;
   }
+  /**
+   * Fetches a maths font for the renderer in use without drawing in it yet: at startup, before the file opened first
+   * draws, so it draws once in its own font (not in Computer Modern, then again when the font arrives).
+   */
+  function prepareFont(key: string): Promise<void> {
+    const e = locked(chosen, key) ? 'temml' : chosen;
+    if (ready(e, key)) return Promise.resolve();
+    if (e !== 'temml') return installKatexFont(key).then(() => { installed.add(key); });
+    // Temml draws in the render worker, which reads its own copy of the font on its first formula in it: one now
+    return loadFont(key).then(() => {
+      queue.request(resultKey('temml', 'x', false, key), { engine: 'temml', tex: 'x', display: false, macros: {}, font: key }, 0);
+      return queue.ready();
+    });
+  }
   // the open file's font for the renderer in use, fetched the first time (Temml's MathJax data, or KaTeX's faces)
   function ensureFont() {
     const key = wantedFont, e = locked(chosen) ? 'temml' : chosen;
@@ -354,7 +368,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
     hasPendingJob: (id: number) => queue.has(id),
     trackView(work: Promise<void>) { const first = !viewWork.size && !queue.pending; viewWork.add(work); if (first) updateNote(); void work.finally(() => { viewWork.delete(work); if (!queue.pending && !viewWork.size) { transitioning = false; TD.clearPendingTextCache?.([]); } updateNote(); }); },
     get usingWorker() { return queue.usingWorker; },
-    async whenReady() { do { await queue.ready(); await Promise.all([...viewWork]); } while (queue.pending || viewWork.size); }, cancelPending: () => { transitioning = false; queue.cancel(); TD.docview?.cancelProgress?.(); TD.app?.cancelMathViews?.(); viewWork.clear(); TD.clearPendingTextCache?.(); updateNote(); },
+    async whenReady() { do { await queue.ready(); await Promise.all([...viewWork]); } while (queue.pending || viewWork.size); }, cancelPending: () => { transitioning = false; queue.cancel(true); TD.docview?.cancelProgress?.(); TD.app?.cancelMathViews?.(); viewWork.clear(); TD.clearPendingTextCache?.(); updateNote(); },
     withPriority<T>(rank: number, draw: () => T): T {
       const previous = priority; priority = rank;
       try { return draw(); } finally { priority = previous; }
@@ -366,7 +380,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
     drawsAs: (name: any) => !!standIns(engine)['\\' + name],
     /** every command a stand-in draws, with how many arguments it takes (the LaTeX suggestions offer them) */
     standInCommands: (): [string, number][] => Object.entries(STAND_INS).map(([k, v]) => [k, Math.max(0, ...[...v.matchAll(/#(\d)/g)].map((m) => +m[1]))]),
-    useMacros, useFont, locked,
+    useMacros, useFont, prepareFont, locked,
     /** the maths font formulas are drawn in */
     get font() { return font; },
     /** the stylesheet (faces embedded) that draws KaTeX's formulas in the maths font, '' for Computer Modern or Temml's */

@@ -25,7 +25,7 @@ import { downloadBlob, downloadImage, createExportWriter } from '../platform/dow
 import { readPicture, svgFilePdf, texBundle, texFiles, type Picture } from '../platform/images';
 import { texEngine, type TexSupport } from '../platform/tex-engine';
 import { keptPreview } from './kept-preview';
-import { docFont, hasThai, type TexEngine } from '../core/doc-fonts';
+import { docFont, hasThai, mathFontOf, type TexEngine } from '../core/doc-fonts';
 import { svgVectorPdf } from '../platform/svgpdf';
 import { createBrowserStore } from '../platform/browser-store';
 import { createAutosave } from '../core/autosave';
@@ -7427,6 +7427,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const shared = location.hash.startsWith('#' + SHARE_KEY);
     if (idx.length) {
       const first = idx.find((d) => (d as any).id === last) ? last : (idx[idx.length - 1] as any).id;
+      // its maths font before it draws (Times, Palatino: a script of their own), so the canvas is drawn once, in it;
+      // a font slow to come is waited for 3 s at most, and drawn in when it comes, as before
+      if (!shared) {
+        const page = store.get<Record<string, any> | null>(LS_DOC + first, null)?.page, key = mathFontOf(page?.mathFont, page?.family);
+        if (key !== 'cm') await Promise.race([TD.math.prepareFont(key).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+      }
       // a file that fails to open must not take the rest of the list with it: try the others, newest first
       for (const id of [first, ...idx.map((d) => (d as any).id).reverse().filter((x: any) => x !== first)]) {
         try { openDoc(id); break; } catch (err) { console.error('Could not open', id, err); state.docId = null; }
