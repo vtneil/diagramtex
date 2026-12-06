@@ -488,10 +488,21 @@ def make_face(key, face, entries, metrics, outdir, design='', group='lppl'):
     cmap, order, by_name, used = {}, ['.notdef'], {}, set()
     for cp, src in sorted(entries.items()):
         cmap[cp] = name_of(cp); order.append(name_of(cp)); by_name[name_of(cp)] = (cp, src); used |= sources(src)
+    # the text faces' space and no-break space, as wide as the text font's interword space (\text{ok x} beside the
+    # maths: its spaces are this face's, not the next font's in the list, a system serif's where it has none)
+    spaces = {}
+    if face.startswith('Main-') and group == 'lppl':
+        text = collections.Counter(src[0] for src in entries.values() if src[0] != 'box' and pl(src[0])['dimen'].get('SPACE'))
+        if text:
+            w = round(pl(text.most_common(1)[0][0])['dimen']['SPACE'] * 1000)
+            for cp in (0x20, 0xa0):
+                if cp not in cmap: cmap[cp] = name_of(cp); order.append(name_of(cp)); spaces[name_of(cp)] = w
     charstrings, hm = {}, {}
     for name in order:
         if name == '.notdef':
             pen = T2CharStringPen(500, None); charstrings[name] = pen.getCharString(); hm[name] = (500, 0)
+        elif name in spaces:
+            pen = T2CharStringPen(spaces[name], None); charstrings[name] = pen.getCharString(); hm[name] = (spaces[name], 0)
         else:
             cp, src = by_name[name]
             if src[0] == 'box':

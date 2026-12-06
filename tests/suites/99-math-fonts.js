@@ -211,7 +211,8 @@
       try {
         // Computer Modern text (the label's: \text in cmr at LaTeX's size for it), then the package's own text
         for (const [own, at] of [[false, col], [true, col + 1]]) {
-          box.style.cssText = 'position:absolute;left:-9999px;font-size:100px;white-space:nowrap;' + (own ? TD.textInMaths(key, TD.FONTS.find((f) => f[0] === key)[2]) : '');
+          // at 1000px, so a browser that puts each glyph on a whole pixel (Chromium on Linux) is still within 0.3%
+          box.style.cssText = 'position:absolute;left:-99999px;font-size:1000px;white-space:nowrap;' + (own ? TD.textInMaths(key, TD.FONTS.find((f) => f[0] === key)[2]) : '');
           for (const row of WIDTHS) {
             const tex = row[0], pt = row[at];
             if (own && row[col] === pt) continue; // no text in it
