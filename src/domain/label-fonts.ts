@@ -48,6 +48,18 @@ import font44 from '../../public/vendor/katex/fonts/TDScript_Math6-Italic.woff2'
 import font45 from '../../public/vendor/katex/fonts/TDScript_Math7-Italic.woff2';
 import font46 from '../../public/vendor/katex/fonts/TDScript_Math8-Italic.woff2';
 import font47 from '../../public/vendor/katex/fonts/TDScript_Math9-Italic.woff2';
+// and the sans serif and typewriter text faces (public/vendor/katex/katex-text-td1.css)
+import font48 from '../../public/vendor/katex/fonts/TDScript_SansSerif8-Regular.woff2';
+import font49 from '../../public/vendor/katex/fonts/TDScript_SansSerif8-Italic.woff2';
+import font50 from '../../public/vendor/katex/fonts/TDScript_SansSerif9-Regular.woff2';
+import font51 from '../../public/vendor/katex/fonts/TDScript_SansSerif9-Italic.woff2';
+import font52 from '../../public/vendor/katex/fonts/TDScript_SansSerif12-Regular.woff2';
+import font53 from '../../public/vendor/katex/fonts/TDScript_SansSerif12-Italic.woff2';
+import font54 from '../../public/vendor/katex/fonts/TDScript_SansSerif17-Regular.woff2';
+import font55 from '../../public/vendor/katex/fonts/TDScript_SansSerif17-Italic.woff2';
+import font56 from '../../public/vendor/katex/fonts/TDScript_Typewriter8-Regular.woff2';
+import font57 from '../../public/vendor/katex/fonts/TDScript_Typewriter9-Regular.woff2';
+import font58 from '../../public/vendor/katex/fonts/TDScript_Typewriter12-Regular.woff2';
 export const fontData: Record<string, string> = {
   'KaTeX_Typewriter-Regular.woff2': font0,
   'KaTeX_AMS-Regular.woff2': font1,
@@ -97,4 +109,15 @@ export const fontData: Record<string, string> = {
   'TDScript_Math7-Italic.woff2': font45,
   'TDScript_Math8-Italic.woff2': font46,
   'TDScript_Math9-Italic.woff2': font47,
+  'TDScript_SansSerif8-Regular.woff2': font48,
+  'TDScript_SansSerif8-Italic.woff2': font49,
+  'TDScript_SansSerif9-Regular.woff2': font50,
+  'TDScript_SansSerif9-Italic.woff2': font51,
+  'TDScript_SansSerif12-Regular.woff2': font52,
+  'TDScript_SansSerif12-Italic.woff2': font53,
+  'TDScript_SansSerif17-Regular.woff2': font54,
+  'TDScript_SansSerif17-Italic.woff2': font55,
+  'TDScript_Typewriter8-Regular.woff2': font56,
+  'TDScript_Typewriter9-Regular.woff2': font57,
+  'TDScript_Typewriter12-Regular.woff2': font58,
 };

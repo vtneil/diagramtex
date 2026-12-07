@@ -31,11 +31,18 @@ SIZES = {'cmr10': designs('cmr', {12: 'cmr12', 17: 'cmr17'}), 'cmmi10': designs(
          'cmsy10': designs('cmsy'), 'msam10': designs('msam'), 'msbm10': designs('msbm'),
          'cmbx10': designs('cmbx', {12: 'cmbx12', 17: 'cmbx12'}), 'cmmib10': designs('cmmib'), 'cmbsy10': designs('cmbsy'),
          'cmti10': designs('cmti', {12: 'cmti12', 17: 'cmti12'}, {5: 'cmti7', 6: 'cmti7'})}
+# Sans serif and typewriter text (ot1cmss.fd, ot1cmtt.fd) has fewer designs: cmss8 for every size to 8pt, cmss9, cmss12
+# to 14.4pt and cmss17 from 17.28pt (cmssi alike; bold is cmssbx10 at every size, so it has no copies); cmtt8, cmtt9, and
+# cmtt12 from 12pt. These are for text, which a label sets at its size (src/domain/shapes.ts textStyle).
+TEXT_SIZES = {'cmss10': ('cmss8', 'cmss9', 'cmss12', 'cmss17'), 'cmssi10': ('cmssi8', 'cmssi9', 'cmssi12', 'cmssi17'),
+              'cmtt10': ('cmtt8', 'cmtt9', 'cmtt12', 'cmtt12')}
+for tex, (d8, d9, d12, d17) in TEXT_SIZES.items(): SIZES[tex] = {5: d8, 6: d8, 7: d8, 8: d8, 9: d9, 12: d12, 17: d17}
 DESIGN_SIZES = (7, 5, 6, 8, 9, 12, 17)
 # KaTeX file -> its face in MAP: the faces scripts use most. \mathit, \boldsymbol, \mathbb and bold \mathcal in a
 # script keep KaTeX's 10pt faces (katex-scripts-td3.css), which keeps the label glyph tables (label-glyphs.ts) small.
 FACES = {'Main-Regular': 'Main-Regular', 'Main-Bold': 'Main-Bold', 'Math-Italic': 'Math-Italic', 'Caligraphic-Regular': 'Caligraphic-Regular',
-         'Main-Italic': 'Main-Italic'}
+         'Main-Italic': 'Main-Italic', 'SansSerif-Regular': 'SansSerif-Regular', 'SansSerif-Italic': 'SansSerif-Italic',
+         'Typewriter-Regular': 'Typewriter-Regular'}
 
 COPYRIGHT = ('Copyright (c) 2009-2010, Design Science, Inc. Copyright (c) 2014-2018 Khan Academy. '
              'Copyright (c) 1997, 2009, American Mathematical Society. Modified by DiagramTeX.')
@@ -98,26 +105,31 @@ def make(file, size):
     fb.save(out)
     print('%s: %d glyphs from the %spt fonts%s' % (os.path.basename(out), len(replaced), size, ('; kept ' + ', '.join(skipped)) if skipped else ''))
 
-# KaTeX's italic text face is cmti10 (mapping.pl's Main-Italic): its slots, by the glyph names of cmti10's encoding
-def italic_map():
+# KaTeX's italic text face is cmti10 (mapping.pl's Main-Italic), its sans serif faces cmss10 and cmssi10, its typewriter
+# face cmtt10: their slots, by the glyph names of the TeX font's encoding
+def named_map(tex, face):
     from fontTools import agl
-    enc, _ = type1('cmti10')
-    cmap = TTFont(os.path.join(FONTS, 'KaTeX_Main-Italic.woff2')).getBestCmap()
+    enc, _ = type1(tex)
+    cmap = TTFont(os.path.join(FONTS, 'KaTeX_%s.woff2' % face)).getBestCmap()
     entries = []
     for slot in range(128):
         name = enc[slot]
         if name == '.notdef': continue
         text = agl.toUnicode(name)
         if len(text) == 1 and ord(text) in cmap: entries.append([slot, ord(text)])
-    return {'cmti10': entries}
-MAP['Main-Italic'] = italic_map()
+    return {tex: entries}
+MAP['Main-Italic'] = named_map('cmti10', 'Main-Italic')
+MAP['SansSerif-Regular'] = named_map('cmss10', 'SansSerif-Regular')
+MAP['SansSerif-Italic'] = named_map('cmssi10', 'SansSerif-Italic')
+MAP['Typewriter-Regular'] = named_map('cmtt10', 'Typewriter-Regular')
 
 # Each face at each size, unless the file is there already (a changed file must be given a new name: vendor files are
 # cached for good). A face whose fonts at a size are those of another size is that file (printed as an alias for the
 # CSS); one with no designs of its own at a size is KaTeX's.
 made = {}
 for file in FACES:
-    for size in DESIGN_SIZES:
+    # (a text face's one design to 8pt is named for 8pt, where it is the size's own)
+    for size in ((8, 5, 6, 7, 9, 12, 17) if file.startswith(('SansSerif', 'Typewriter')) else DESIGN_SIZES):
         fonts = tuple(sorted((tex, SIZES[tex][size]) for tex in MAP[FACES[file]]))
         if all(tex == small for tex, small in fonts): print('%s at %dpt: KaTeX_%s' % (file, size, file)); continue
         family, style = 'TDScript_%s%d' % (file.split('-')[0], size), file.split('-')[1]

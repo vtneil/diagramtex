@@ -20,11 +20,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # the runner the other jobs use (its Chrome checks the bundles over WebDriver); TeX Live goes into /opt/texlive
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
-    # the image the other jobs use (Node and the browsers), as root: TeX Live goes into /opt/texlive
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
     steps:
       - uses: actions/checkout@v7
       # TeX Live from CTAN: the full scheme without documentation or sources (the TLWG Thai fonts the document fonts
@@ -32,7 +30,8 @@ jobs:
       - name: Install TeX Live
         shell: bash
         run: |
-          apt-get update -qq && apt-get install -y -qq perl wget xz-utils fontconfig >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq perl wget xz-utils fontconfig >/dev/null
+          sudo mkdir -p /opt/texlive && sudo chown "$(id -u):$(id -g)" /opt/texlive
           cd /tmp && wget -q https://mirror.ctan.org/systems/texlive/tlnet/install-tl-unx.tar.gz && tar -xzf install-tl-unx.tar.gz
           cat > profile <<'PROFILE'
           selected_scheme scheme-full
@@ -55,7 +54,10 @@ jobs:
           pdflatex --version | head -1
           pdflatex --version | head -1 | grep -q "TeX Live ${{ inputs.texlive }}" || { echo "::error::CTAN gives a TeX Live other than ${{ inputs.texlive }}"; exit 1; }
           kpsewhich tikz-network.sty
+      # browsers: the fonts the test suite (run for its documents with --capture) was written against
       - uses: ./.github/actions/setup
+        with:
+          browsers: "true"
       # the bundles pinned now: the test suite's own in-browser compiles use them while the corpus is collected
       - run: node scripts/tex-bundle-fetch.mjs
       # the site as CI builds it: the suite runs against dist/, as CI's test jobs do (public/ lacks what only a build

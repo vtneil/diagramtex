@@ -1,0 +1,34 @@
+/* TeX's own designs at each size for sans serif and typewriter text (DiagramTeX), as katex-scripts-td3.css has them for
+   roman. LaTeX sets \sffamily at 9pt in cmss9, not cmss10 scaled: wider per em the smaller it is (ot1cmss.fd: cmss8 for
+   every size to 8pt, cmss9, cmss12 to 14.4pt, cmss17 from 17.28pt; cmssi alike; bold is cmssbx10 at every size) and
+   \ttfamily in cmtt8, cmtt9 and cmtt12 from 12pt (ot1cmtt.fd). Each face is a copy of KaTeX's with that design's glyphs
+   (scripts/generate-script-fonts.py); a text at a LaTeX size is drawn in its size's (src/domain/shapes.ts textStyle).
+   A changed file must be given a new name (vendor files are cached for good). */
+@font-face{font-family:TDScript_SansSerif5;src:url(fonts/TDScript_SansSerif8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif5;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif5;src:url(fonts/TDScript_SansSerif8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif6;src:url(fonts/TDScript_SansSerif8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif6;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif6;src:url(fonts/TDScript_SansSerif8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif7;src:url(fonts/TDScript_SansSerif8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif7;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif7;src:url(fonts/TDScript_SansSerif8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif8;src:url(fonts/TDScript_SansSerif8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif8;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif8;src:url(fonts/TDScript_SansSerif8-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif9;src:url(fonts/TDScript_SansSerif9-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif9;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif9;src:url(fonts/TDScript_SansSerif9-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif12;src:url(fonts/TDScript_SansSerif12-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif12;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif12;src:url(fonts/TDScript_SansSerif12-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_SansSerif17;src:url(fonts/TDScript_SansSerif17-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_SansSerif17;src:url(fonts/KaTeX_SansSerif-Bold.woff2) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:TDScript_SansSerif17;src:url(fonts/TDScript_SansSerif17-Italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:TDScript_Typewriter5;src:url(fonts/TDScript_Typewriter8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter6;src:url(fonts/TDScript_Typewriter8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter7;src:url(fonts/TDScript_Typewriter8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter8;src:url(fonts/TDScript_Typewriter8-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter9;src:url(fonts/TDScript_Typewriter9-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter12;src:url(fonts/TDScript_Typewriter12-Regular.woff2) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:TDScript_Typewriter17;src:url(fonts/TDScript_Typewriter12-Regular.woff2) format("woff2");font-weight:400;font-style:normal}

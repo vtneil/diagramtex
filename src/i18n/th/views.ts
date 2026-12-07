@@ -626,7 +626,7 @@ export const thai: Record<string, string> = {
   "ui.text.math": "ข้อความ, $math$",
   "form.tx.math": "คณิตศาสตร์ ไม่ต้องใส่ $",
   "form.tx.text": "ข้อความ, $math$",
-  "ui.size.in.px.type.a.value.and.press.enter": "ขนาด (px) · Enter เพื่อใช้",
+  "ui.size.in.pt.type.a.value.and.press.enter": "ขนาด (pt) · Enter เพื่อใช้",
   "ui.line.width.presets": "ความหนาเส้นสำเร็จรูป",
   "ui.px": "px",
   "style.overridden": "ต่างจากสไตล์",

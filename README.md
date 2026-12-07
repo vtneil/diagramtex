@@ -77,10 +77,10 @@ npm ci
 npm run dev        # watch build, served at http://127.0.0.1:5173
 npm run compile    # one-off build into public/; serve public/ with any static server
 npm run check      # type-check TypeScript and Svelte
-npm test           # regression suite in Chromium, WebKit and Firefox
+npm test           # regression suite in Chromium, WebKit, Firefox and Ladybird
 ```
 
-Install the test browsers first with `npx playwright install chromium webkit firefox`. `npm run test:chromium`, `test:webkit` and `test:firefox` run one browser; `test:rendering`, `test:document`, `test:parity` and `test:ux` cover label painting, page layout, KaTeX/Temml parity and workflow benchmarks. See [browser testing](docs/browser-testing.md) and [migration.md](docs/architecture/migration.md).
+The suites drive the browsers over WebDriver (Selenium): install Chrome, Firefox and [Ladybird](https://ladybird.org/download), and on macOS run `safaridriver --enable` once for Safari (on Linux, WebKit is WebKitGTK: `apt install webkit2gtk-driver`). `npm run test:chromium`, `test:webkit`, `test:firefox` and `test:ladybird` run one browser; `test:rendering`, `test:document`, `test:parity` and `test:ux` cover label painting, page layout, KaTeX/Temml parity and workflow benchmarks. See [browser testing](docs/browser-testing.md) and [migration.md](docs/architecture/migration.md).
 
 ### Self-host on Cloudflare Workers
 

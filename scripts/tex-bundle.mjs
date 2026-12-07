@@ -273,8 +273,9 @@ const URL0 = `http://127.0.0.1:${server.address().port}/`;
 const { compileApp } = await import('./compile.js');
 await compileApp();
 if (!fs.existsSync(path.join(TEX, 'tex-worker.js'))) throw new Error('public/tex/tex-worker.js was not compiled');
-const { chromium } = await import('playwright');
-const browser = await chromium.launch();
+// headless Chrome over WebDriver (the test suites' driver, tests/webdriver.mjs)
+const { launch } = await import('../tests/webdriver.mjs');
+const browser = await launch('chromium');
 const page = async () => { const p = await browser.newPage(); await p.goto(URL0); return p; };
 // The documents, JOBS at a time: each lane a page with its own engine (open), which `work` may replace with a fresh one
 // (renew) when one gives out. A line every 50 documents says how far it is (searchable, unlike a row of dots).

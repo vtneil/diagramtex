@@ -1,21 +1,53 @@
 # Browser testing
 
-Install dependencies and browser binaries:
+The suites drive real browsers over WebDriver with `selenium-webdriver`
+(`tests/webdriver.mjs`), in four engines:
+
+| Engine | Browser | WebDriver server |
+| --- | --- | --- |
+| `chromium` | Google Chrome (`CHROME=/path`; without one, Selenium Manager downloads Chrome for Testing) | chromedriver, fetched by Selenium Manager |
+| `firefox` | Firefox (`FIREFOX=/path`) | geckodriver, fetched by Selenium Manager |
+| `webkit` | macOS: Safari. Linux: WebKitGTK's MiniBrowser | macOS: `safaridriver` (run `safaridriver --enable` once). Linux: `WebKitWebDriver` (`apt install webkit2gtk-driver`) |
+| `ladybird` | [Ladybird](https://ladybird.org/download) | `ladybird-driver` (`WebDriver` before 2026.49), shipped with Ladybird (`LADYBIRD_WEBDRIVER=/path`; found in `/Applications/Ladybird.app` on macOS, on `PATH` on Linux) |
 
 ```sh
 npm ci
-npx playwright install chromium webkit firefox
-# Linux CI images also need OS libraries:
-# npx playwright install --with-deps chromium webkit firefox
-npm test
+safaridriver --enable   # macOS, once (asks for your password)
+npm test                # every engine
+npm run test:ladybird   # one engine (also test:chromium, test:webkit, test:firefox)
+TEST_BROWSERS=chromium,firefox node tests/label-clipping.mjs   # the engines a run without a flag uses
 ```
 
-The main runner now executes every suite in `tests/suites/` in **Chromium, WebKit and Firefox (Gecko)**. All three get the same fixture files, test code, golden checks and LaTeX
+`WEBDRIVER_URL_<ENGINE>` (e.g. `WEBDRIVER_URL_WEBKIT=http://127.0.0.1:4444`) uses a WebDriver
+server that is already running, such as WebKitGTK in a Linux container.
+
+The main runner executes every suite in `tests/suites/` in **Chromium, WebKit, Firefox (Gecko) and Ladybird**. Each gets the same fixture files, test code, golden checks and LaTeX
 compilation checks. It uses new isolated profiles, local bundled fonts, a fixed
 viewport and no service worker, without opening personal browser data.
-Installed Google Chrome is used when available (`CHROME=/path` overrides it);
-otherwise Playwright's Chromium is used. WebKit is the Playwright build, not the
-installed Safari app; run manual Safari checks when shipping browser fixes.
+
+`tests/webdriver.mjs` gives the suites a small Playwright-shaped API (`page.evaluate`,
+`page.locator(…).click()`, `page.mouse`, `page.keyboard`, screenshots), so a suite reads the same in
+every engine. What WebDriver has no command for runs inside the page (`tests/webdriver-page.js`, put at
+the top of every page by a per-context local proxy): console messages, exceptions and CSP violations,
+downloads, functions exposed to the page, and media emulation (print, colour scheme, reduced motion)
+outside Chromium. Chromium uses its DevTools commands through chromedriver for the viewport, device
+pixel ratio, media emulation, PDF and wheel input. A long `evaluate` is collected in short polls, so
+other commands can run while it waits. Each context is its own origin (its own proxy), so a new context
+starts with empty storage.
+
+What differs between engines:
+
+- Pointer positions are whole CSS pixels (WebDriver pointer actions take integers); a click lands on
+  a whole-pixel point inside the element that is not covered by another one.
+- Safari, WebKitGTK and Ladybird draw at their screen's device pixel ratio: a test asking for
+  `deviceScaleFactor` 2 (or 1 on a Retina Mac, for Safari) gets a warning and the screen's ratio.
+  Firefox sets it when it starts (`layout.css.devPixelsPerPx`), Chromium per page.
+- Safari runs in a visible window, one session at a time, and its viewport can't be larger than the
+  screen. WebKitGTK's MiniBrowser needs a display (CI runs it under `xvfb-run`).
+- `page.pdf()` works in Chromium and Firefox only. A download is recorded (`suggestedFilename()`,
+  `url()`), not saved.
+- The browser's own PWA install offer (a trusted `beforeinstallprompt`) is swallowed: real Chrome
+  offers to install the app once the profile has been used enough, and the PWA tests send their own.
 
 Additional real-input tests run in each browser before the in-page suites:
 language selection with the mouse in light/dark mode and persistence after reload;
@@ -289,8 +321,8 @@ SVG height. Chromium's produced PDF is checked for exactly two pages.
 Native Safari 27.2 was also checked using the system print-preview UI, with the
 same A4 printer, scaling, duplex and header/footer settings: the old layout showed
 four sheets, with a blank after each source page; the page-area layout showed two.
-No physical print job was sent. Playwright WebKit and Safari WebDriver do not
-expose PDF printing here, so the automated WebKit check validates prepared layout,
+No physical print job was sent. Safari's and Ladybird's WebDriver have no PDF
+printing, so the automated WebKit and Ladybird checks validate prepared layout,
 while the native preview count is a separate manual regression check.
 
 ## Generation priority
@@ -368,11 +400,11 @@ checks Classic diagram names through rename, undo/redo, project round trips and 
 ### Firefox / Gecko coverage
 
 The shared browser launcher rejects unknown engine names; a Firefox request cannot
-silently run Chromium. Every shared standalone suite uses the same three-engine
-matrix. Pass `--firefox`, `--webkit` or `--chromium` to select one engine; omitting
-browser flags runs all three. `test:parity -- --firefox` compares Firefox directly
+silently run Chromium. Every shared standalone suite uses the same engine
+matrix. Pass `--firefox`, `--webkit`, `--chromium` or `--ladybird` to select one engine; omitting
+browser flags runs every engine (or those `TEST_BROWSERS` names). `test:parity -- --firefox` compares Firefox directly
 with Chromium, using the existing geometry and ink limits and shared references.
-The default parity run compares both WebKit and Firefox with Chromium.
+The default parity run compares WebKit, Firefox and Ladybird with Chromium.
 
 Coverage includes real mouse/keyboard UI controls, saving and undo, both maths
 engines, mixed-label baselines and repeated widths against the compiled LaTeX
@@ -387,10 +419,10 @@ fixture clipboard in every browser. This tests application clipboard handlers;
 it does not claim to test OS clipboard integration. Error reports include both
 message and stack, since Firefox stacks do not include the error message.
 
-Playwright Firefox is an isolated patched build, not an installed personal
-Firefox profile. Native print dialogs still need manual checks. Playwright's
-PDF generation endpoint is Chromium-only; all three engines verify the prepared
-print sheets, and Chromium additionally verifies the generated PDF page count.
+Firefox is the installed release in a new temporary profile, not a personal
+Firefox profile. Native print dialogs still need manual checks. Every engine
+verifies the prepared print sheets, and Chromium additionally verifies the
+generated PDF page count.
 
 ### Construction tools and native nodes
 

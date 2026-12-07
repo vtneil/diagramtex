@@ -2,7 +2,7 @@
 // Usage: node build.mjs            (captures come from: node shoot.mjs scenes.mjs)
 // Each slide: one plain title that says what the app does, and the capture. No taglines.
 import fs from 'node:fs'; import path from 'node:path';
-import { chromium } from 'playwright';
+import { launch } from '../../../tests/webdriver.mjs';
 const DIR = import.meta.dirname;
 const VW = 1440, VH = 900; // capture viewport (CSS px); raw PNGs are 2× this
 // Ordered by first-impression impact. crop: CSS-px box [x,y,w,h] of the capture.
@@ -74,7 +74,7 @@ const pages = slides.map((sl, i) => {
   return { name, title: sl.title };
 });
 fs.writeFileSync(path.join(DIR, 'manifest.json'), JSON.stringify(pages.map(p => ({ file: p.name + '.png', title: p.title })), null, 2));
-const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+const browser = await launch('chromium');
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 for (const p of pages) {
   await page.goto('file://' + path.join(DIR, 'pages', p.name + '.html'));

@@ -45,11 +45,13 @@ try {
    await select.click();await p.locator(`.selmenu-item[data-i="${index}"]`).click();await settle();
    assert(await p.evaluate(()=>TD.state.doc.shapes.every(s=>s.font==='cmss') && TD.state.undo.length===1),'pick applies to every selected label in one undo step');
    await p.locator('#btnUndo').click();await settle();await unchanged();
-   const size=p.locator('#props [data-sizepx]');
+   const size=p.locator('#props [data-sizept]');
+   assert.equal(await size.inputValue(),'10','the size box shows \\normalsize as 10 (pt)');
    await size.fill('28');await settle();assert.notEqual(await markup(),before,'numeric size previews while typing');await unchanged();
    await size.press('Escape');await settle();assert.equal(await markup(),before,'Escape restores numeric size');
    await size.fill('30');await settle();await size.press('Enter');await settle();
-   assert(await p.evaluate(()=>TD.state.doc.shapes.every(s=>s.size===30) && TD.state.undo.length===1));
+   assert(await p.evaluate(()=>TD.state.doc.shapes.every(s=>typeof s.size==='number' && Math.abs(s.size*TD.PT_PER_PX-30)<1e-3) && TD.state.undo.length===1),'a typed size is read as pt');
+   assert.equal(await size.inputValue(),'30','the size box shows the typed pt back');
    await p.locator('#btnUndo').click();await settle();await unchanged();
    for(const [key,value] of [['mathStyle','display'],['size','Huge']]) {
     const s=p.locator(`#props select[data-key="${key}"]`);await s.click();

@@ -101,7 +101,8 @@ T.test('Document view: pictures that load together lay the page out once, not on
   // layoutPage measures the view's padding: count those measurements
   const real = window.getComputedStyle;
   let layouts = 0;
-  window.getComputedStyle = function (el, ...rest) { if (el === root) layouts++; return real.call(this, el, ...rest); };
+  // (called bare by the app: `this` is undefined there, so the real one is called on window)
+  window.getComputedStyle = function (el, ...rest) { if (el === root) layouts++; return real.call(window, el, ...rest); };
   try {
     for (let i = 0; i < 40; i++) img.dispatchEvent(new Event('load'));
     T.eq(layouts, 0, 'not laid out while the pictures load');

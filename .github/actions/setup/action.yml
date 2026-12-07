@@ -1,33 +1,54 @@
 name: Install dependencies
-description: Install the locked dependencies from the npm cache and keep test diagnostics inside the checkout.
+description: Install Node and the locked dependencies from the npm cache, the browsers' system packages when asked, and keep test diagnostics inside the checkout.
 
 inputs:
   save-cache:
     description: "'true' to save the npm cache after installing (only the build job does)."
     default: "false"
+  browsers:
+    description: "'true' to install what the browser suites need besides the runner's Chrome and Firefox: WebKitGTK's WebDriver and MiniBrowser, Xvfb (MiniBrowser draws on a display) and the fonts the suites were written against."
+    default: "false"
 
 runs:
   using: composite
   steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
     # Only the build saves the cache; the parallel jobs just read it.
     - name: Restore and save the npm cache
       if: inputs.save-cache == 'true'
       uses: actions/cache@v6
       with:
         path: .npm
-        key: npm-playwright-noble-${{ hashFiles('package-lock.json') }}
-        restore-keys: npm-playwright-noble-
+        key: npm-noble-${{ hashFiles('package-lock.json') }}
+        restore-keys: npm-noble-
     - name: Restore the npm cache
       if: inputs.save-cache != 'true'
       uses: actions/cache/restore@v6
       with:
         path: .npm
-        key: npm-playwright-noble-${{ hashFiles('package-lock.json') }}
-        restore-keys: npm-playwright-noble-
+        key: npm-noble-${{ hashFiles('package-lock.json') }}
+        restore-keys: npm-noble-
 
     - name: npm ci
       shell: bash
       run: npm ci --include=dev --cache .npm --prefer-offline --no-audit --no-fund
+
+    # The runner image has Google Chrome and Firefox (Selenium Manager fetches the matching chromedriver and
+    # geckodriver). WebKit is WebKitGTK: webkit2gtk-driver brings /usr/bin/WebKitWebDriver and libwebkit2gtk-4.1-0's
+    # MiniBrowser. The fonts are the ones the Playwright image had (Thai, CJK, emoji, Liberation…), so system-font
+    # fallbacks lay out as they did.
+    - name: Browser packages
+      if: inputs.browsers == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends webkit2gtk-driver xvfb \
+          fonts-liberation fonts-noto-color-emoji fonts-unifont fonts-ipafont-gothic fonts-wqy-zenhei fonts-tlwg-loma-otf \
+          fonts-freefont-ttf xfonts-cyrillic xfonts-scalable >/dev/null
+        google-chrome --version; firefox --version; dpkg-query -W -f='WebKitGTK ${Version}\n' libwebkit2gtk-4.1-0
 
     # The test runners write diagnostics under os.tmpdir(). Keep them inside the
     # checkout so a failed job can upload them.

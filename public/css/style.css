@@ -588,8 +588,8 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 #props .hint { font-size: var(--fs-small); color: var(--pencil); margin: -4px 0 8px 92px; }
 #props .hint-line, .hint-line { font-size: var(--fs-small); color: var(--pencil); margin-top: 8px; line-height: 1.45; text-wrap: pretty; }
 #props .hint-line b { color: var(--redpen); font-weight: 500; }
-#props .px { width: 48px !important; flex: none; -moz-appearance: textfield; }
-#props .px::-webkit-inner-spin-button { -webkit-appearance: none; }
+#props .size-pt { width: 48px !important; flex: none; -moz-appearance: textfield; }
+#props .size-pt::-webkit-inner-spin-button { -webkit-appearance: none; }
 #props .chk { display: flex; align-items: center; gap: 6px; font-size: var(--fs-label); }
 #props .row.col { flex-direction: column; align-items: stretch; gap: 4px; }
 #props .row.col > label { width: auto; }

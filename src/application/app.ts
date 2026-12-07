@@ -3698,6 +3698,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     ['bottom', message('valign.bottom', 'Align Bottom: grows upward'), 'valignBottom']];
   // the value a field shows for a shape, as fieldModel reads it (no tips, a single shaft and a solid line are unset)
   const shownVal = (p: any, v: any) => p.type === 'tip' ? v || 'none' : p.type === 'shaft' ? v || 'single' : p.type === 'dash' ? v || 'solid' : typeof v === 'number' ? +v.toFixed(3) : v ?? null;
+  // the size box shows and takes pt, as LaTeX names sizes (\normalsize is 10pt); a typed size is kept in px, as a number
+  const sizePtShown = (size: any) => Math.round(TD.sizePx(size) * TD.PT_PER_PX * 100) / 100;
   const MIXABLE = new Set(['color', 'width', 'number', 'select', 'size', 'tip', 'shaft', 'dash']);
   function fieldModel(p: any, v: any, labelOverride?: any, others?: any[]): StyleModel {
     const model = {
@@ -3705,8 +3707,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       type: p.type, key: p.key, id: 'f-' + p.key, label: caption(labelOverride || p.label),
       value: p.type === 'size' && typeof v === 'number' ? 'custom' : p.type === 'number' && typeof v === 'number' ? +v.toFixed(3) : p.type === 'width' ? (typeof v === 'number' ? +v.toFixed(3) : '') : v ?? '',
       min: p.min ?? '', max: p.max ?? '', step: p.step ?? 1, unit: p.unit, hint: p.hint && caption(p.hint),
-      options: p.type === 'size' ? [...sizeOpts, ['custom', uiText('prop.size.custom', 'Custom px…')]] : (p.options || []).map((o: any) => [o[0], optionName(p.key, o[0]) ?? caption(o[1])]),
-      checked: !!v, italic: !!p.italic, px: p.type === 'size' ? Math.round(TD.sizePx(v ?? 'normalsize') * 10) / 10 : 0,
+      options: p.type === 'size' ? [...sizeOpts, ['custom', uiText('prop.size.custom', 'Custom pt…')]] : (p.options || []).map((o: any) => [o[0], optionName(p.key, o[0]) ?? caption(o[1])]),
+      checked: !!v, italic: !!p.italic, pt: p.type === 'size' ? sizePtShown(v ?? 'normalsize') : 0,
       range: r2(v), radioLabel: p.type === 'align' ? caption(captions["ui.align"]) : p.type === 'valign' ? uiText('prop.valign.radio', 'Vertical alignment') : caption(p.label),
       radios: (p.type === 'align' ? ALIGNS : p.type === 'valign' ? VALIGNS : (p.icons || []) as any[][]).map(([key, label, icon]) => ({ key, icon, on: key === v,
         disabled: p.type === 'align' && key === 'justify' && !p.wraps,
@@ -4016,7 +4018,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const propsEl = $('#props');
   function readField(t: any) {
     const key = t.dataset.key;
-    if (t.dataset.sizepx) { const v = parseFloat(t.value); return isFinite(v) && v > 0 ? { key: 'size', v: Math.min(200, Math.max(2, v)) } : undefined; }
+    if (t.dataset.sizept) { const pt = parseFloat(t.value); return isFinite(pt) && pt > 0 ? { key: 'size', v: Math.round((Math.min(144, Math.max(1, pt)) / TD.PT_PER_PX) * 1e4) / 1e4 } : undefined; }
     const p: any = key === 'italic' ? { type: 'checkbox' } : PROPS.find((q) => q.key === key);
     if (!p) return;
     let v = t.value;
@@ -4053,7 +4055,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const pn = panelOf(t);
     // the panel follows each keystroke: other fields show what this one changed (the Svelte view preserves the active field)
     if (pn) { begin(); pn.panel.apply!(pn.s, t); render(); renderPanel(); return; }
-    if (t.dataset.sizepx) { const r = readField(t); if (r) previewFormat(r.key, r.v); else clearFormatPreview(); return; }
+    if (t.dataset.sizept) { const r = readField(t); if (r) previewFormat(r.key, r.v); else clearFormatPreview(); return; }
     if (t.dataset.geom) return;
     const r = readField(t);
     if (r) applyProp(r.key, r.v, false);
@@ -4255,9 +4257,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   propsEl.addEventListener('focusout', (e: any) => { if (formatButton(e.target)) clearFormatPreview(); });
   propsEl.addEventListener('mouseup', (e: any) => { if (e.target._keepSel) { e.target._keepSel = false; if (e.target.selectionStart !== e.target.selectionEnd) e.preventDefault(); } });
   propsEl.addEventListener('keydown', (e: any) => {
-    if (e.key === 'Escape' && e.target.dataset.sizepx) {
+    if (e.key === 'Escape' && e.target.dataset.sizept) {
       e.preventDefault(); e.stopPropagation(); clearFormatPreview();
-      e.target.value = r2(TD.sizePx(selected()[0]?.size ?? state.defaults.size));
+      e.target.value = sizePtShown(selected()[0]?.size ?? state.defaults.size);
       return;
     }
     if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();

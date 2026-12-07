@@ -7,7 +7,7 @@
   export interface Model {
     type: string; key: string; id: string; label: string; value: string | number; hint?: string;
     sliderDefault?: number; unit?: string; min: string | number; max: string | number; step: string | number;
-    options: [string, string][]; checked: boolean; italic: boolean; px: number; range: string | number;
+    options: [string, string][]; checked: boolean; italic: boolean; pt: number; range: string | number;
     radioLabel: string; radios: { key: string; label: string; icon: IconName; on: boolean; disabled: boolean }[];
     colour: { none: boolean; nullable: boolean; fills: boolean; label: string; css: string };
     /** the drawn pickers (dash, shaft, arrow tips, width presets): their options, tiles, a typed custom value */
@@ -32,7 +32,7 @@
   {:else if model.type === 'text'}<TexField id={model.id} data-key={model.key} tx={model.key === 'lbl' ? 'math' : 'text'} value={model.value} />
   {:else if model.type === 'number'}<NumberField id={model.id} data-key={model.key} value={model.value} min={model.min} step={model.step} placeholder={mixedText} />{#if model.unit}<span class="val">{model.unit}</span>{/if}
   {:else if model.type === 'range'}<Slider id={model.id} data-key={model.key} defaultValue={model.sliderDefault} min={model.min} max={model.max} step={model.step} value={model.value} readout={String(model.range)} />
-  {:else if model.type === 'select' || model.type === 'size'}<Select id={model.id} data-key={model.key} value={model.value} mixed={mixedText} options={model.options.map(([value, label]) => ({ value, label: caption(label, $locale), font: fontOf(value), note: noteOf(value) }))} />{#if model.type === 'size'}<NumberField class="px" data-sizepx="1" min="2" max="200" step="1" value={model.px} title={t("ui.size.in.px.type.a.value.and.press.enter", "Size (px) · Enter to apply", {}, $locale)} />{/if}
+  {:else if model.type === 'select' || model.type === 'size'}<Select id={model.id} data-key={model.key} value={model.value} mixed={mixedText} options={model.options.map(([value, label]) => ({ value, label: caption(label, $locale), font: fontOf(value), note: noteOf(value) }))} />{#if model.type === 'size'}<NumberField class="size-pt" data-sizept="1" min="1" max="144" step="1" value={model.pt} title={t("ui.size.in.pt.type.a.value.and.press.enter", "Size (pt) · Enter to apply", {}, $locale)} />{/if}
   {:else if model.type === 'bi'}<Checkbox data-key="bold" checked={model.checked}><b>{t("ui.bold", "Bold", {}, $locale)}</b></Checkbox><Checkbox data-key="italic" checked={model.italic}><i>{t("ui.italic", "Italic", {}, $locale)}</i></Checkbox>
   {:else if model.type === 'checkbox'}<Checkbox id={model.id} data-key={model.key} checked={model.checked} />
   {:else if model.type === 'align' || model.type === 'valign' || model.type === 'icons'}<Segmented panel class={model.type === 'icons' ? 'fill' : model.type === 'align' ? 'seg-align' : undefined} label={caption(model.radioLabel, $locale)}

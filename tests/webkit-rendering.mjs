@@ -1,6 +1,6 @@
 // Verify painted glyphs, not just DOM bounds: WebKit bug 23113 reports correct geometry
 // while painting positioned KaTeX spans outside their transformed foreignObject.
-// npm run test:rendering [-- --dist]; install browsers: npx playwright install chromium webkit firefox
+// npm run test:rendering [-- --dist]; browsers and their WebDriver servers: docs/browser-testing.md
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

@@ -5,12 +5,13 @@ import { vectorLabel } from './vector-label';
 // native SVG text remains available for unsupported scripts and system fonts.
 import katexCss from '../../public/vendor/katex/katex.min.css';
 import scriptsCss from '../../public/vendor/katex/katex-scripts-td3.css';
+import textCss from '../../public/vendor/katex/katex-text-td1.css';
 import { fontData } from './label-fonts';
 import { svgToSrc } from '../platform/images';
 import { escapeHtml } from '../core/html';
 
 const esc = escapeHtml;
-const styles = { katex: katexCss + scriptsCss, temml: '' };
+const styles = { katex: katexCss + scriptsCss + textCss, temml: '' };
 const faces = Object.values(styles).flatMap(css => [...css.matchAll(/@font-face\s*\{[^}]*\}/g)].map(match => {
   const css = match[0], property = (name: string) => new RegExp(name + '\\s*:\\s*([^;}]*)').exec(css)?.[1].trim().replace(/["']/g, '') || '';
   const file = /url\(['"]?([^'")]+\.woff2)['"]?\)/.exec(css)?.[1].split('/').pop();

@@ -19,8 +19,17 @@ RegisterHTMLHandler(adaptor);
 // wider per em the smaller it is: about 9% wider scripts at 10pt. Each node's size is LaTeX's for its formula's size
 // (the text's: Temml writes \small as mathsize 0.9em) and its script level, and its characters are drawn from that
 // size's design (math-fonts/cm-designs.js, loaded with Temml: src/index.html; those MathJax takes from cmr, cmmi and cmsy).
-const MATH_SIZES: [number, number, number][] = [[5, 5, 5], [6, 5, 5], [7, 5, 5], [8, 6, 5], [9, 6, 5], [10, 7, 5], [12, 8, 6],
-  [14.4, 10, 7], [17.28, 12, 10], [20.74, 14.4, 12], [24.88, 20.74, 17.28]];
+// [the text's size, then its formula's size at each script level], and the ratios a size not in the table takes
+type SizeTable = { rows: [number, number, number, number][]; ratios: [number, number, number] };
+const MATH_SIZES: SizeTable = { ratios: [1, 0.7, 0.5], rows: [[5, 5, 5, 5], [6, 6, 5, 5], [7, 7, 5, 5], [8, 8, 6, 5], [9, 9, 6, 5],
+  [10, 10, 7, 5], [10.95, 10.95, 8, 6], [12, 12, 8, 6], [14.4, 14.4, 10, 7], [17.28, 17.28, 12, 10], [20.74, 20.74, 14.4, 12],
+  [24.88, 24.88, 20.74, 17.28]] };
+// The other maths fonts' packages have tables of their own (newtxmath.sty, newpxmath.sty, newtxsf.sty), with scripts at
+// 73% and 55% of the size: \small's are 6.6pt in Times and 7.3pt in Palatino and Sans, \footnotesize's 6pt and 6.2pt
+const newSizes = (eight: number, nine: number): SizeTable => ({ ratios: [1, 0.73, 0.55], rows: [[5, 5.5, 5.5, 5.5], [6, 6.5, 5.5, 5.5],
+  [7, 7.3, 5.5, 5.5], [8, 8, eight, 5.5], [9, 9, nine, 5.5], [10, 10, 7.3, 5.5], [10.95, 10.95, 8, 6.1], [11, 10.95, 8, 6.1],
+  [12, 12, 8.8, 6.6], [14.4, 14.4, 10.5, 7.9], [17.28, 17.28, 12.5, 9.4], [20.74, 20.74, 16.1, 11.4], [24.88, 24.88, 18.2, 13.7]] });
+const SIZE_TABLES: Record<string, SizeTable> = { cm: MATH_SIZES, times: newSizes(6, 6.6), palatino: newSizes(6.2, 7.3), sans: newSizes(6.2, 7.3) };
 // TeX's design for a size (as src/domain/shapes.ts designOf; at 12pt and 17pt a family without one of its own is in the
 // table as its 10pt one: MathJax's)
 const designOf = (pt: number) => (pt < 9.75 ? Math.max(5, Math.round(pt)) : pt < 11.5 ? 10 : pt < 16 ? 12 : 17);
@@ -41,14 +50,15 @@ wrapper.getVariantChar = function (variant: string, n: number) {
 wrapper.getScale = function () {
   getScale.call(this);
   const a = this.node.attributes;
-  if (!this.font.tdScripts || !a || a.hasExplicit('scriptsizemultiplier')) return;
-  // the formula's size (as MathJax's getScale reads it) and LaTeX's size at this script level; a size not in LaTeX's
-  // table shrinks its scripts to 7/10 and 5/10
+  const table: SizeTable | undefined = this.font.tdSizes;
+  if (!table || !a || a.hasExplicit('scriptsizemultiplier')) return;
+  // the formula's size (as MathJax's getScale reads it) and LaTeX's size at this script level; a size not in the maths
+  // package's table shrinks its scripts by the package's ratios (Computer Modern: 7/10 and 5/10)
   const level = Math.max(0, Math.min(+a.get('scriptlevel') || 0, 2));
   const ms = this.node.isToken || this.node.isKind('mstyle') ? a.get('mathsize') : a.getInherited('mathsize');
   const base = 10 * (ms && ms !== '1' ? this.length2em(ms, 1, 1) : 1);
-  const row = MATH_SIZES.find(([pt]) => Math.abs(pt - base) < 0.3);
-  const pt = row ? row[level] : base * [1, 0.7, 0.5][level];
+  const row = table.rows.find(([pt]) => Math.abs(pt - base) < 0.03) ?? table.rows.find(([pt]) => Math.abs(pt - base) < 0.3);
+  const pt = row ? row[level + 1] : base * table.ratios[level];
   if (!(pt > 0)) return;
   this.tdPt = pt;
   this.bbox.scale = pt / 10;
@@ -154,11 +164,12 @@ function texRules(outputJax: any) {
   }
 }
 
-function layout(fontData: any) {
+function layout(fontData: any, sizes?: SizeTable) {
   const outputJax = new SVG({ fontData, fontCache: 'none', linebreaks: { inline: false } });
   // A font's less common characters come as additions MathJax would fetch when first met, and stop to wait for: all of
   // them are in the font's script, and are put in now.
   const font = outputJax.font as any;
+  font.tdSizes = sizes;
   texRules(outputJax);
   if (fontData === MathJaxTexFont) {
     font.tdScripts = true;
@@ -191,7 +202,7 @@ export const hasMathFont = (key: string): boolean => key === 'cm' || key in font
 const layouts = new Map<string, ReturnType<typeof layout>>();
 function layoutFor(key: string) {
   let made = layouts.get(key);
-  if (!made) layouts.set(key, made = layout(key === 'cm' ? MathJaxTexFont : fonts()[key]));
+  if (!made) layouts.set(key, made = layout(key === 'cm' ? MathJaxTexFont : fonts()[key], SIZE_TABLES[key]));
   return made;
 }
 const cache = new Map<string, string>();

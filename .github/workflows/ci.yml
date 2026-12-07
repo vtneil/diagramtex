@@ -10,19 +10,18 @@ on:
 permissions:
   contents: read
 
-# Every job runs in the Playwright image. Keep its version aligned with
-# playwright in package-lock.json (all five `image:` lines below).
+# Every job runs on an Ubuntu 24.04 runner (.github/actions/setup installs Node; with browsers: 'true', WebKitGTK,
+# Xvfb and fonts beside the runner's Chrome and Firefox). The browser suites drive them over WebDriver
+# (tests/webdriver.mjs). Ladybird, the fourth engine, is not in CI yet: TEST_BROWSERS names the three engines a
+# suite without a browser flag runs here.
 # GitHub-hosted runners give every job its own fresh machine, so the browser
 # suites run in parallel without competing for CPU (GitLab's single runner
 # needed them one at a time).
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -55,22 +54,16 @@ jobs:
           retention-days: 7
 
   typecheck:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: npm run check
 
   label-glyphs:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -113,11 +106,8 @@ jobs:
   functional:
     needs: [build, tested-on-main]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.tested-on-main.result != 'failure' && needs.tested-on-main.outputs.passed != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -125,11 +115,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          browsers: "true"
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
-      - run: node tests/run.mjs --dist --no-tex --${{ matrix.browser }}
+      # a screen larger than any viewport the suites ask for (MiniBrowser's window is a real one)
+      - run: xvfb-run -a --server-args="-screen 0 3840x2400x24" node tests/run.mjs --dist --no-tex --${{ matrix.browser }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -144,11 +137,8 @@ jobs:
   browser-check:
     needs: [build, tested-on-main]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.tested-on-main.result != 'failure' && needs.tested-on-main.outputs.passed != 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -176,14 +166,18 @@ jobs:
           - snapping-modes
           - palette-fit
           - package-pages
+    env:
+      TEST_BROWSERS: chromium,webkit,firefox
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          browsers: "true"
       - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/
-      - run: node "tests/${{ matrix.suite }}.mjs" --dist
+      - run: xvfb-run -a --server-args="-screen 0 3840x2400x24" node "tests/${{ matrix.suite }}.mjs" --dist
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

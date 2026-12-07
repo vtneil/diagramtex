@@ -318,7 +318,7 @@ export const captions = {
   "ui.replace.the.code.with.the.shapes.of.the.preview.what.the.preview.leaves.out.is.l": message("ui.replace.the.code.with.the.shapes.of.the.preview.what.the.preview.leaves.out.is.l", "Replace code with the preview's shapes; anything not shown is lost"),
   "ui.convert.to.shapes": message("ui.convert.to.shapes", "Convert to Shapes"),
   "ui.text.math": message("ui.text.math", "Text, $math$"),
-  "ui.size.in.px.type.a.value.and.press.enter": message("ui.size.in.px.type.a.value.and.press.enter", "Size (px) · Enter to apply"),
+  "ui.size.in.pt.type.a.value.and.press.enter": message("ui.size.in.pt.type.a.value.and.press.enter", "Size (pt) · Enter to apply"),
   "ui.line.width.presets": message("ui.line.width.presets", "Line width presets"),
   "ui.px": message("ui.px", "px"),
   "ui.variables": message("ui.variables", "Variables"),

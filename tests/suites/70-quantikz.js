@@ -390,6 +390,8 @@ T.test('quantikz editor: a stick label is maths by default (the palette writes $
   // the input labels, top to bottom (the leftmost of each wire)
   const sticks = () => { const all = [...stage.querySelectorAll('image.svg-label, foreignObject')].map((i) => i.getBoundingClientRect()), x0 = Math.min(...all.map((r) => r.x)); return all.filter((r) => r.x < x0 + 20).sort((a, b) => a.y - b.y); };
   const labels = sticks();
+  // synthetic pointers are not active pointers: capturing one throws in Firefox (as in the other editors' tests)
+  const capture = stage.setPointerCapture; stage.setPointerCapture = () => {};
   // (a double-click: two presses in quick succession, as the editor reads them)
   const open = async (r) => {
     const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, bubbles: true, pointerId: 1 };
@@ -412,7 +414,7 @@ T.test('quantikz editor: a stick label is maths by default (the palette writes $
     box.value = 'end'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();
     T.ok(code().includes('\\lstick{end}'), 'and stays text: ' + code());
     await close(box);
-  } finally { document.querySelector('#qcModal [data-qe="done"]')?.click(); await frame(); }
+  } finally { stage.setPointerCapture = capture; document.querySelector('#qcModal [data-qe="done"]')?.click(); await frame(); }
 });
 
 T.test('quantikz editor: a control\'s line down is Auto (classical from a classical wire), Quantum or Classical', async () => {

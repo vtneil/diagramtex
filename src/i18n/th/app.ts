@@ -434,7 +434,7 @@ export const thai: Record<string, string> = {
   "valign.top": "จัดชิดบน: ขยายลงล่าง",
   "valign.middle": "จัดกึ่งกลาง: ขยายทั้งสองทาง",
   "valign.bottom": "จัดชิดล่าง: ขยายขึ้นบน",
-  "prop.size.custom": "กำหนดเอง px…",
+  "prop.size.custom": "กำหนดเอง pt…",
   "prop.valign.radio": "การจัดแนวตั้ง",
   "align.justify.boxOnly": "กั้นหน้าหั้นหลัง (เฉพาะกล่องย่อหน้า: ลากด้วยเครื่องมือข้อความ)",
   "dir.hh": "ออกด้านข้างทั้งสองปลาย",

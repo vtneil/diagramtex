@@ -27,8 +27,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   TD.sizePx = (name: any) => (typeof name === 'number' ? name : (TD.SIZES.find((s: any) => s[0] === name) || TD.SIZES[4])[1] / K);
   // TeX sets each size in that size's own design (cmr9 for \small, cmr12 for \large, cmr17 from \LARGE), not 10pt type
   // scaled: text is this much wider than the 10pt faces scaled to that size, [roman, bold, italic] (measured in TeX
-  // Live 2026: a sentence's \hbox at the size ÷ (at \normalsize × size/10); bold italic as bold). Roman text is drawn in
-  // copies of those designs (textStyle); this widens what has none: sans and typewriter labels, and Bit field's text
+  // Live 2026: a sentence's \hbox at the size ÷ (at \normalsize × size/10); bold italic as bold). Labels are drawn in
+  // copies of those designs (textStyle); this widens Bit field's roman text, which is measured at 10pt
   const DESIGN_WIDTH: Record<string, number[]> = {
     5: [1.3511, 1.3093, 1.1772], 6: [1.217, 1.2001, 1.1772], 7: [1.1362, 1.1223, 1.1772], 8: [1.062, 1.0639, 1.0726], 9: [1.0277, 1.0284, 1.0264],
     12: [0.9789, 0.9773, 0.9782], 14.4: [0.9789, 0.9773, 0.9782], 17.28: [0.9181, 0.9773, 0.9782], 20.74: [0.9181, 0.9773, 0.9782], 24.88: [0.9181, 0.9773, 0.9782],
@@ -750,9 +750,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     12: [[0.3263855, 0.375, 0.350003, 0.414441], [0.108795, 0.125, 0.100001, 0.117777]],
     17: [[0.3018875, 0.375, 0.350003, 0.414441], [0.104487, 0.125, 0.100001, 0.117777]],
   };
-  const OTHER_SPACES: Record<string, number[][]> = { // cmss10 (cmssbx10 bold), cmtt10
-    ss: [[0.333334, 0.366669, 0.333334, 0.366669], [0.111112, 0.122223, 0.111112, 0.122223]],
-    tt: [[0.525, 0.525, 0.525, 0.525], [0.525, 0.525, 0.525, 0.525]],
+  // Sans serif and typewriter at each design (as katex-text-td1.css picks them): cmss8 to 8pt, cmss9, cmss10, cmss12,
+  // cmss17 (cmssi alike; bold is cmssbx10 at every size); cmtt8 to 8pt, cmtt9, cmtt10, cmtt12 (italic is cmitt10)
+  const ssSpaces = (sp: number, tx: number) => [[sp, 0.366669, sp, 0.366669], [tx, 0.122223, tx, 0.122223]];
+  const ttSpaces = (sp: number) => [[sp, sp, 0.525, 0.525], [sp, sp, 0.525, 0.525]];
+  const SS8 = ssSpaces(0.354172, 0.118057), TT8 = ttSpaces(0.531258), TT12 = ttSpaces(0.514584);
+  const OTHER_SPACES: Record<string, Record<number, number[][]>> = {
+    ss: { 5: SS8, 6: SS8, 7: SS8, 8: SS8, 9: ssSpaces(0.34259, 0.114197), 10: ssSpaces(0.333334, 0.111112), 12: ssSpaces(0.3263855, 0.108795), 17: ssSpaces(0.313462, 0.104487) },
+    tt: { 5: TT8, 6: TT8, 7: TT8, 8: TT8, 9: ttSpaces(0.524994), 10: ttSpaces(0.525), 12: TT12, 17: TT12 },
   };
   // TeX's design for a LaTeX size: its own up to 9pt, cmr12 to 14.4pt, cmr17 from 17.28pt; 10 for 10pt (KaTeX's faces)
   const designOf = (pt: number) => (pt < 9.75 ? Math.max(5, Math.round(pt)) : pt < 11.5 ? 10 : pt < 16 ? 12 : 17);
@@ -763,11 +768,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const key = kind + design + +bold + +italic;
     let css = texSpacesCache.get(key);
     if (css == null) {
-      const [sp, tx] = kind === 'rm' ? RM_SPACES[design] || RM_SPACES[10] : OTHER_SPACES[kind];
+      const table = kind === 'rm' ? RM_SPACES : OTHER_SPACES[kind], [sp, tx] = table[design] || table[10];
       const at = (k: number) => ((k & 1) || bold ? 1 : 0) + ((k & 2) || italic ? 2 : 0), r = (v: number) => Math.round(v * 1e5) / 1e5;
-      // (KaTeX_Typewriter's space is cmtt's own, 0.525em: word-spacing adds nothing there)
+      // (KaTeX_Typewriter's space is cmtt10's own, 0.525em: word-spacing adds nothing there, and takes a little off at 12pt)
       const own = kind === 'tt' ? 0.525 : 0.25;
-      css = [0, 1, 2, 3].map((k) => `--tw${k}:${r(Math.max(0, sp[at(k)] - own))}em;--tx${k}:${tx[at(k)]}em;`).join('') + 'word-spacing:var(--tw0);';
+      css = [0, 1, 2, 3].map((k) => `--tw${k}:${r(sp[at(k)] - own)}em;--tx${k}:${tx[at(k)]}em;`).join('') + 'word-spacing:var(--tw0);';
       texSpacesCache.set(key, css);
     }
     return css;
@@ -782,23 +787,38 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return `--td-text:${((own ? own + ', ' : '') + fam).replace(/"/g, "'")};--td-cmt:0;`;
   }
   TD.textInMaths = textInMaths;
+  // The size a text is set at. A canvas object's typed size (a number, px; the pt field, \fontsize read in) is set as
+  // pdfLaTeX prints it: Computer Modern has its sizes only (ot1cmr.fd, ot1cmss.fd, ot1cmtt.fd), so another is printed
+  // at the nearest of them (a tie: the smaller); one that is a LaTeX size is that size, by name, as \small is. (A
+  // diagram's own sizes, given in its styles, are as they are.)
+  const CM_PT = [5, 6, 7, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88];
+  function sizeSet(st: any, fam = '') {
+    const size = st && st.size != null ? st.size : 'normalsize';
+    if (typeof size !== 'number' || !st.type) return size;
+    let pt = size * K;
+    if (/^KaTeX_(Main|SansSerif|Typewriter)\b/.test(fam || textFamily(st))) pt = CM_PT.reduce((a, b) => (Math.abs(b - pt) < Math.abs(a - pt) ? b : a));
+    return TD.SIZES.find((q: any) => Math.abs(q[1] - pt) < 0.01)?.[0] ?? pt / K;
+  }
+  const textFamily = (st: any) => { const df = docFont(TD.docFontKey()); return (!st || !st.font || st.font === 'default') && df.key !== 'cm' ? df.css : fontOf(st && st.font)[2]; };
+  /** a text's size in px, as it is set (sizeSet) */
+  TD.textPx = (st: any) => TD.sizePx(sizeSet(st));
   // Measure rendered size of a text block in px.
   // st: { size, font, bold, italic } (any object carrying those keys, e.g. the shape)
   function textStyle(st: any) {
-    const px = TD.sizePx(st && st.size != null ? st.size : 'normalsize');
     // the font default: the document's font (a Classic Document's page.family), Computer Modern unless one is set
-    const df = docFont(TD.docFontKey()), fam = (!st || !st.font || st.font === 'default') && df.key !== 'cm' ? df.css : fontOf(st && st.font)[2];
-    // A LaTeX size is set in TeX's design for it: in Computer Modern roman, the copies of KaTeX's faces made from it
-    // (TDScript_Main9 for \small: katex-scripts-td3.css), formulas included (mathSize, for textHtml). Sans and typewriter
-    // have no copies: textBox and textSvg lay the text out narrower by TD.designWidth and draw it widened (`design: 1`
-    // in st: already done; its formulas then keep KaTeX's sizes, widened with it)
-    const named = !!st && typeof st.size === 'string', pt = px * K;
-    const n = named && /^KaTeX_Main\b/.test(fam) ? designOf(pt) : 10;
-    const design = named && st.design !== 1 && /^KaTeX_(SansSerif|Typewriter)\b/.test(fam) ? TD.designWidth(pt, !!st.bold, !!st.italic) : 1;
-    const mathSize = named && st.design !== 1 && design === 1 && st.size !== 'normalsize' && PROSE_SIZES[st.size] ? st.size : '';
-    const face = (n !== 10 ? `TDScript_Main${n}, ` : '') + fam;
+    const df = docFont(TD.docFontKey()), fam = textFamily(st);
+    const size = sizeSet(st, fam), px = TD.sizePx(size);
+    // A LaTeX size is set in TeX's design for it: in Computer Modern, the copies of KaTeX's faces made from it
+    // (TDScript_Main9 for \small: katex-scripts-td3.css; TDScript_SansSerif9 and TDScript_Typewriter9: katex-text-td1.css),
+    // formulas included (mathSize, for textHtml: drawn with the size's command, so their scripts are the maths font's)
+    // (a typed size, set at one of Computer Modern's sizes, is in that size's design too)
+    const named = typeof size === 'string', pt = px * K, own = named || (!!st?.type && typeof st.size === 'number');
+    const kind = !own ? '' : /^KaTeX_Main\b/.test(fam) ? 'Main' : /^KaTeX_SansSerif\b/.test(fam) ? 'SansSerif' : /^KaTeX_Typewriter\b/.test(fam) ? 'Typewriter' : '';
+    const n = kind ? designOf(pt) : 10;
+    const mathSize = named && size !== 'normalsize' && PROSE_SIZES[size] ? size : '';
+    const face = (n !== 10 ? `TDScript_${kind}${n}, ` : '') + fam;
     const key = !st || !st.font || st.font === 'default' ? df.key : st.font;
-    return { px, design, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}${textInMaths(key, fam)}` };
+    return { px, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}${textInMaths(key, fam)}` };
   }
   TD.textStyle = textStyle;
   // a wrapping text is exactly its text width wide (the TikZ text width), so resizing it keeps its edges
@@ -890,10 +910,6 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const ts = textStyle(st), px = ts.px;
     // the em its formulas' lengths are in (their markup's struts): 10pt when drawn with a size command (textHtml)
     const mathPx = ts.mathSize && TD.math ? TD.sizePx('normalsize') : px;
-    if (ts.design !== 1) { // laid out in a width that, widened, is the text width; the box is as wide as TeX's
-      const d = ts.design, inner = textBox(text, { ...st, tw: st.tw > 0 ? st.tw / d : st.tw, design: 1 });
-      return { ...inner, w: st.tw > 0 ? r2(st.tw) : r2((inner.w - 2) * d + 2), design: d };
-    }
     // a size switch inside it is sized against the box's normalsize (only then: other texts keep their style as it was)
     if (SIZE_DECL.test(String(text))) ts.css += `--txn:${Math.round((TD.sizePx('normalsize') / px) * 1e5) / 1e5};`;
     // a text box with a fixed width wraps its lines (TikZ: text width=…, align=…)
@@ -962,11 +978,6 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   function textSvg(text: any, st: any, color: any, cx: any, cy: any, ctx: any, extra = ''): string {
     if (ctx.export && !TD.math.previewing && !TD.math.finalizing) return TD.math.synchronous(() => textSvg(text, st, color, cx, cy, ctx, extra));
     const b = textBox(text, st);
-    if (b.design && b.design !== 1) { // drawn at its laid-out width, widened about its centre to TeX's
-      const d = b.design, o = typeof st === 'object' && st ? st : { size: st || 'normalsize' };
-      const inner = textSvg(text, { ...o, tw: o.tw > 0 ? o.tw / d : o.tw, design: 1 }, color, cx, cy, ctx, extra);
-      return inner && `<g transform="matrix(${d} 0 0 1 ${r2(cx * (1 - d))} 0)">${inner}</g>`;
-    }
     const x = r2(cx - b.w / 2), y = r2(cy - b.h / 2);
     const ns = ctx.export ? ' xmlns="http://www.w3.org/1999/xhtml"' : '';
     const html = ctx.export ? TD.math.forXml(b.html) : b.html;
@@ -1012,7 +1023,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     // tangent is within 0.05 of an axis, so the label's box sits diagonally off the point. The node's box is TeX's:
     // the text's width (the measured box has 2px of slack), height and depth, then inner sep (3.333pt) and outer sep
     // (half the node's 0.4pt line); the text is drawn centred on it, as a text shape is
-    const K = TD.PT_PER_PX, pt = typeof s.size === 'number' ? s.size * K : ((TD.SIZES || []).find((q: any) => q[0] === (s.size || 'normalsize'))?.[1] ?? 10);
+    const K = TD.PT_PER_PX, pt = TD.textPx(s) * K;
     const em = pt / K, lines = logicalLines(String(s.label)), hd = (t: string) => TD.texLineHD?.(t, em);
     const first = hd(lines[0]), last = hd(lines[lines.length - 1]), skip = 1.2 * em * (lines.length - 1);
     const th = first && last && lines.every((l) => hd(l)) && !lines.some((l) => textBreaks(l)) ? first.ht + last.dp + skip : b.h;
@@ -1919,7 +1930,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   };
 
   // padding between boxed text and its frame: TikZ's default inner sep (1/3 em)
-  const textPad = (s: any) => TD.sizePx(s.size ?? 'normalsize') / 3;
+  const textPad = (s: any) => TD.textPx(s) / 3;
   // A paragraph box (Photoshop-style area text) is a text shape with both a frame width `tw` and a
   // frame height `th`: (x, y) is the frame centre, lines wrap at the frame width and start at its top.
   // Text that does not fit runs on below the frame rather than being hidden, so nothing is lost on export.

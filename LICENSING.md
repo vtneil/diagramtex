@@ -30,6 +30,7 @@ Bundled third-party software and fonts retain their own licenses and copyright n
 | KaTeX (script and stylesheet; `katex-td4.min.js` is `katex.min.js` with DiagramTeX's layout patches, `scripts/patch-katex.js`) | `vendor/katex/` | MIT | `LICENSE` |
 | KaTeX fonts | `vendor/katex/fonts/` | SIL OFL 1.1 | `FONTS-LICENSE.txt` |
 | TDScript fonts (KaTeX's fonts with the AMS Computer Modern 7pt and 5pt glyphs, for scripts; `katex-scripts-td3.css` picks them) | `vendor/katex/fonts/` | SIL OFL 1.1 | `FONTS-LICENSE.txt` |
+| TDScript sans serif and typewriter fonts (KaTeX's fonts with the AMS Computer Modern cmss, cmssi and cmtt glyphs at each size, for text; `katex-text-td1.css` picks them) | `vendor/katex/fonts/` | SIL OFL 1.1 | `FONTS-LICENSE.txt` |
 | Temml | `vendor/temml/` | MIT | `LICENSE` |
 | mhchem extensions for KaTeX and Temml (`\ce`, `\pu`) | `vendor/katex/contrib/`, `vendor/temml/contrib/` | Apache-2.0 (the mhchem parser), MIT | `LICENSE.txt` |
 | Latin Modern Math (Temml's font) | `vendor/temml/` | GUST Font License (LPPL 1.3c or later) | `FONTS-LICENSE.txt` |
