@@ -53,8 +53,12 @@ try {
       await b.page.locator('#docName').fill('Editing while loading');
       await b.page.evaluate(() => { window.__beforePan = TD.state.view.x; });
       const rect = await b.page.locator('#canvas').boundingBox();
-      await b.page.mouse.move(rect.x + 300, rect.y + 300); await b.page.mouse.down({ button: 'middle' });
-      await b.page.mouse.move(rect.x + 360, rect.y + 330, { steps: 5 }); await b.page.mouse.up({ button: 'middle' });
+      // a middle-button pan; Space and the left button (the same pan) where the driver can't release a middle button
+      const button = b.browser.leftButtonOnly ? 'left' : 'middle';
+      if (button === 'left') { await b.page.evaluate(() => document.activeElement?.blur()); await b.page.keyboard.down('Space'); } // (the name field has the keys)
+      await b.page.mouse.move(rect.x + 300, rect.y + 300); await b.page.mouse.down({ button });
+      await b.page.mouse.move(rect.x + 360, rect.y + 330, { steps: 5 }); await b.page.mouse.up({ button });
+      if (button === 'left') await b.page.keyboard.up('Space');
       assert(await b.page.evaluate(() => TD.state.view.x !== window.__beforePan), 'Panning remains usable');
       await b.page.locator('#content [data-id="loading-0"] .hitfill').click();
       assert.equal(await b.page.evaluate(() => window.__mainTemml.filter(t => t.includes('\\sum')).length), 0, 'Selection and geometry queries must not force synchronous compilation');

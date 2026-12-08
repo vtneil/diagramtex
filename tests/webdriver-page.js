@@ -177,10 +177,25 @@
     W.frame = frame;
     const pack = (extra) => JSON.stringify({ ...extra, events: W.events.splice(0), href: location.href, vp: [innerWidth, innerHeight, devicePixelRatio] });
     W.pack = pack;
+    // Safari's driver runs a script so that the page's callbacks don't see script running: a Trusted Types
+    // policy's createHTML, called from it, runs the microtasks queued so far (WebKit; from a page script, a timer or
+    // an event it doesn't). Svelte passes each template it builds through a policy, so its flush would run halfway
+    // through building a component, and that component would never draw a change again. Where this happens, the
+    // test's code runs in a task of its own, as the page's code always does.
+    let ownTask = null;
+    const needsOwnTask = () => {
+      if (ownTask !== null) return ownTask;
+      ownTask = false;
+      try {
+        const policy = window.trustedTypes && trustedTypes.createPolicy('wd-microtask-probe-' + W.seq, { createHTML: (html) => html });
+        if (policy) { let ran = false; queueMicrotask(() => { ran = true; }); policy.createHTML(''); ownTask = ran; }
+      } catch { /* a CSP that names its policies */ }
+      return ownTask;
+    };
     W.start = (fn, slice, done) => {
       const id = ++W.seq, job = { done: false };
       W.jobs.set(id, job);
-      job.promise = (async () => fn())().then(
+      job.promise = (needsOwnTask() ? new Promise((resolve) => setTimeout(resolve, 0)).then(() => fn()) : (async () => fn())()).then(
         (value) => { job.done = true; job.value = ser(value); },
         (error) => { job.done = true; job.error = describe(error); });
       W.wait(id, slice, done);
@@ -239,6 +254,8 @@
         const onlyVisible = parts.length && parts.every((p) => p.endsWith(':visible'));
         const selector = onlyVisible ? parts.map((p) => p.slice(0, -':visible'.length) || '*').join(', ') : step.s;
         if (selector === ':scope') for (const root of found) { if (root !== document) next.add(root); }
+        // Playwright's '..' (xpath=..): each element's parent
+        else if (selector === '..' || selector === 'xpath=..') for (const root of found) { if (root !== document && root.parentElement) next.add(root.parentElement); }
         else for (const root of found) for (const el of root.querySelectorAll(selector)) next.add(el);
         let list = [...next];
         if (onlyVisible) list = list.filter(visible);

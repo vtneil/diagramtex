@@ -13,7 +13,9 @@ try {
       await b.page.evaluate(async () => {
         const s = { ...TD.TYPES.text.create({ x: 300, y: 200 }, {}), id: 'swap', text: String.raw`Energy $E=mc^2$ and $\int_0^1 x^2\,dx$ in words that wrap` };
         TD.app.newDoc('Label swap', [s], null, null, null, 'classic'); TD.app.setMode('diagram');
-        await TD.math.whenReady(); TD.state.sel = new Set(['swap']); TD.app.render();
+        // the diagram view fits itself to the drawing in the next frame: measure the handle after that
+        await TD.math.whenReady(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        TD.state.sel = new Set(['swap']); TD.app.render();
         window.__swaps = 0; window.__blank = 0;
         new MutationObserver((list) => { for (const m of list) {
           if (!m.target.matches('image.svg-label')) continue;

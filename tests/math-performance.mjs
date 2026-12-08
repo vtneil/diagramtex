@@ -91,10 +91,14 @@ try {
           // Real pointer input covers the middle-button pan path as well.
           const canvas = await b.page.locator('#canvas').boundingBox();
           const point = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+          // (Space and the left button, the same pan, where the driver can't release a middle button)
+          const button = b.browser.leftButtonOnly ? 'left' : 'middle';
+          if (button === 'left') await b.page.keyboard.down('Space');
           await b.page.mouse.move(point.x, point.y);
-          await b.page.mouse.down({ button: 'middle' });
+          await b.page.mouse.down({ button });
           await b.page.mouse.move(point.x + 80, point.y + 50, { steps: 15 });
-          await b.page.mouse.up({ button: 'middle' });
+          await b.page.mouse.up({ button });
+          if (button === 'left') await b.page.keyboard.up('Space');
           const afterPan = await b.page.evaluate(() => ({ parses: window.__performanceProbe.parses, invalidations: window.__performanceProbe.invalidations }));
           assert.equal(afterPan.parses, 0, 'Pointer pan must retain parsed formulae');
           assert.equal(afterPan.invalidations, 0, 'Pointer pan must retain measured text');

@@ -209,8 +209,15 @@ export async function launch(engine, options = {}) {
     const o = new firefox.Options();
     if (headless) o.addArguments('-headless');
     if (options.args?.length) o.addArguments(...options.args);
-    const prefs = { ...FIREFOX_PREFS, 'intl.accept_languages': locale, 'intl.locale.requested': locale, 'layout.css.devPixelsPerPx': String(dpr), ...options.firefoxUserPrefs };
+    const prefs = { ...FIREFOX_PREFS, 'intl.accept_languages': locale, 'intl.locale.requested': locale, 'layout.css.devPixelsPerPx': String(dpr),
+      'toolkit.legacyUserProfileCustomizations.stylesheets': true, ...options.firefoxUserPrefs };
     for (const [k, v] of Object.entries(prefs)) o.setPreference(k, v);
+    // Firefox keeps its window 450 to 500 px wide at least, even headless: a profile whose browser window has no
+    // minimum size lets a test ask for a phone's width (375 px)
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webdriver-firefox-'));
+    fs.mkdirSync(path.join(tmp, 'chrome'));
+    fs.writeFileSync(path.join(tmp, 'chrome', 'userChrome.css'), ':root, #main-window, #nav-bar, #TabsToolbar, #toolbar-menubar, #PersonalToolbar { min-width: 0 !important; min-height: 0 !important; }\n');
+    o.setProfile(tmp);
     if (process.env.FIREFOX) o.setBinary(process.env.FIREFOX);
     for (const [k, v] of Object.entries(caps)) o.set(k, v);
     builder = builder.forBrowser('firefox').setFirefoxOptions(o);
@@ -223,7 +230,12 @@ export async function launch(engine, options = {}) {
       const driver = process.env.WEBKIT_WEBDRIVER || which('WebKitWebDriver');
       const mini = process.env.WEBKIT_MINIBROWSER || firstFile(['x86_64-linux-gnu', 'aarch64-linux-gnu'].flatMap((t) => [`/usr/lib/${t}/webkit2gtk-4.1/MiniBrowser`, `/usr/lib/${t}/webkitgtk-6.0/MiniBrowser`]));
       if (!driver || !mini) throw new Error('WebKit needs WebKitWebDriver and MiniBrowser (apt install webkit2gtk-driver), or WEBKIT_WEBDRIVER and WEBKIT_MINIBROWSER');
-      server = await startDriverServer(driver, (port) => [`--port=${port}`]);
+      // MiniBrowser's toolbar keeps its window 447 px wide at least: a GTK style sheet (its own config folder) shrinks
+      // the toolbar to nothing, so a test can ask for a phone's width (375 px). The page's own drawing is untouched.
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webdriver-webkitgtk-'));
+      const css = 'headerbar, headerbar *, toolbar, toolbar *, .toolbar, .toolbar *, entry, button, box { min-width: 0; min-height: 0; padding: 0; margin: 0; font-size: 1px; border-width: 0; }\n';
+      for (const gtk of ['gtk-3.0', 'gtk-4.0']) { fs.mkdirSync(path.join(tmp, gtk)); fs.writeFileSync(path.join(tmp, gtk, 'gtk.css'), css); }
+      server = await startDriverServer(driver, (port) => [`--port=${port}`], { XDG_CONFIG_HOME: tmp });
       // MiniBrowser draws on a display (CI runs it under xvfb-run); WEBKIT_HEADLESS=1 asks it for its own headless mode
       caps['webkitgtk:browserOptions'] = { binary: mini, args: ['--automation', ...(headless && process.env.WEBKIT_HEADLESS === '1' ? ['--headless'] : [])] };
     }
@@ -249,6 +261,10 @@ export async function launch(engine, options = {}) {
     throw error;
   }
   const browser = new Browser(engine, driver, { server, tmp, locale, deviceScaleFactor: dpr });
+  // WebKitGTK's driver (WebKitWebDriver) releases a middle or right button as the left one, and the page keeps the
+  // button held (in every event's buttons, and in its pointer capture) until it's closed. Tests ask leftButtonOnly
+  // and use a left-button gesture there instead. Safari's driver releases each button as it should.
+  browser.leftButtonOnly = engine === 'webkit' && !/safari/i.test(String((await driver.getCapabilities()).get('browserName') || ''));
   await driver.manage().setTimeouts({ script: 600000, pageLoad: 30000, implicit: 0 });
   browser.spare = await driver.getWindowHandle();
   browser.current = browser.spare;

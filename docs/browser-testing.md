@@ -44,6 +44,17 @@ What differs between engines:
   Firefox sets it when it starts (`layout.css.devPixelsPerPx`), Chromium per page.
 - Safari runs in a visible window, one session at a time, and its viewport can't be larger than the
   screen. WebKitGTK's MiniBrowser needs a display (CI runs it under `xvfb-run`).
+- A test's code runs in a task of its own in Safari and WebKitGTK. Their drivers run a script in a way
+  that lets a Trusted Types policy's `createHTML` run the microtasks queued so far. Svelte calls one
+  while it builds a component, so its flush would run halfway through the build, and that component
+  would never draw a change again. Page scripts, timers and real events don't do this, so the app
+  in Safari is unaffected.
+- WebKitGTK's driver releases a middle or right button as the left one, and the page keeps the
+  button held. `browser.leftButtonOnly` says so, and a middle-button pan uses Space and the left
+  button there (the same pan).
+- Phone widths: Firefox and MiniBrowser keep their windows 450 to 500 px wide at least. The adapter
+  gives Firefox a profile whose window has no minimum (`userChrome.css`), and MiniBrowser a GTK
+  style sheet that shrinks its toolbar, so a 375 px viewport is 375 px.
 - `page.pdf()` works in Chromium and Firefox only. A download is recorded (`suggestedFilename()`,
   `url()`), not saved.
 - The browser's own PWA install offer (a trusted `beforeinstallprompt`) is swallowed: real Chrome
