@@ -450,7 +450,9 @@ function arrayCells(spec: string, body: string, again: (s: string) => string): s
     if (cells.length > cols.length) return null;
     return lines + cells.map((cell, k) => {
       const x = `${cols[k].pre} ${again(cell)} ${cols[k].post}`;
-      return shifts[k][0] && x.trim() ? `${shifts[k][0]}${x}${shifts[k][1]}` : `${edits[k].before}${x}${edits[k].after}`;
+      // a moved cell is drawn over (\mathrlap) its own width (\hphantom), not between a kern and its opposite: WebKitGTK
+      // sizes a box without its negative kerns, so a cell that began with one was that much wider and pushed the rest out
+      return shifts[k][0] && x.trim() ? `\\mathrlap{${shifts[k][0]}${x}}\\hphantom{${x}}` : `${edits[k].before}${x}${edits[k].after}`;
     }).join('&') + cr;
   });
   if (out.some((r) => r === null)) return null;

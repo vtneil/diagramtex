@@ -1166,9 +1166,9 @@ export async function runBrowserUI(page, filter = '') {
     assert.equal(await button.evaluate(e => e.nextElementSibling.id), 'languagePicker');
     assert.equal(await page.evaluate(() => window.__installCalls), 0, 'never prompts without a click');
     await language('th');
-    assert.equal(await button.innerText(), 'ติดตั้ง');
+    assert.equal((await button.innerText()).trim(), 'ติดตั้ง'); // (WebKitGTK ends the icon button's text with a line break)
     await language('en');
-    assert.equal(await button.innerText(), 'Install');
+    assert.equal((await button.innerText()).trim(), 'Install');
     await button.click();
     assert.equal(await page.evaluate(() => window.__installCalls), 1);
     await button.waitFor({ state: 'detached' });

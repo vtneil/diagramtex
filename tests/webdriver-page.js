@@ -313,8 +313,21 @@
     };
     const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
     const inView = (r) => r.x + r.width > 0 && r.y + r.height > 0 && r.x < innerWidth && r.y < innerHeight;
+    // in the window, and not cut off by a scrolling box it's in (a panel's own scroll: a row below its fold is in the
+    // window, but the click would land on whatever is under the panel)
+    const shown = (el) => {
+      const r = rectOf(el);
+      if (!inView(r)) return false;
+      for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (!/(auto|scroll|hidden|clip)/.test(cs.overflowX + cs.overflowY)) continue;
+        const b = p.getBoundingClientRect();
+        if (r.y < b.top - 0.5 || r.y + r.height > b.bottom + 0.5 || r.x < b.left - 0.5 || r.x + r.width > b.right + 0.5) return false;
+      }
+      return true;
+    };
     W.scrollIntoView = (el) => {
-      if (inView(rectOf(el))) return;
+      if (shown(el)) return;
       if (typeof el.scrollIntoViewIfNeeded === 'function') el.scrollIntoViewIfNeeded(true);
       else el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     };
@@ -332,6 +345,16 @@
       try { return document.getAnimations().some((a) => a.playState === 'running' && String(a.effect?.pseudoElement || '').startsWith('::view-transition')); }
       catch (e) { return false; }
     };
+    const animating = (el) => {
+      if (!document.getAnimations) return false;
+      for (const an of document.getAnimations()) {
+        const target = an.effect && an.effect.target, timing = an.effect && an.effect.getComputedTiming ? an.effect.getComputedTiming() : null;
+        if (!target || !(target === el || target.contains(el)) || !timing || !isFinite(timing.endTime)) continue;
+        if (an.playState === 'running' || an.pending) return true;
+      }
+      return false;
+    };
+    W.animating = animating;
     W.actionPoint = async (chain, opts, what) => {
       const end = performance.now() + opts.timeout;
       let reason = 'not attached';
@@ -347,10 +370,15 @@
         else if (!opts.force && viewTransition()) reason = 'a view transition is running';
         else {
           W.scrollIntoView(el);
+          const same = (p, q) => p.left === q.left && p.top === q.top && p.width === q.width && p.height === q.height;
           const a = el.getBoundingClientRect();
           await frame();
+          const m = el.getBoundingClientRect();
+          await frame();
           const b = el.getBoundingClientRect();
-          if (a.left !== b.left || a.top !== b.top || a.width !== b.width || a.height !== b.height) reason = 'not stable';
+          // the same box over two frames (as Playwright asks), and no finite animation (a menu's pop-in) on it or a parent:
+          // one that hasn't started yet looks still, and a fixed submenu opened under a transform lands in the wrong place
+          if (!same(a, m) || !same(m, b) || animating(el)) reason = 'not stable';
           else {
             const want = opts.position ? [b.left + opts.position.x, b.top + opts.position.y] : [b.left + b.width / 2, b.top + b.height / 2];
             const lo = (v, min) => Math.max(Math.ceil(min), Math.floor(v)), hi = (v, max) => Math.min(Math.floor(max - 0.001), Math.ceil(v));
@@ -429,6 +457,18 @@
       if (/^(input|beforeinput)$/.test(type)) return [InputEvent, {}];
       if (/^touch/.test(type) && typeof TouchEvent === 'function') return [TouchEvent, {}];
       return [Event, {}];
+    };
+    // a right click made of the page's own events (where the driver can't release a right button)
+    W.rightClick = (x, y, modifiers) => {
+      const el = document.elementFromPoint(x, y) || document.documentElement;
+      const base = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, screenX: x, screenY: y, view: window, button: 2,
+        ctrlKey: modifiers.includes('Control'), shiftKey: modifiers.includes('Shift'), altKey: modifiers.includes('Alt'), metaKey: modifiers.includes('Meta') };
+      const pointer = { ...base, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+      el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 2 }));
+      el.dispatchEvent(new MouseEvent('mousedown', { ...base, buttons: 2 }));
+      el.dispatchEvent(new PointerEvent('pointerup', { ...pointer, buttons: 0 }));
+      el.dispatchEvent(new MouseEvent('mouseup', { ...base, buttons: 0 }));
+      el.dispatchEvent(new MouseEvent('contextmenu', { ...base, buttons: 0 }));
     };
     W.dispatch = (el, type, init) => {
       const [Kind, defaults] = eventClass(type);

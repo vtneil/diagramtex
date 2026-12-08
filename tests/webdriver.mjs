@@ -235,7 +235,10 @@ export async function launch(engine, options = {}) {
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webdriver-webkitgtk-'));
       const css = 'headerbar, headerbar *, toolbar, toolbar *, .toolbar, .toolbar *, entry, button, box { min-width: 0; min-height: 0; padding: 0; margin: 0; font-size: 1px; border-width: 0; }\n';
       for (const gtk of ['gtk-3.0', 'gtk-4.0']) { fs.mkdirSync(path.join(tmp, gtk)); fs.writeFileSync(path.join(tmp, gtk, 'gtk.css'), css); }
-      server = await startDriverServer(driver, (port) => [`--port=${port}`], { XDG_CONFIG_HOME: tmp });
+      // its language (navigator.language, collation) comes from the environment: the one asked for, not the machine's
+      // (CI's C.UTF-8 sorted capitals first)
+      const lang = locale.replace('-', '_');
+      server = await startDriverServer(driver, (port) => [`--port=${port}`], { XDG_CONFIG_HOME: tmp, LANGUAGE: lang, LANG: `${lang}.UTF-8`, LC_ALL: '' });
       // MiniBrowser draws on a display (CI runs it under xvfb-run); WEBKIT_HEADLESS=1 asks it for its own headless mode
       caps['webkitgtk:browserOptions'] = { binary: mini, args: ['--automation', ...(headless && process.env.WEBKIT_HEADLESS === '1' ? ['--headless'] : [])] };
     }
@@ -805,6 +808,14 @@ class Mouse {
   async down({ button = 'left' } = {}) { await this.perform((a) => a.press(BUTTONS[button])); }
   async up({ button = 'left' } = {}) { await this.perform((a) => a.release(BUTTONS[button])); }
   async click(x, y, { button = 'left', clickCount = 1, delay = 0, modifiers = [] } = {}) {
+    // WebKitGTK's driver would keep a right button held for good (see leftButtonOnly): the pointer moves there, and the
+    // click's events (ending in contextmenu) are the page's own
+    if (button === 'right' && this.page.browser.leftButtonOnly) {
+      await this.move(x, y);
+      const mods = modifiers.map((m) => (m === 'ControlOrMeta' ? (IS_MAC ? 'Meta' : 'Control') : m));
+      await this.page.run(`() => __wd$W.rightClick(${Math.round(x)}, ${Math.round(y)}, ${JSON.stringify(mods)})`);
+      return;
+    }
     this.x = x; this.y = y;
     await this.perform((a) => {
       const keys = modifiers.map(keyValue);

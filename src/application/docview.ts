@@ -550,6 +550,7 @@ import { createDocHistory } from './doc-history';
     paperSizes.set(page, size);
     sheet.style.width = size.width * curZoom + 'px';
     sheet.style.height = size.height * curZoom + 'px';
+    root!.style.setProperty('--sheet-w', size.width * curZoom + 'px'); // (the scroll area's end mark, style.css #docview::after)
   }
   // Keep newly loaded images and growing text editors inside the visible sheet,
   // even before the debounced pagination pass runs.
@@ -819,6 +820,7 @@ import { createDocHistory } from './doc-history';
     // rather than the union of the transformed and untransformed paper bounds.
     sheet.style.width = size.width * z + 'px';
     sheet.style.height = size.height * z + 'px';
+    root!.style.setProperty('--sheet-w', size.width * z + 'px');
     // Scope the changing custom property to the controls: inheriting it from the
     // paper would invalidate styles throughout every formula on each zoom event.
     // the block tools and the page's "+ Text / + Diagram…" bars stay their screen size at any zoom

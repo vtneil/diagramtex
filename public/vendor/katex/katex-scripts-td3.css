@@ -91,3 +91,8 @@
 /* A formula's box starts where its pen starts. WebKit makes a box as wide as the furthest thing in it, past where a
    negative kern brings the pen back (an array's @{…}), and would centre the formula in the slack */
 .katex .katex-base{text-align:left}
+
+/* A lap (\mathrlap, \mathllap) is drawn from its own edge, whatever the alignment round it: its box takes the alignment of
+   its array column otherwise, and a lap that starts with a negative kern (an array cell an @{} moves) was put that far
+   right in a centred column (half of it) or a right one (all of it). */
+.katex .rlap > .katex-inner, .katex .llap > .katex-inner { text-align: left; }

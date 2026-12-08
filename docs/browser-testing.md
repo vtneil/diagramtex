@@ -38,7 +38,9 @@ starts with empty storage.
 What differs between engines:
 
 - Pointer positions are whole CSS pixels (WebDriver pointer actions take integers); a click lands on
-  a whole-pixel point inside the element that is not covered by another one.
+  a whole-pixel point inside the element that is not covered by another one. Before it, the element
+  is scrolled into view (in the window and in any scrolling panel it's in), and it must keep the
+  same box for two frames with no animation running on it or a parent (a menu's pop-in).
 - Safari, WebKitGTK and Ladybird draw at their screen's device pixel ratio: a test asking for
   `deviceScaleFactor` 2 (or 1 on a Retina Mac, for Safari) gets a warning and the screen's ratio.
   Firefox sets it when it starts (`layout.css.devPixelsPerPx`), Chromium per page.
@@ -50,8 +52,14 @@ What differs between engines:
   would never draw a change again. Page scripts, timers and real events don't do this, so the app
   in Safari is unaffected.
 - WebKitGTK's driver releases a middle or right button as the left one, and the page keeps the
-  button held. `browser.leftButtonOnly` says so, and a middle-button pan uses Space and the left
-  button there (the same pan).
+  button held. `browser.leftButtonOnly` says so: a right click there is made of the page's own
+  events (pointerdown to contextmenu), and a middle-button pan uses Space and the left button (the
+  same pan).
+- WebKitGTK takes its language from the environment, so the adapter gives WebKitWebDriver the
+  locale the test asks for (`LANG`, `LANGUAGE`); CI's `C.UTF-8` sorted capitals first.
+- WebKitGTK draws an SVG inside an `<image>` (every label picture) 1 to 2% small, so checks that
+  measure a label's ink to the pixel differ there: the stretched parenthesis (Safari's is short
+  too) and repeated words in mixed-labels.
 - Phone widths: Firefox and MiniBrowser keep their windows 450 to 500 px wide at least. The adapter
   gives Firefox a profile whose window has no minimum (`userChrome.css`), and MiniBrowser a GTK
   style sheet that shrinks its toolbar, so a 375 px viewport is 375 px.

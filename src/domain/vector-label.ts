@@ -107,6 +107,9 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
     parts.push(`<rect x="${x}" y="${y}" width="${rect.width}" height="${rect.height}" fill="${esc(fill)}"/>`);
     include(x, y, rect.width, rect.height);
   };
+  // a range's boxes that have width: WebKitGTK adds an empty one at the end of the line above for a word that wraps,
+  // which made the word two runs and put its first letter there (over the line's first word)
+  const drawn = (r: Range) => [...r.getClientRects()].filter((q) => q.width > 0);
   function text(node: Text, style: CSSStyleDeclaration, decoration: string, mirrored: boolean) {
     const value = node.data, list = fontsOf(style), size = parseFloat(style.fontSize);
     const base = measuredBaselines.get(node), range = document.createRange();
@@ -117,7 +120,7 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
     for (const word of value.matchAll(/[^\s\u200b]+|[\s]+/gu)) {
       if (!/\S/u.test(word[0]) && decoration === 'none') continue;
       const start = word.index!; range.setStart(node, start); range.setEnd(node, start + word[0].length);
-      const rects = [...range.getClientRects()];
+      const rects = drawn(range);
       const runs: { value: string; rect: DOMRect }[] = [];
       if (rects.length <= 1) { if (rects[0]) runs.push({ value: word[0], rect: rects[0] }); }
       else {
@@ -126,10 +129,10 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
         let index = start;
         for (const char of word[0]) {
           range.setStart(node, index); index += char.length; range.setEnd(node, index);
-          const rect = range.getBoundingClientRect(), last = runs[runs.length - 1];
-          if (last && last.rect.top === rect.top) {
+          const rect = drawn(range).pop() ?? range.getBoundingClientRect(), last = runs[runs.length - 1];
+          if (last && (last.rect.top === rect.top || !rect.width)) { // (a mark with no width of its own stays with its letter)
             last.value += char;
-            last.rect = new DOMRect(last.rect.left, last.rect.top, rect.right - last.rect.left, last.rect.height);
+            if (rect.width) last.rect = new DOMRect(last.rect.left, last.rect.top, rect.right - last.rect.left, last.rect.height);
           } else runs.push({ value: char, rect });
         }
       }
