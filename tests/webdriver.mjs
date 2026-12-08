@@ -614,7 +614,11 @@ export class Page extends EventEmitter {
     if (result.href) this._url = result.href;
     for (const e of result.events || []) {
       if (e.t === 'console') this.emit('console', new ConsoleMessage(e.type, e.text));
-      else if (e.t === 'pageerror') this.emit('pageerror', Object.assign(new Error(e.message), { name: e.name || 'Error', stack: e.stack || '' }));
+      else if (e.t === 'pageerror') {
+        // the test that was running (window.__testName, set by tests/lib.js and tests/browser-ui.mjs), so a report names it
+        const during = e.test ? ` (during ${e.test})` : '';
+        this.emit('pageerror', Object.assign(new Error(e.message + during), { name: e.name || 'Error', stack: e.stack ? e.stack + during : '' }));
+      }
       else if (e.t === 'download') this.emit('download', new Download(this, e.url, e.suggestedFilename));
       else if (e.t === 'call') this.answer(e);
     }

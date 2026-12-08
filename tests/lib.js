@@ -48,7 +48,7 @@
       const out = [];
       for (const t of tests) {
         if (filter && !t.name.includes(filter)) continue;
-        cur = { name: t.name, ok: true, err: null, goldens: [], tex: [] };
+        cur = { name: t.name, ok: true, err: null, goldens: [], tex: [] }; window.__testName = t.name;
         const t0 = performance.now();
         try { await t.fn(); } catch (e) { cur.ok = false; cur.err = e?.stack ? (e.stack.includes(e.message) ? e.stack : `${e.name}: ${e.message}\n${e.stack}`) : String(e); }
         cur.ms = Math.round(performance.now() - t0);

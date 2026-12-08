@@ -9,6 +9,8 @@ export async function runBrowserUI(page, filter = '') {
     name = 'Browser UI: ' + name;
     if (filter && !name.includes(filter)) return;
     const start = Date.now(), result = { name, err: null, goldens: [], tex: [] };
+    // a page error names the test (tests/webdriver.mjs), until the test reloads the page
+    await page.evaluate((n) => { window.__testName = n; }, name).catch(() => {});
     try { await fn(); } catch (error) { result.err = error.stack; await recover().catch(() => {}); }
     result.ms = Date.now() - start; results.push(result);
   }

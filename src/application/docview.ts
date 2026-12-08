@@ -56,7 +56,8 @@ import { createDocHistory } from './doc-history';
     if (!visibleFrame) visibleFrame = requestAnimationFrame(syncVisibleDiagram);
   }
   root!.addEventListener('scroll', queueVisibleDiagram, { passive: true });
-  new ResizeObserver(queueVisibleDiagram).observe(root!);
+  // the border box (as the observer below): the view's padding changes in that observer's callback
+  new ResizeObserver(queueVisibleDiagram).observe(root!, { box: 'border-box' });
   function scrollToDiagram(index: number) {
     const block = root!.querySelector<HTMLElement>(`.blk-diag[data-i="${index}"]`);
     if (!block) return;
@@ -537,10 +538,13 @@ import { createDocHistory } from './doc-history';
   }
   // The panel is a sibling of the scrolling view, so it cannot inherit the
   // browser's scrollbar gutter. Track that gutter without double-counting it.
+  // Its border box is watched: the callback sets the view's own right padding (the gutter, the narrow layout), and a
+  // content box changed there went undelivered (Chrome: "ResizeObserver loop", back from print to the screen, when
+  // the gutter comes back). Nothing else changes that padding (--props-w is fixed).
   new ResizeObserver(() => {
     const narrowed = narrowView();
     if ((scrollbarSpace() || narrowed) && app.state.mode === 'document' && zoomMode === 'fit') layoutPage(TD.pageSize(doc().page));
-  }).observe(root!);
+  }).observe(root!, { box: 'border-box' });
   const paperSizes = new WeakMap<HTMLElement, { width: number; height: number; pages: number }>();
   // The scroll area's end mark (style.css, .doc-end) follows the paper's width. Set on the mark alone, and only when it
   // changes: on the view it would restyle the whole page, from inside the sheet's ResizeObserver.

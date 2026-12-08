@@ -112,9 +112,9 @@
     }
     const onError = (e) => {
       if (!(e instanceof ErrorEvent)) return;
-      push({ t: 'pageerror', ...(e.error !== undefined && e.error !== null ? describe(e.error) : { name: 'Error', message: e.message, stack: '' }) });
+      push({ t: 'pageerror', test: window.__testName, ...(e.error !== undefined && e.error !== null ? describe(e.error) : { name: 'Error', message: e.message, stack: '' }) });
     };
-    const onRejection = (e) => push({ t: 'pageerror', ...describe(e.reason) });
+    const onRejection = (e) => push({ t: 'pageerror', test: window.__testName, ...describe(e.reason) });
     const onViolation = (e) => {
       if (W.ownViolations && e.blockedURI === 'inline' && /^script-src/.test(e.effectiveDirective || e.violatedDirective || '')) { W.ownViolations--; return; }
       const name = e.effectiveDirective || e.violatedDirective || '';

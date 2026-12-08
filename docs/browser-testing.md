@@ -383,6 +383,8 @@ Unexpected console errors, other CSP violations, additional matching violations,
 and the same rejection outside that scope still fail the run. Page exceptions
 remain fatal. `tests/console-errors.test.mjs` verifies those boundaries and runs
 with the shared suite. This changes test reporting only; the app's CSP is unchanged.
+A page exception names the test that was running when it was thrown, `(during …)`
+(`window.__testName`, set by `tests/lib.js` and `tests/browser-ui.mjs`).
 
 ### Mixed math/prose vector labels and LaTeX reference
 
