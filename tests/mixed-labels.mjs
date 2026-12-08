@@ -54,7 +54,9 @@ try {
         },{engine,fixtures:mixedLabels});
         assert.equal(geometry[1].path,geometry[2].path,'Identical prose has identical glyph geometry after different equations');
         assert.equal(geometry[1].advanceEm,geometry[2].advanceEm,'Identical prose has exactly equal advances');
-        assert(Math.abs(geometry[0].baselineDifferenceEm-reference.unitaryBaselineDifferenceEm)<.00002,`${browser}/${engine}: prose and the preceding A share the LaTeX baseline`);
+        // within a quarter pixel of the 1024px layout a label is measured in (1/4096em): WebKit sets an inline SVG (Temml's
+        // formula) on a quarter-pixel grid there, 0.003px at a 14px label
+        assert(Math.abs(geometry[0].baselineDifferenceEm-reference.unitaryBaselineDifferenceEm)<=1/4096+1e-9,`${browser}/${engine}: prose and the preceding A share the LaTeX baseline (${geometry[0].baselineDifferenceEm}em, LaTeX ${reference.unitaryBaselineDifferenceEm}em)`);
         for(const m of geometry) assert(Math.abs(m.advanceEm-reference.measurements['word-'+m.word])<.002,`${browser}/${engine}/${m.name}: font advances resemble independently compiled Computer Modern within .002em`);
         if(dpr===1) {
           const proof=await b.page.evaluate(({reference})=>{
@@ -63,7 +65,7 @@ try {
               const xml=new DOMParser().parseFromString(source,'image/svg+xml'),root=xml.documentElement;
               const vb=root.getAttribute('viewBox').split(/\s+/).map(Number),base=+root.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`).dataset.baseline;
               const href='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(source)));
-              return `<image x="${reference.originXEm*em}" y="${reference.baselinesEm[i]*em-(base-vb[1])/1024*em}" width="${width/14.06*em}" height="${height/14.06*em}" href="${href}"/>`;
+              return `<image x="${reference.originXEm*em}" y="${reference.baselinesEm[i]*em-(base-vb[1])/1024*em}" width="${width/14.06*em}" height="${height/14.06*em}" preserveAspectRatio="none" href="${href}"/>`;
             }).join('')+'</svg>';
           },{reference});
           fs.writeFileSync(path.join(artifacts,`${browser}-${engine}.svg`),proof);
@@ -76,8 +78,12 @@ try {
             for(let i=0;i<window.__mixedSources.length;i++){
               const {source,width,height}=window.__mixedSources[i],group=document.createElementNS('http://www.w3.org/2000/svg','g');
               group.setAttribute('transform',`translate(${30+phase} ${[30,550,1250][i]+phase}) scale(${zoom})`);
-              const href='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(source)));
-              group.innerHTML=`<image x="0" y="0" width="${width}" height="${height}" href="${href}"/>`;svg.append(group);
+              // stretched, as the app draws a label (src/domain/shapes.ts): WebKitGTK gives the picture a whole-pixel height
+              // (18.16 is 19), and fitted (meet) into the box it came out 4% narrow. The measured word drawn alone, where it is in the label: the clip around it (its box and 2px) reached the
+              // next word's first letter in WebKit ('c' of "col.")
+              const word=i?'permutes':'unitary',alone=source.replace(/<\/svg>\s*$/,`<style>*:not(svg):not(style):not(defs){visibility:hidden}[data-label-text="${word}"]{visibility:visible}</style></svg>`);
+              const href='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(alone)));
+              group.innerHTML=`<image x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none" href="${href}"/>`;svg.append(group);
               const load=new Image();load.src=href;await load.decode();
               const measuring=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
               measuring.setAttribute('visibility','hidden');group.append(document.importNode(measuring,true));

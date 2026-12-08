@@ -794,9 +794,20 @@ export class Page extends EventEmitter {
 class Mouse {
   constructor(page) { this.page = page; this.x = 0; this.y = 0; }
   async perform(build) { await this.page.exec((d) => build(d.actions()).perform()); }
+  // chromedriver releases a middle button as if a right one were still held (mouseup reports buttons 2, and no pointerup
+  // follows, so a pan never ends): in Chromium a middle button goes down, moves and comes up by DevTools commands
+  cdpMiddle() { return this.page.browser.cdp; }
+  async cdpMouse(type, x, y, buttons) {
+    const event = { type, x: Math.round(x), y: Math.round(y), button: type === 'mouseMoved' && !buttons ? 'none' : 'middle', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 };
+    await this.page.exec((d) => d.sendAndGetDevToolsCommand('Input.dispatchMouseEvent', event));
+  }
   async move(x, y, { steps = 1 } = {}) {
     const from = [this.x, this.y];
     this.x = x; this.y = y;
+    if (this.middleHeld) {
+      for (let i = 1; i <= steps; i++) await this.cdpMouse('mouseMoved', from[0] + ((x - from[0]) * i) / steps, from[1] + ((y - from[1]) * i) / steps, 4);
+      return;
+    }
     await this.perform((a) => {
       for (let i = 1; i <= steps; i++) {
         const px = Math.round(from[0] + ((x - from[0]) * i) / steps), py = Math.round(from[1] + ((y - from[1]) * i) / steps);
@@ -805,8 +816,14 @@ class Mouse {
       return a;
     });
   }
-  async down({ button = 'left' } = {}) { await this.perform((a) => a.press(BUTTONS[button])); }
-  async up({ button = 'left' } = {}) { await this.perform((a) => a.release(BUTTONS[button])); }
+  async down({ button = 'left' } = {}) {
+    if (button === 'middle' && this.cdpMiddle()) { this.middleHeld = true; await this.cdpMouse('mousePressed', this.x, this.y, 4); return; }
+    await this.perform((a) => a.press(BUTTONS[button]));
+  }
+  async up({ button = 'left' } = {}) {
+    if (button === 'middle' && this.cdpMiddle()) { this.middleHeld = false; await this.cdpMouse('mouseReleased', this.x, this.y, 0); return; }
+    await this.perform((a) => a.release(BUTTONS[button]));
+  }
   async click(x, y, { button = 'left', clickCount = 1, delay = 0, modifiers = [] } = {}) {
     // WebKitGTK's driver would keep a right button held for good (see leftButtonOnly): the pointer moves there, and the
     // click's events (ending in contextmenu) are the page's own
@@ -814,6 +831,11 @@ class Mouse {
       await this.move(x, y);
       const mods = modifiers.map((m) => (m === 'ControlOrMeta' ? (IS_MAC ? 'Meta' : 'Control') : m));
       await this.page.run(`() => __wd$W.rightClick(${Math.round(x)}, ${Math.round(y)}, ${JSON.stringify(mods)})`);
+      return;
+    }
+    if (button === 'middle' && this.cdpMiddle() && !modifiers.length) {
+      await this.move(x, y);
+      for (let i = 0; i < clickCount; i++) { await this.down({ button }); if (delay) await sleep(delay); await this.up({ button }); }
       return;
     }
     this.x = x; this.y = y;

@@ -155,7 +155,9 @@ export function labelImage(engine: 'katex' | 'temml', html: string, textStyle: s
   if (WEB_FAMILY.test(textStyle) || WEB_FAMILY.test(html)) for (const css of webFaceCss(text)) used.add(css);
   const { left, top, right, bottom } = vector;
   const paintWidth = (right - left) / scale, paintHeight = (bottom - top) / scale;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" lang="en" xml:lang="en" width="${paintWidth}" height="${paintHeight}" viewBox="${left} ${top} ${right - left} ${bottom - top}">${used.size ? `<style>${esc([...used].join('\n'))}</style>` : ''}${vector.body}</svg>`;
+  // the viewBox has the picture's own proportions, so it is stretched to the viewport, not fitted: WebKit lays out an SVG
+  // image at whole pixels (10.35 by 126.54 drawn in 10 by 127), and a fitted (meet) viewBox came out a few % short
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" lang="en" xml:lang="en" width="${paintWidth}" height="${paintHeight}" viewBox="${left} ${top} ${right - left} ${bottom - top}" preserveAspectRatio="none">${used.size ? `<style>${esc([...used].join('\n'))}</style>` : ''}${vector.body}</svg>`;
   const result = { href: svgToSrc(svg), x: left / scale, y: top / scale, width: paintWidth, height: paintHeight };
   cache.set(key, result); cachedChars += result.href.length;
   while (cache.size > 1 && (cache.size > CACHE_COUNT || cachedChars > CACHE_CHARS)) {

@@ -55,11 +55,15 @@ What differs between engines:
   button held. `browser.leftButtonOnly` says so: a right click there is made of the page's own
   events (pointerdown to contextmenu), and a middle-button pan uses Space and the left button (the
   same pan).
+- chromedriver releases a middle button as if the right one were still held (no pointerup follows,
+  so a pan never ends): in Chromium a middle button goes down, moves and comes up by DevTools
+  commands (`Input.dispatchMouseEvent`).
 - WebKitGTK takes its language from the environment, so the adapter gives WebKitWebDriver the
   locale the test asks for (`LANG`, `LANGUAGE`); CI's `C.UTF-8` sorted capitals first.
-- WebKitGTK draws an SVG inside an `<image>` (every label picture) 1 to 2% small, so checks that
-  measure a label's ink to the pixel differ there: the stretched parenthesis (Safari's is short
-  too) and repeated words in mixed-labels.
+- WebKitGTK (Safari likely too) gives an SVG picture inside an `<image>` (every label) a whole-pixel
+  size: 231 by 18.16 is laid out 231 by 19, and fitted (`meet`) into its box it came out 4% narrow.
+  A label's picture and the `<image>` that draws it are both stretched (`preserveAspectRatio="none"`;
+  they have the same proportions); a test that draws one itself does the same.
 - Phone widths: Firefox and MiniBrowser keep their windows 450 to 500 px wide at least. The adapter
   gives Firefox a profile whose window has no minimum (`userChrome.css`), and MiniBrowser a GTK
   style sheet that shrinks its toolbar, so a 375 px viewport is 375 px.

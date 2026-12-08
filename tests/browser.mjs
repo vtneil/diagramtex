@@ -26,7 +26,9 @@ export const STARTUP_TIMEOUT = 30000;
 const startupEvents = new WeakMap();
 async function boundedDiagnostic(read) {
   let timer;
-  try { return await Promise.race([read(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('diagnostic timed out')), 5000); })]); }
+  // a read that loses the race may still fail later (a renderer that doesn't answer for 30 s): that failure is handled here
+  const reading = read(); reading.catch(() => {});
+  try { return await Promise.race([reading, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('diagnostic timed out')), 5000); })]); }
   catch (error) { return { error: String(error) }; }
   finally { clearTimeout(timer); }
 }
