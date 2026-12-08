@@ -920,7 +920,10 @@ export class Locator {
     } catch (e) { if (/Timeout/.test(e.message)) throw new TimeoutError(e.message); throw e; }
   }
   async click(options = {}) {
-    const p = await this.point(options, false);
+    // the pointer goes there first, and the point is found again under it: a control that opens out on hover (the file
+    // type switch) moves the one asked for, and the press would land on its neighbour (as Playwright checks the target)
+    let p = await this.point(options, false);
+    if (!options.force) { await this.page.mouse.move(p.x, p.y); p = await this.point(options, false); }
     await this.page.mouse.click(p.x, p.y, { button: options.button, clickCount: options.clickCount, delay: options.delay, modifiers: options.modifiers });
   }
   async dblclick(options = {}) { await this.click({ ...options, clickCount: 2 }); }

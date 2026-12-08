@@ -78,6 +78,8 @@
 </div>
 <!-- the page is drawn here by the controller (pageHtml), its controls mounted into it (ui/DocBlockChrome.svelte) -->
 <div class="doc-sheet"></div>
+<!-- where the scroll area ends: the paper's width (--sheet-w, set by the controller) plus the padding beside it (style.css) -->
+<div class="doc-end" aria-hidden="true"></div>
 <div class="doc-hud">
   <span class="pg-info">{m.info}</span>
   <Button data-zoom="out" title={t('doc.zoom.outTip', 'Zoom out (Ctrl/⌘ −)', {}, $locale)} aria-label={t('doc.zoom.out', 'Zoom out', {}, $locale)}>−</Button>

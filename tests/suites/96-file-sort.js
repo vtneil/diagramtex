@@ -79,8 +79,10 @@ T.test('Rulers: follow the stage when it changes size, 0 on the origin', async (
   const files = document.querySelector('#files'), w = files.style.width;
   try {
     files.style.width = '60px';
-    await new Promise((r) => setTimeout(r, 120));
-    const rx = document.querySelector('#rulerX'), svg = rx.querySelector('svg');
+    // the ruler redraws once the stage's size is seen (a ResizeObserver): up to 2s on a busy machine
+    const rx = document.querySelector('#rulerX'), drawnWidth = () => +rx.querySelector('svg').getAttribute('viewBox').split(' ')[2];
+    for (let i = 0; i < 100 && drawnWidth() !== rx.clientWidth; i++) await new Promise((r) => setTimeout(r, 20));
+    const svg = rx.querySelector('svg');
     T.eq(+svg.getAttribute('viewBox').split(' ')[2], rx.clientWidth, 'drawn at the ruler\'s width');
     const o = document.querySelector('#canvas').getBoundingClientRect(), v = TD.state.view;
     const zero = [...svg.querySelectorAll('text')].find((t) => t.textContent === '0');

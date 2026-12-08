@@ -790,7 +790,7 @@ body.mode-doc.doc-narrow #docview { --doc-pad-r: max(0px, 16px - var(--doc-scrol
 /* a 1px mark where the paper ends plus the padding after it (--sheet-w: docview.ts): WebKitGTK leaves a scroller's padding
    out of what it scrolls, so a paper wider than the view couldn't be scrolled out from under the side panel. Where the
    padding counts (Chrome, Firefox, Safari) the mark ends just where the scroll area does. */
-#docview::after { content: ''; position: absolute; top: 0; left: calc(16px + var(--sheet-w, 0px) + var(--doc-pad-r, 16px) - 1px); width: 1px; height: 1px; pointer-events: none; }
+.doc-end { position: absolute; top: 0; left: calc(16px + var(--sheet-w, 0px) + var(--doc-pad-r, 16px) - 1px); width: 1px; height: 1px; pointer-events: none; }
 body.mode-doc #tools, body.mode-doc #stage { display: none; }
 /* Document view has no undo, grid or snap: they are hidden but keep their room, so the Diagram | Document
    switch stays put when it is flipped. */
@@ -938,7 +938,7 @@ body.mode-doc.doc-narrow.no-files .doc-hud { left: 16px; }
   #topbar, #files, #tools, #stage, #rightCol, .modal, #modal, .cp, .popover, .ctx { display: none !important; }
   #main { display: block; }
   #docview, body.mode-doc #docview { display: block !important; background: #fff; padding: 0; overflow: visible; scrollbar-gutter: auto; } /* the screen's room for the side panel must not narrow the paper */
-  #docview::after { display: none; } /* (the scroll area's end mark is for the screen) */
+  .doc-end { display: none; } /* (the scroll area's end mark is for the screen) */
   .doc-page { box-shadow: none; max-width: none; padding: 0; }
   .doc-sheet { width: auto !important; height: auto !important; overflow: visible; box-shadow: none; }
   .doc-sheet > .doc-page { position: static; transform: none !important; }

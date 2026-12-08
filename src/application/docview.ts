@@ -542,6 +542,12 @@ import { createDocHistory } from './doc-history';
     if ((scrollbarSpace() || narrowed) && app.state.mode === 'document' && zoomMode === 'fit') layoutPage(TD.pageSize(doc().page));
   }).observe(root!);
   const paperSizes = new WeakMap<HTMLElement, { width: number; height: number; pages: number }>();
+  // The scroll area's end mark (style.css, .doc-end) follows the paper's width. Set on the mark alone, and only when it
+  // changes: on the view it would restyle the whole page, from inside the sheet's ResizeObserver.
+  function markEnd(width: number) {
+    const mark = root!.querySelector<HTMLElement>('.doc-end'), value = width + 'px';
+    if (mark && mark.style.getPropertyValue('--sheet-w') !== value) mark.style.setProperty('--sheet-w', value);
+  }
   function sizeSheet(page: HTMLElement, pages = paperSizes.get(page)?.pages || 1) {
     const sheet = page.parentElement;
     if (!sheet?.classList.contains('doc-sheet')) return;
@@ -550,7 +556,7 @@ import { createDocHistory } from './doc-history';
     paperSizes.set(page, size);
     sheet.style.width = size.width * curZoom + 'px';
     sheet.style.height = size.height * curZoom + 'px';
-    root!.style.setProperty('--sheet-w', size.width * curZoom + 'px'); // (the scroll area's end mark, style.css #docview::after)
+    markEnd(size.width * curZoom);
   }
   // Keep newly loaded images and growing text editors inside the visible sheet,
   // even before the debounced pagination pass runs.
@@ -820,7 +826,7 @@ import { createDocHistory } from './doc-history';
     // rather than the union of the transformed and untransformed paper bounds.
     sheet.style.width = size.width * z + 'px';
     sheet.style.height = size.height * z + 'px';
-    root!.style.setProperty('--sheet-w', size.width * z + 'px');
+    markEnd(size.width * z);
     // Scope the changing custom property to the controls: inheriting it from the
     // paper would invalidate styles throughout every formula on each zoom event.
     // the block tools and the page's "+ Text / + Diagram…" bars stay their screen size at any zoom
