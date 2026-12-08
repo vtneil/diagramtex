@@ -224,9 +224,11 @@ export async function launch(engine, options = {}) {
       const mini = process.env.WEBKIT_MINIBROWSER || firstFile(['x86_64-linux-gnu', 'aarch64-linux-gnu'].flatMap((t) => [`/usr/lib/${t}/webkit2gtk-4.1/MiniBrowser`, `/usr/lib/${t}/webkitgtk-6.0/MiniBrowser`]));
       if (!driver || !mini) throw new Error('WebKit needs WebKitWebDriver and MiniBrowser (apt install webkit2gtk-driver), or WEBKIT_WEBDRIVER and WEBKIT_MINIBROWSER');
       server = await startDriverServer(driver, (port) => [`--port=${port}`]);
-      caps['webkitgtk:browserOptions'] = { binary: mini, args: ['--automation', ...(headless ? ['--headless'] : [])] };
+      // MiniBrowser draws on a display (CI runs it under xvfb-run); WEBKIT_HEADLESS=1 asks it for its own headless mode
+      caps['webkitgtk:browserOptions'] = { binary: mini, args: ['--automation', ...(headless && process.env.WEBKIT_HEADLESS === '1' ? ['--headless'] : [])] };
     }
-    builder = builder.usingServer(remote || server.url).withCapabilities(caps);
+    // WebKitWebDriver matches browserName against the browser it drives (MiniBrowser), and Selenium needs one to start
+    builder = builder.usingServer(remote || server.url).withCapabilities({ browserName: process.env.WEBKIT_BROWSER_NAME || 'MiniBrowser', ...caps });
   } else if (engine === 'ladybird') {
     if (!remote) {
       // the driver is ladybird-driver since 2026.49 (WebDriver before)
