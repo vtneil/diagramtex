@@ -1,4 +1,4 @@
-import type { SvgLabelResources } from './svg-label-resources';
+import { decodedSoon, type SvgLabelResources } from './svg-label-resources';
 import { runtime as TD } from '../runtime';
 import { previewFadeFinished } from './preview-fade';
 
@@ -8,7 +8,7 @@ const decoded = new Map<string, Promise<void>>();
 function decode(source: string): Promise<void> {
   const known = decoded.get(source); if (known) return known;
   const ready = new Promise<void>(resolve => {
-    const image = new Image(); image.onload = () => { void image.decode().then(resolve, resolve); };
+    const image = new Image(); image.onload = () => { void decodedSoon(image).then(resolve); };
     image.onerror = () => resolve(); image.src = source;
   });
   decoded.set(source, ready);

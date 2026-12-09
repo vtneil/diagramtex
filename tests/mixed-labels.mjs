@@ -105,11 +105,14 @@ try {
           const ink=[];
           for(let i=0;i<clips.length;i++){
             // a picture decoded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later,
-            // until the word shows, at most 20 times
-            let bytes,box;
+            // until the word shows and two shots in a row agree (Safari on CI was caught part way through painting a label
+            // just moved), at most 20 times
+            let bytes,box,last='';
             for(let tries=20;;tries--){
               bytes=await b.page.screenshot({clip:clips[i]});box=inkBox(bytes);
-              if((box.right>box.left&&box.bottom>box.top)||tries<=1)break;
+              const seen=JSON.stringify(box);
+              if((box.right>box.left&&box.bottom>box.top&&seen===last)||tries<=1)break;
+              last=seen;
               await b.page.evaluate(()=>new Promise(r=>{requestAnimationFrame(()=>r());setTimeout(r,50);}));
             }
             ink.push(inkWidth(box));
