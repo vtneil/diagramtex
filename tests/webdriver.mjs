@@ -257,11 +257,16 @@ export async function launch(engine, options = {}) {
   }
   if (remote && engine !== 'webkit' && engine !== 'ladybird') builder = builder.usingServer(remote);
   let driver;
-  try { driver = await builder.build(); }
-  catch (error) {
-    server?.proc.kill();
-    if (engine === 'webkit' && IS_MAC && /remote automation|Allow Remote Automation|safaridriver --enable/i.test(String(error))) error.message += '\nRun `safaridriver --enable` once (it asks for your password).';
-    throw error;
+  // Safari's driver sometimes times out connecting to a Safari it has just started (a CI runner, a Safari still
+  // closing from the last session): asked again, up to three times in all
+  for (let tries = engine === 'webkit' && IS_MAC && !remote ? 3 : 1; !driver; tries--) {
+    try { driver = await builder.build(); }
+    catch (error) {
+      if (tries > 1 && /timed out while connecting to a Safari/i.test(String(error))) { await sleep(3000); continue; }
+      server?.proc.kill();
+      if (engine === 'webkit' && IS_MAC && /remote automation|Allow Remote Automation|safaridriver --enable/i.test(String(error))) error.message += '\nRun `safaridriver --enable` once (it asks for your password).';
+      throw error;
+    }
   }
   const browser = new Browser(engine, driver, { server, tmp, locale, deviceScaleFactor: dpr });
   // WebKitGTK's driver (WebKitWebDriver) releases a middle or right button as the left one, and the page keeps the
@@ -558,7 +563,12 @@ export class Page extends EventEmitter {
     for (;;) {
       const now = this._context.mapOut(await this.exec((d) => d.getCurrentUrl()));
       this._url = await this._context.mapIn(now);
-      if (match(now)) return;
+      if (match(now)) {
+        // and the page at that address has loaded, as Playwright's waits for its load event: Safari's driver reports
+        // the new address while the old page is still the one scripts run in (a guide link read the last page's lang)
+        await this.waitForFunction((u) => location.href === u && document.readyState === 'complete', this._url, { timeout: Math.max(1000, end - Date.now()) });
+        return;
+      }
       if (Date.now() > end) throw new TimeoutError(`Timeout waiting for URL ${pattern} (at ${now})`);
       await sleep(50);
     }
@@ -598,7 +608,8 @@ export class Page extends EventEmitter {
       try { text = await this.exec((d) => d.executeAsyncScript(code, ...args, replies)); }
       catch (error) {
         this._replies.unshift(...replies);
-        if (/unload|navigat|detached|context was destroyed|document.*(changed|gone)|no such (frame|window)|stale/i.test(String(error.message))) return { lost: true };
+        // (Safari's driver says "no such window", with no message, while a link swaps the tab to the next page's process)
+        if (/unload|navigat|detached|context was destroyed|document.*(changed|gone)|no such (frame|window)|stale/i.test(String(error.message)) || (error.name === 'NoSuchWindowError' && !this._closed)) return { lost: true };
         // a browser that stopped answering (Chrome's "Timed out receiving message from renderer") says which test it was in
         if (this.currentTest && !String(error.message).includes('(during ')) error.message += ` (during ${this.currentTest})`;
         throw error;

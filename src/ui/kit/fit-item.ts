@@ -175,6 +175,8 @@ const names = new Set<HTMLElement>(); // every name fitted, measured again when 
 function fitName(name: HTMLElement, again = false) {
   let cs = getComputedStyle(name);
   if (cs.display === 'none') return;
+  const tight = name.classList.contains('fit-tight'); // measured without it below: kept if nothing changed
+  name.classList.remove('fit-tight');
   // the room is the widest the name may be (its max-width), whatever its text makes it now. With none (a list row),
   // the name is as wide as its text, so that would be no room at all and every one-word name would shrink a little:
   // there only a word wider than the row it sits in is made smaller: one that pushes the row wider, or one that
@@ -191,7 +193,7 @@ function fitName(name: HTMLElement, again = false) {
   name.style.width = was;
   // its own new size (a smaller text) is seen by the observer too: nothing to do while room and text are the same
   const key = `${room.toFixed(1)}|${name.textContent}`;
-  if (!again && fitted.get(name) === key) return;
+  if (!again && fitted.get(name) === key) { name.classList.toggle('fit-tight', tight); return; }
   fitted.set(name, key);
   name.style.fontSize = '';
   cs = getComputedStyle(name);
@@ -203,6 +205,10 @@ function fitName(name: HTMLElement, again = false) {
   // the name as wrapped can still split a word the measure said fits: a balanced wrap (text-wrap: balance) may choose
   // lines narrower than the room, and Linux draws Thai a little wider. While one is split, a little smaller
   while (px > MIN_TEXT_PX && splitWord(name)) name.style.fontSize = `${(px = Math.max(MIN_TEXT_PX, Math.round((px - 0.5) * 10) / 10))}px`;
+  // at the smallest size a word can still be a hair wider than the room (Safari draws Cyclopropane 65.4px at 10px in
+  // 65.3px), and the browser breaks it before its last letter: a word less than 2px over runs into the tile's padding
+  // instead (.fit-tight in style.css)
+  if (px <= MIN_TEXT_PX && splitWord(name) && widestWord(name) - room < 2) name.classList.add('fit-tight');
 }
 
 /** Attach to a palette item: fits the drawing and the name it holds (re-run when its drawing or name changes). */

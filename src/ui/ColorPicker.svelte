@@ -49,14 +49,15 @@
   // press and drag on the square or a strip; the pointer is held, so the drag may leave it
   function drag(fn: (x: number, y: number, final: boolean) => void) {
     return (node: HTMLElement) => {
-      const at = (e: PointerEvent, final: boolean) => { const r = node.getBoundingClientRect(); fn(clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height), final); };
+      let last: [number, number] = [0, 0];
+      const at = (e: PointerEvent, final: boolean) => { const r = node.getBoundingClientRect(); last = [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; fn(last[0], last[1], final); };
       let end: (() => void) | null = null;
       const down = (e: PointerEvent) => {
         e.preventDefault(); end?.(); node.setPointerCapture(e.pointerId); at(e, false);
-        let last = e;
-        const move = (ev: PointerEvent) => at(last = ev, false);
-        // a cancelled drag (the system took the pointer) ends where it last was: its own event has no place to trust
-        const up = (ev: PointerEvent) => { end!(); at(ev.type === 'pointercancel' ? last : ev, true); };
+        const move = (ev: PointerEvent) => at(ev, false);
+        // a cancelled drag (the system took the pointer) ends on the value it last gave: its own event has no place to
+        // trust, and the last move's place measured again could be another value (the box had moved: Safari)
+        const up = (ev: PointerEvent) => { end!(); if (ev.type === 'pointercancel') fn(last[0], last[1], true); else at(ev, true); };
         end = () => { node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up); end = null; };
         node.addEventListener('pointermove', move); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
       };

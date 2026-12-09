@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# Every job runs on an Ubuntu 24.04 runner (.github/actions/setup installs Node; with browsers: 'true', WebKitGTK,
+# Every job but safari runs on an Ubuntu 24.04 runner (.github/actions/setup installs Node; with browsers: 'true', WebKitGTK,
 # Xvfb and fonts beside the runner's Chrome and Firefox). The browser suites drive them over WebDriver
 # (tests/webdriver.mjs). Ladybird, the fourth engine, is not in CI yet: TEST_BROWSERS names the three engines a
 # suite without a browser flag runs here.
@@ -182,6 +182,53 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: browser-check-${{ matrix.suite }}
+          path: .ci-artifacts/diagramtex-*/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Safari itself, on a macOS runner: the Linux jobs test WebKit as WebKitGTK, which shares Safari's engine but not its
+  # text, scrollbars or driver. It reports and doesn't gate: deploy doesn't wait for it, and a release tag's run skips
+  # it (main's run of the same commit has it). Two runners, the shared suites and the specialist checks, since Safari's
+  # driver drives one session at a time.
+  safari:
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_type != 'tag' }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [functional, checks]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      # automation is off in a fresh Safari; the runner's sudo needs no password
+      - run: sudo safaridriver --enable
+      - if: matrix.part == 'functional'
+        run: node tests/run.mjs --dist --no-tex --webkit
+      # every check, even after one fails, then the job fails naming them
+      - if: matrix.part == 'checks'
+        shell: bash
+        run: |
+          failed=()
+          for suite in rendering-parity document-layout webkit-rendering mixed-labels label-clipping text-alignment \
+            math-performance label-display document-performance math-loading reload-font math-priority output-readiness \
+            preview-fade label-swap page-print format-preview construction-tools modal-responsive context-menu-layout \
+            snapping-modes palette-fit package-pages; do
+            echo "::group::$suite"
+            node "tests/$suite.mjs" --dist --webkit || failed+=("$suite")
+            echo "::endgroup::"
+          done
+          if [ ${#failed[@]} -gt 0 ]; then echo "::error::failed in Safari: ${failed[*]}"; exit 1; fi
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: safari-${{ matrix.part }}
           path: .ci-artifacts/diagramtex-*/
           include-hidden-files: true
           retention-days: 7

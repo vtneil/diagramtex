@@ -101,6 +101,13 @@ GitHub Actions (`.github/workflows/ci.yml`) shows separate `build`, `typecheck`,
 `label-glyphs` jobs. The build uploads `dist/` as an artifact; every browser-test job
 installs the locked dependencies and tests that same production build.
 
+`safari (functional)` and `safari (checks)` run the same suites in Safari on a macOS
+runner (`sudo safaridriver --enable`, then `--webkit`). The Linux jobs test WebKit as
+WebKitGTK, which shares Safari's engine but not its text, scrollbars or driver.
+These jobs report but don't gate: `deploy` doesn't wait for them, and a release
+tag's run skips them. Safari's driver sometimes times out starting a session, so
+`launchBrowser` asks it up to three times.
+
 The functional suite is split into `functional (chromium)`, `functional (webkit)`,
 and `functional (firefox)`, each using `--dist --no-tex`. Specialist checks appear
 as separate jobs such as `browser-check (label-clipping)`,

@@ -1301,7 +1301,10 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
   .cz-body { grid-template-columns: 96px 1fr 300px; }
   .cz-pal .qe-grid { grid-template-columns: minmax(0, 1fr); }
   .cz-search .search-field { padding: 0 6px; }
-  .cz-list { padding: 0 4px 16px; }
+  /* the 96px column scrolls without a bar (wheel, trackpad, touch, keys): where scrollbars always take room (macOS set
+     to show them, Windows), a bar left too little for a long title or name ("Equipment", "transformers",
+     "interferometer" broken in the middle, in Safari) */
+  .cz-list { padding: 0 4px 16px; scrollbar-width: none; }
   .cz-cat-t { padding: 8px 4px 4px; overflow-wrap: break-word; text-wrap: balance; } /* a long title wraps, not cut */
   .cz-cat-t .badge { display: none; }
   .cz-pal .cz-part { justify-content: center; height: 40px; padding: 0; }
@@ -1324,6 +1327,9 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
    and neither the drawing nor the name is squeezed when a tile holds more than its 72px */
 .qe-item > span:last-child { flex: none; max-width: calc(100% + 8px); margin-inline: -4px; line-height: 1.4; text-align: center; text-wrap: balance; overflow-wrap: break-word;
   display: block; color: var(--graphite); }
+/* a word still a hair too wide at the smallest size (fitName in src/ui/kit/fit-item.ts: Safari draws Cyclopropane
+   65.4px at 10px in 65.3px) runs that hair into the tile's padding, rather than leaving its last letter on a line alone */
+.qe-item > span:last-child.fit-tight, .cz-part span.fit-tight { overflow-wrap: normal; }
 .qe-paper { fill: var(--canvas-paper); stroke: var(--rule); stroke-width: 1; }
 .qe-rule { stroke: color-mix(in srgb, var(--canvas-ink) 8%, transparent); stroke-width: 1; fill: none; pointer-events: none; }
 .qe-grow { fill: none; stroke: color-mix(in srgb, var(--canvas-ink) 22%, transparent); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
