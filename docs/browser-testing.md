@@ -1,7 +1,9 @@
 # Browser testing
 
 The suites drive real browsers over WebDriver with `selenium-webdriver`
-(`tests/webdriver.mjs`), in four engines:
+(`tests/webdriver.mjs`), in three engines: Chromium, WebKit and Firefox. Ladybird,
+a fourth, was set aside: the adapter can still drive it, but it runs only when asked
+for (`--ladybird`, or `TEST_BROWSERS` naming it), never by default or on CI.
 
 | Engine | Browser | WebDriver server |
 | --- | --- | --- |
@@ -13,15 +15,15 @@ The suites drive real browsers over WebDriver with `selenium-webdriver`
 ```sh
 npm ci
 safaridriver --enable   # macOS, once (asks for your password)
-npm test                # every engine
-npm run test:ladybird   # one engine (also test:chromium, test:webkit, test:firefox)
+npm test                # Chromium, WebKit and Firefox
+npm run test:webkit     # one engine (also test:chromium, test:firefox; test:ladybird when wanted)
 TEST_BROWSERS=chromium,firefox node tests/label-clipping.mjs   # the engines a run without a flag uses
 ```
 
 `WEBDRIVER_URL_<ENGINE>` (e.g. `WEBDRIVER_URL_WEBKIT=http://127.0.0.1:4444`) uses a WebDriver
 server that is already running, such as WebKitGTK in a Linux container.
 
-The main runner executes every suite in `tests/suites/` in **Chromium, WebKit, Firefox (Gecko) and Ladybird**. Each gets the same fixture files, test code, golden checks and LaTeX
+The main runner executes every suite in `tests/suites/` in **Chromium, WebKit and Firefox (Gecko)**. Each gets the same fixture files, test code, golden checks and LaTeX
 compilation checks. It uses new isolated profiles, local bundled fonts, a fixed
 viewport and no service worker, without opening personal browser data.
 
@@ -446,9 +448,9 @@ checks Classic diagram names through rename, undo/redo, project round trips and 
 The shared browser launcher rejects unknown engine names; a Firefox request cannot
 silently run Chromium. Every shared standalone suite uses the same engine
 matrix. Pass `--firefox`, `--webkit`, `--chromium` or `--ladybird` to select one engine; omitting
-browser flags runs every engine (or those `TEST_BROWSERS` names). `test:parity -- --firefox` compares Firefox directly
+browser flags runs Chromium, WebKit and Firefox (or those `TEST_BROWSERS` names). `test:parity -- --firefox` compares Firefox directly
 with Chromium, using the existing geometry and ink limits and shared references.
-The default parity run compares WebKit, Firefox and Ladybird with Chromium.
+The default parity run compares WebKit and Firefox with Chromium.
 
 Coverage includes real mouse/keyboard UI controls, saving and undo, both maths
 engines, mixed-label baselines and repeated widths against the compiled LaTeX

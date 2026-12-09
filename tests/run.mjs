@@ -1,10 +1,10 @@
-// DiagramTeX test runner: loads the app (public/) in isolated Chromium, WebKit, Firefox and Ladybird profiles (over WebDriver:
+// DiagramTeX test runner: loads the app (public/) in isolated Chromium, WebKit and Firefox profiles (over WebDriver:
 // tests/webdriver.mjs), runs the suites in
 // tests/suites/ inside the page, compares golden files and compiles the LaTeX the tests hand over with pdflatex.
 //
 //   node tests/run.mjs                 run everything
 //   node tests/run.mjs import          only tests whose name contains "import"
-//   node tests/run.mjs --webkit        run only WebKit (also --chromium, --firefox or --ladybird; TEST_BROWSERS=a,b picks
+//   node tests/run.mjs --webkit        run only WebKit (also --chromium, --firefox, or the set-aside --ladybird; TEST_BROWSERS=a,b picks
 //                                      the engines a run without a flag uses)
 //   node tests/run.mjs --chromium --update        rewrite golden files from the current output (review the diff!)
 //   node tests/run.mjs --no-tex        skip the pdflatex compiles
