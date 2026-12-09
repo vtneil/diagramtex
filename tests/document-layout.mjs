@@ -118,6 +118,16 @@ try {
       await page.locator('#blockSel').click();
       await page.locator('.diagram-gallery [data-block="2"]').click();
       await page.waitForFunction(() => TD.app.state.mode === 'document' && TD.app.state.doc.active === 2);
+      // Narrower than the page and side panel (docview.ts, narrowView), fitted, nothing scrolls sideways: the text
+      // toolbar's room for focus rings stays inside the view's 1px of right padding.
+      await page.setViewportSize({ width: 900, height: 850 });
+      await page.locator('#docview [data-zoom="fit"]').click();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const sideways = await page.evaluate(() => {
+        const root = document.querySelector('#docview');
+        return { narrow: document.body.classList.contains('doc-narrow'), extra: root.scrollWidth - root.clientWidth };
+      });
+      assert.deepEqual(sideways, { narrow: true, extra: 0 }, `${name}: the fitted narrow document view cannot scroll sideways`);
       await page.emulateMedia({ media: 'print' });
       const print = await page.evaluate(() => ({
         transform: getComputedStyle(document.querySelector('.doc-page')).transform,
@@ -126,7 +136,7 @@ try {
       }));
       assert.deepEqual(print, { transform: 'none', overflow: 'visible', position: 'static' }, `${name}: printing restores the natural paper layout`);
       assert.deepEqual(browser.logs, [], name + ': no runtime errors');
-      console.log(`[PASSED] ${name}: sidebar clears the scrollbar; document layout stays fixed through zoom`);
+      console.log(`[PASSED] ${name}: sidebar clears the scrollbar; document layout stays fixed through zoom; a narrow view doesn't scroll sideways`);
     } finally { await browser.close(); }
   }
   console.log('Document screenshots: ' + screenshots);

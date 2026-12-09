@@ -871,7 +871,7 @@ figcaption { font-size: .92em; margin-top: .4em; }
 /* The text toolbar (ui/DocumentView.svelte): the Table toolbar's pieces (.tb-bar, .tb-grp, icon
    buttons, the shared alignment switch), pinned to the top of the view while a text block is edited. Its room
    is kept when it is hidden, so the page never moves as editing starts and stops. */
-.doc-fmt { position: sticky; top: -28px; z-index: 6; margin: -28px 0 0 -16px; padding: 8px 0 8px 16px; background: var(--paper); } /* sticks to the scroller's content edge, so -28px (its top padding) puts it flush with the view's top */
+.doc-fmt { position: sticky; top: -28px; z-index: 6; margin: -28px 0 0 -16px; padding: 8px 4px 8px 16px; background: var(--paper); } /* sticks to the scroller's content edge, so -28px (its top padding) puts it flush with the view's top; 4px on the right holds the toolbar's -4px margin, which in the narrow view (1px of right padding) scrolled the view sideways */
 .doc-fmt.off { visibility: hidden; }
 .doc-fmt .tb-bar { justify-content: flex-start; }
 .doc-fmt-head { width: 128px; }
