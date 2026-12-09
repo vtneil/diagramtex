@@ -227,6 +227,8 @@ jobs:
             snapping-modes palette-fit package-pages; do
             echo "::group::$suite"
             limit 900 node "tests/$suite.mjs" --dist --webkit || failed+=("$suite")
+            # a check that was stopped leaves Safari paired with its session, and the next couldn't start one
+            pkill -x Safari || true; pkill -x safaridriver || true; sleep 2
             echo "::endgroup::"
           done
           if [ ${#failed[@]} -gt 0 ]; then echo "::error::failed in Safari: ${failed[*]}"; exit 1; fi

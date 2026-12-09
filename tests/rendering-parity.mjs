@@ -101,7 +101,8 @@ try {
           await target.goto(`http://127.0.0.1:${server.port}/__export/${svgFile}`);
           await target.evaluate(() => document.fonts.ready);
           assert.equal(await target.locator('parsererror').count(), 0, name + '/' + engine + ': standalone SVG must parse as XML');
-          await target.locator('svg').first().evaluate((svg, height) => { svg.style.width = '1280px'; svg.style.height = height + 'px'; svg.style.display = 'block'; }, HEIGHT);
+          // 8px down, as the panel above: Safari's shot of an element at the very top takes in a grey hairline
+          await target.locator('svg').first().evaluate((svg, height) => { svg.style.width = '1280px'; svg.style.height = height + 'px'; svg.style.display = 'block'; svg.style.marginTop = '8px'; }, HEIGHT);
         }
         // a picture loaded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later,
         // until every formula shows, at most 20 times

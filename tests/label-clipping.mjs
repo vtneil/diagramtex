@@ -46,7 +46,10 @@ try {
           }, { source, size });
           const settle = () => browser.page.evaluate(async () => {
             const element = document.querySelector('#clipping-check image');
-            const img = new Image(); img.src = element.getAttribute('href'); await img.decode();
+            // at most 5 s: Safari on CI never settled one decode, and the check waited until it was stopped (the shots
+            // after this are taken again until the picture shows, and fail if it never does)
+            const img = new Image(); img.src = element.getAttribute('href');
+            await Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
           });
           await settle();
