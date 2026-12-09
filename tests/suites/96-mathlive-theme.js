@@ -11,9 +11,12 @@
     let made = null;
     const ed = TD.input.mount(host, { text: 'Let $a$', onInput() {}, onDone() {} });
     try {
-      await wait(50);
+      // the field and its sheets come when MathLive has upgraded it: polled for up to 5 s, as a fixed 50 ms was too
+      // short for a loaded runner
+      const sheets = () => { const f = host.querySelector('math-field'); return f?.shadowRoot ? [...f.shadowRoot.adoptedStyleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n') : ''; };
+      for (const end = Date.now() + 5000; !/\.ML__menu-toggle::before/.test(sheets()) && Date.now() < end;) await wait(20);
       const mf = host.querySelector('math-field');
-      const rules = [...mf.shadowRoot.adoptedStyleSheets].flatMap(s => [...s.cssRules].map(r => r.cssText)).join('\n');
+      const rules = sheets();
       T.ok(/\.ui-menu-container > li\.active/.test(rules) && /\.ML__menu-toggle::before/.test(rules), 'the field has the app\'s menu sheet');
       mf.focus(); await wait(50);
       T.eq(getComputedStyle(mf).backgroundColor, 'rgba(0, 0, 0, 0)', 'the line being typed is not tinted');

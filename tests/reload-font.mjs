@@ -17,6 +17,15 @@ const CASES = [
   { family: 'helvetica', mathFont: 'sans', engine: 'katex', font: 'sans' }, // Sans: Temml's, whatever the choice
 ];
 let failed = 0;
+// in the page: the open file as stored in the database has this case's font, and it is the file to open next
+const storedFont = async ({ family, mathFont }) => {
+  const db = await new Promise((resolve, reject) => { const r = indexedDB.open('diagramtex'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  try {
+    const text = await new Promise((resolve, reject) => { const r = db.transaction('kv').objectStore('kv').get('diagramtex.doc.' + TD.state.docId); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    const page = text ? JSON.parse(text).page : null;
+    return page?.family === family && (!mathFont || page.mathFont === mathFont) && JSON.parse(localStorage.getItem('diagramtex.last')) === TD.state.docId;
+  } finally { db.close(); }
+};
 try {
   for (const name of testBrowsers()) {
     const b = await launchBrowser(name, `http://127.0.0.1:${server.port}/`);
@@ -47,8 +56,12 @@ try {
           TD.state.doc.page = { ...TD.state.doc.page, family, ...(mathFont ? { mathFont } : {}) };
           TD.app.render();
           await TD.math.whenReady();
-          await new Promise((r) => setTimeout(r, 1200)); // saved, and remembered as the file to open
+          // the page settings are changed directly, which asks for no autosave: saved here, not only as the page unloads
+          TD.app.saveNow();
         }, c);
+        // reloaded once the database has the file (written in the background) and it is remembered as the file to open,
+        // not after a fixed wait, which a loaded runner can outlast
+        await b.page.waitForFunction(storedFont, c, { timeout: 10000, polling: 100 });
         await b.page.reload(); await waitForAppReady(b.page);
         await b.page.evaluate(() => TD.math.whenReady());
         await b.page.waitForTimeout(500);

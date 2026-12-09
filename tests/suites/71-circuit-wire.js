@@ -1,7 +1,10 @@
+// an editor fits its view on opening and again on the next frame (its open()); a timer can run before that frame on a
+// loaded runner, so the coordinates read after it wait for the frame too
+const fitted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 T.test('circuit wire: library maps to W, multi-click corners commit together, Escape keeps confirmed sections', async () => {
   let result;
   TD.czEditor.open({ items: [], raw: '' }, (r) => { result = r; });
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const bounds = svg.getBoundingClientRect();
@@ -46,7 +49,7 @@ T.test('circuit wire: double-click-dragging a section carries the whole wire, el
   const original = [wire('run-a', [0, 0], [2, 0]), wire('run-b', [2, 0], [2, 2]), wire('branch', [1, 0], [1, -1]), wire('apart', [5, 0], [6, 0])];
   let got;
   TD.czEditor.open({ items: original, raw: '' }, (r) => { got = r; });
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const code = () => TD.cz.parse(q('.cz-code textarea').value).items;
@@ -80,7 +83,7 @@ T.test('circuit wire: dragging a run whose ends sit on off-grid pins keeps its c
   // ends at x = 3.1 (an off-grid pin), corners at x = 0
   const original = [wire('top', [3.1, 2], [0, 2]), wire('side', [0, 2], [0, 0]), wire('foot', [0, 0], [3.1, 0])];
   TD.czEditor.open({ items: original, raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const code = () => TD.cz.parse(q('.cz-code textarea').value).items;
@@ -106,7 +109,7 @@ T.test('circuit wire: a click selects one segment; dragging it keeps its neighbo
   const wire = (id, a, b) => ({ id, part: 'short', a, b, l: '', opts: '' });
   const original = [wire('run-a', [0, 0], [2, 0]), wire('run-b', [2, 0], [2, 2]), wire('branch', [1, 0], [1, -1]), wire('apart', [5, 0], [6, 0])];
   TD.czEditor.open({ items: original, raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const code = () => TD.cz.parse(q('.cz-code textarea').value).items;
@@ -136,7 +139,7 @@ T.test('circuit wire: a dragged wire snaps level with an off-grid pin, and onto 
   // a run on the grid whose last section slants up to the gate's off-grid input
   const original = [gate, wire('run', [-4, -0.5], [-2, -0.5]), wire('slant', [-2, -0.5], pin.slice()), wire('loose', [-4, -2], [-2, -2])];
   TD.czEditor.open({ items: original, raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const code = () => TD.cz.parse(q('.cz-code textarea').value).items;
@@ -166,7 +169,7 @@ for (const mode of ['terminal', 'component']) T.test(`circuit wire: separating c
   const part = (id, type, a, b) => ({ id, part: type, a, b, l: '', opts: '' });
   const original = [part('contact-r', 'res:iec', [0, 0], [2, 0]), part('contact-c', 'cap:iec', [2, 0], [2, -2])];
   TD.czEditor.open({ items: original, raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const pointer = (target, type, x, y) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: y }));
@@ -201,7 +204,7 @@ for (const mode of ['terminal', 'component']) T.test(`circuit wire: separating c
 T.test('circuit marquee: left to right takes what is wholly inside, right to left anything it touches, as on the canvas', async () => {
   const B = (id, part, a, b) => ({ id, part, a, b, l: '', ann: '', v: '', i: '', poles: '', name: '', opts: '' });
   TD.czEditor.open({ items: [B('r', 'res:us', [0, 0], [3, 0]), B('w', 'short', [3, 0], [3, -2]), B('far', 'short', [6, 0], [6, -2])], raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s), svg = q('.cz-svg');
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
   const pointer = (type, x, y) => svg.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: y }));
@@ -231,7 +234,7 @@ T.test('circuit marquee: left to right takes what is wholly inside, right to lef
 T.test('circuit editor: Ctrl/Cmd+A selects every item, with Caps Lock too, but not while typing', async () => {
   const B = (id, part, a, b) => ({ id, part, a, b, l: '', ann: '', v: '', i: '', poles: '', name: '', opts: '' });
   TD.czEditor.open({ items: [B('r', 'res:us', [0, 0], [3, 0]), B('w', 'short', [3, 0], [3, -2]), { id: 'n', part: 'circ', p: [3, -2], rot: 0, flip: false, name: '', text: '', opts: '' }], raw: '' }, () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const root = document.querySelector('#czModal'), q = (s) => root.querySelector(s);
   const key = (k, o = {}, t = window) => t.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
   const sel = () => [...root.querySelectorAll('[data-id]')].filter((g) => g.querySelector('[stroke="var(--redpen)"], [fill="var(--redpen)"]')).length;

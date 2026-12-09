@@ -98,6 +98,14 @@ try {
    await p.locator('#btnUndo').click();await p.waitForFunction(()=>!TD.state.doc.blocks[0].name);
    assert.match(await p.locator('#blockSel').textContent(),/Diagram 1 of 1/);
    await p.locator('#btnRedo').click();await p.waitForFunction(()=>TD.state.doc.blocks[0].name==='Circuit <A> & B');
+   // reloaded once the autosave (400ms after the change, then an IndexedDB write in the background) has stored the name
+   await p.waitForFunction(async()=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('diagramtex');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    try {
+     const text=await new Promise((resolve,reject)=>{const r=db.transaction('kv').objectStore('kv').get('diagramtex.doc.'+TD.state.docId);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+     return !!text&&JSON.parse(text).blocks?.[0]?.name==='Circuit <A> & B';
+    } finally {db.close();}
+   },null,{timeout:10000,polling:100});
    await reloadApp(p);
    assert.equal(await p.locator('#blockSel').textContent(),'Circuit <A> & B','name survives autosave/reload');
    await p.locator('#blockRename').click();await p.locator('.td-dialog .tdd-in').fill('Cancelled');await p.keyboard.press('Escape');

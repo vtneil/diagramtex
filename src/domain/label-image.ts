@@ -59,19 +59,30 @@ const WEB_FACES: [family: string, italic: boolean, bold: boolean, file: string][
 const WEB_FAMILY = /\b(Garuda|Kinnari|Laksaman)\b/;
 const webData = new Map<string, string | Promise<void>>(); // file → its data: URL ('' when it could not be read)
 const webListeners: (() => void)[] = [];
-/** Calls `listener` once a font a label picture needs has been read: the pictures made before then are made again. */
+/** Calls `listener` once the fonts label pictures need have been read: the pictures made before then are made again. */
 export const onLabelFontsChange = (listener: () => void) => { webListeners.push(listener); };
+// The faces a drawing asks for are read together, and its pictures are made again once, when the last has come: one
+// redraw for each face (a Thai document asks for up to 12) redrew a long document a dozen times in a row, its
+// renderer busy for most of a minute in Chrome.
+let reading = 0, arrived = false;
 function webFace(file: string): string | null {
   const have = webData.get(file);
   if (typeof have === 'string') return have || null;
-  if (!have) webData.set(file, fetch(new URL(`fonts/${file}.woff2`, document.baseURI).href)
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-    .then((blob) => new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); }))
-    .then((url) => {
-      webData.set(file, url);
-      cache.clear(); cachedChars = 0; // pictures made without it
-      for (const listener of webListeners) listener();
-    }, () => { webData.set(file, ''); }));
+  if (!have) {
+    reading++;
+    webData.set(file, fetch(new URL(`fonts/${file}.woff2`, document.baseURI).href)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => new Promise<string>((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob); }))
+      .then((url) => {
+        webData.set(file, url);
+        cache.clear(); cachedChars = 0; // pictures made without it
+        arrived = true;
+      }, () => { webData.set(file, ''); })
+      .finally(() => {
+        // a task later, so faces that come back to back (all queued behind one long redraw) are one change
+        if (--reading === 0) setTimeout(() => { if (reading || !arrived) return; arrived = false; for (const listener of webListeners) listener(); });
+      }));
+  }
   return null;
 }
 /** Starts reading a served font's face for label pictures, as soon as the page has loaded it for text. */

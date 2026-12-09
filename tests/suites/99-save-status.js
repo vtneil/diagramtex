@@ -94,7 +94,9 @@
       const plain = TD.app.projectJson(TD.state.doc);
       await write(plain); await TD.files.link(id, h, plain);
       place('ext1'); const other = TD.app.projectJson(TD.state.doc);
-      TD.app.cmd.undo(); TD.app.cmd.diskWritten(id); TD.app.cmd.writeLinked(id); await wait(50);
+      // writeLinked returns nothing, but a look at the disk waits in the file's queue for the write it started
+      // (platform/filelink.ts): no fixed wait needed
+      TD.app.cmd.undo(); TD.app.cmd.diskWritten(id); TD.app.cmd.writeLinked(id);
       T.eq((await TD.files.diskState(id)).state, 'same', 'linked, nothing changed');
 
       await write(other);
@@ -103,7 +105,11 @@
       T.eq(el.dataset.tone, 'ok', 'and the file counts as saved');
 
       place('loc1'); await write(plain);
-      TD.app.cmd.writeLinked(id); await wait(100);
+      TD.app.cmd.writeLinked(id);
+      // the write finds the change and the top bar says so when they land: polled for up to 5 s (a fixed 100 ms was
+      // too short for a loaded runner)
+      const said = () => /changed on disk/.test(el.querySelector('.save-text').textContent);
+      for (const end = Date.now() + 5000; !(TD.files.conflict(id) && said()) && Date.now() < end;) await wait(20);
       T.ok(TD.files.conflict(id), 'changes here and on disk: autosave stops');
       T.eq(await disk(), plain, 'the file is not written over');
       T.ok(/changed on disk/.test(el.querySelector('.save-text').textContent), 'the top bar says so: ' + el.querySelector('.save-text').textContent);

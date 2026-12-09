@@ -42,16 +42,21 @@ try {
     assert(await b.page.evaluate(()=>!TD.app.outputReady([TD.state.doc.sheet.shapes[0]])),'An element is not exportable while its finished image is still decoding');
     const samples=await b.page.evaluate(async()=>{
      const image=window.__before[0].node,old=window.__before[0].href,samples=[];
+     // the fade seen by the browser itself too: on a busy machine two frames may fall further apart than the fade lasts
+     window.__faded=false;image.addEventListener('transitionrun',e=>{if(e.propertyName==='opacity')window.__faded=true;});
      window.__holdDecode=false;window.__decoders.splice(0).forEach(f=>f());
      let done=false;const ready=TD.math.whenReady().then(()=>{done=true;});
-     do {await new Promise(r=>requestAnimationFrame(r));if(image.getAttribute('href')!==old)samples.push(+getComputedStyle(image).opacity);}while(!done);
+     // until the fade has run to the end, not only until the formulas are ready: on a busy machine it may end after
+     const t0=performance.now();
+     do {await new Promise(r=>requestAnimationFrame(r));if(image.getAttribute('href')!==old)samples.push(+getComputedStyle(image).opacity);}while((!done||!(samples.at(-1)>.99))&&performance.now()-t0<5000);
      await ready;return samples;
     });
+    const faded=await b.page.evaluate(()=>window.__faded);
     assert(samples.length>0);assert(samples.every(v=>v>=.44&&v<=1));
     assert(samples.every((v,i)=>!i||v>=samples[i-1]-.015),'The finished preview must fade upward without flashing back down');
     assert(samples.at(-1)>.99);
     if(reduced)assert(samples.every(v=>v===1),'Reduced motion swaps decoded content without dimming or animation');
-    else assert(samples.some(v=>v>.46&&v<.98),'Normal motion has an intermediate fade, not an abrupt replacement');
+    else assert(faded||samples.some(v=>v>.46&&v<.98),`Normal motion has an intermediate fade, not an abrupt replacement (samples ${samples.map(v=>v.toFixed(2)).join(' ')})`);
     assert.equal(await b.page.locator('#content .math-pending').count(),0);
     assert(!await b.page.locator('#btnExport').isDisabled());
     console.log(`[PASSED] ${browser} → ${target}, reduced-motion=${reduced}: decoded before swap; stable image identity; ${samples.length} monotonic fade samples`);
@@ -71,7 +76,7 @@ try {
    await b.page.waitForFunction(()=>window.__decoders.length>0);
    await b.page.evaluate(async()=>{
     TD.math.set('katex');
-    await Promise.race([TD.math.whenReady(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Cancelled decoding blocked readiness')),2000))]);
+    await Promise.race([TD.math.whenReady(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Cancelled decoding blocked readiness')),5000))]);
     window.__holdDecode=false;window.__decoders.splice(0).forEach(f=>f());
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
    });

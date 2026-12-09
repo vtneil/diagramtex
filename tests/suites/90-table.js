@@ -866,10 +866,19 @@ T.test('table workspace: background maths fills cells by id and a hidden preview
     const out = (o) => host.querySelector(`.tb-outbar [data-o="${o}"]`);
     T.ok(!out('copy').disabled && !out('dl-tex').disabled, 'the LaTeX outputs never wait for the maths');
     T.ok(out('copy-png').disabled && out('dl-svg').disabled && out('dl-png').disabled && out('print').disabled, 'the picture outputs wait for it');
-    await TD.math.whenReady(); await wait(50);
+    // the hidden preview draws 40 ms later: whether its formulae were still to come then depends on the machine (a
+    // fast one has compiled all 36 first, and the preview is drawn whole), so it is checked only when they were
+    await wait(80);
+    const drewPending = !!host.querySelector('.tb-prev .math-pending');
+    // the cells fill a round at a time after the engine is ready: polled for up to 5 s, as a fixed 50 ms was too
+    // short for a loaded runner
+    await TD.math.whenReady();
+    for (const end = Date.now() + 5000; host.querySelector('.tg td .math-pending') && Date.now() < end;) await wait(20);
     T.eq(host.querySelectorAll('.tg td .math-pending').length, 0, 'every cell filled in');
-    T.ok(host.querySelector('.tb-prev .math-pending'), 'the hidden preview was left for later');
-    tab('preview'); await wait(400); await TD.math.whenReady();
+    if (drewPending) T.ok(host.querySelector('.tb-prev .math-pending'), 'the hidden preview was left for later');
+    tab('preview'); await TD.math.whenReady();
+    // the preview redraws at most every 250 ms: polled for up to 5 s rather than a fixed 400 ms
+    for (const end = Date.now() + 5000; (host.querySelector('.tb-prev .math-pending') || host.querySelectorAll('.tb-prev image.svg-label').length < 36) && Date.now() < end;) await wait(20);
     T.eq(host.querySelectorAll('.tb-prev .math-pending').length, 0, 'opening the preview completes it');
     T.ok(host.querySelectorAll('.tb-prev image.svg-label').length >= 36, 'with every formula drawn');
   } finally { tab('preview'); C.setTable(false); await wait(60); TD.math.set(was); await TD.math.whenReady(); }
@@ -890,7 +899,12 @@ T.test('table workspace: a big preview draws its pictures a frame at a time', as
       printWaited ||= host.querySelector('.tb-outbar [data-o="print"]').disabled; requestAnimationFrame(watch); };
     requestAnimationFrame(watch);
     W().importText(Array.from({ length: 40 }, (_, r) => Array.from({ length: 8 }, (_, c) => `$z_{${salt}}^{${r * 8 + c}}$`).join('\t')).join('\n'));
-    await TD.math.whenReady(); await wait(50); done = true;
+    // the deferred pictures are made 10 ms a frame: polled until none is left (or 5 s), as a fixed 50 ms after the
+    // engine was ready could end before the last frame on a loaded runner
+    await TD.math.whenReady();
+    const left = () => host.querySelector('.tb-prev image.svg-label:not([href]), .tb-prev .math-pending') || host.querySelector('.tb-outbar [data-o="print"]').disabled;
+    for (const end = Date.now() + 5000; left() && Date.now() < end;) await wait(20);
+    done = true;
     T.ok(blank > 0, `pictures were left for later frames (${blank} at most, longest frame gap ${Math.round(gap)} ms)`);
     T.ok(printWaited, 'printing waited for them');
     T.eq(host.querySelectorAll('.tb-prev image.svg-label:not([href])').length, 0, 'later frames draw every picture');

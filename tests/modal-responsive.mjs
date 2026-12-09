@@ -40,7 +40,7 @@ try {
       }
       if(width===600 && language==='en')await p.screenshot({path:path.join(artifacts,`${browser}-${kind}.png`)});
       const close=modal.locator(kind==='import'?'#impClose':kind==='code'?'#modalClose':'[data-ce="cancel"]');
-      await close.click();await modal.waitFor({state:'hidden',timeout:1000}).catch(()=>assert.fail('close remains usable: '+context)); // it fades out
+      await close.click();await modal.waitFor({state:'hidden',timeout:5000}).catch(()=>assert.fail('close remains usable: '+context)); // it fades out
      }
     }
    }

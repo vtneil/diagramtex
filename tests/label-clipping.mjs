@@ -10,6 +10,20 @@ import { serve } from './chrome.mjs';
 import { launchBrowser, testBrowsers } from './browser.mjs';
 await prepare();
 const server = await serve(APP_DIR);
+// a picture decoded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later, until
+// `painted` holds, at most 20 times
+async function shoot(page, painted) {
+  for (let tries = 20; ; tries--) {
+    const png = PNG.sync.read(await page.screenshot());
+    if (painted(png) || tries <= 1) return png;
+    await page.evaluate(() => new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 50); }));
+  }
+}
+const spread = png => {
+  let ink = 0, minX = Infinity, maxX = 0;
+  for (let i = 0; i < png.data.length; i += 4) if (png.data[i] < 200) { const x = (i / 4) % png.width; ink++; minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+  return { ink, width: maxX - minX };
+};
 try {
   for (const name of testBrowsers()) {
     const browser = await launchBrowser(name, `http://127.0.0.1:${server.port}/`);
@@ -36,9 +50,10 @@ try {
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
           });
           await settle();
-          const actual = PNG.sync.read(await browser.page.screenshot());
+          const actual = await shoot(browser.page, png => { const s = spread(png); return s.ink > 400 && s.width > bounds.width * 0.65; });
           await browser.page.evaluate(() => {
-            const host = document.querySelector('#clipping-check'), image = host.querySelector('image');
+            // a new element, so a shot shows the new picture or none (and is taken again), not the old one in the new box
+            const host = document.querySelector('#clipping-check'), image = host.querySelector('image').cloneNode();
             const svg = new DOMParser().parseFromString(decodeURIComponent(escape(atob(host.dataset.src.split(',')[1]))), 'image/svg+xml');
             const root = svg.documentElement, w = +root.getAttribute('width'), h = +root.getAttribute('height');
             const margin = 10;
@@ -58,9 +73,10 @@ try {
             image.setAttribute('x', 100 / 6 - margin); image.setAttribute('y', 100 / 6 - margin);
             image.setAttribute('width', w + margin * 2); image.setAttribute('height', h + margin * 2);
             image.setAttribute('href', 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(new XMLSerializer().serializeToString(svg)))));
+            host.querySelector('image').replaceWith(image);
           });
           await settle();
-          const reference = PNG.sync.read(await browser.page.screenshot());
+          const reference = await shoot(browser.page, png => spread(png).ink > 400);
           let lostInk = 0, ink = 0, minX = Infinity, maxX = 0;
           for (let i = 0; i < actual.data.length; i += 4) {
             const x = (i / 4) % actual.width, y = Math.floor(i / 4 / actual.width);

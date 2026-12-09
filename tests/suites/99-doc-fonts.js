@@ -129,19 +129,22 @@
 
   T.test('the circuit editor draws its labels in the block\'s font and size, as the canvas does', async () => {
     const text = { id: 't1', part: 'text', p: [0, -1], text: 'Caption', opts: '' };
-    const family = () => getComputedStyle(document.querySelector('.cz-stage foreignObject .tx')).fontFamily;
+    const label = () => document.querySelector('#czModal:not([hidden]) .cz-stage foreignObject .tx');
+    const family = () => getComputedStyle(label()).fontFamily;
+    // the editor draws its labels when it does: polled for up to 5 s, as a fixed 100 ms was too short for a loaded runner
+    const until = async (f) => { for (const end = Date.now() + 5000; !f() && Date.now() < end;) await new Promise((r) => setTimeout(r, 20)); };
     // Done closes the editor (TD.czEditor.close only takes it out of Quick's dock, and would leave it open)
     const done = () => document.querySelector('#czModal [data-cz="done"]')?.click();
     try {
       TD.czEditor.open({ items: [text], raw: '', size: 'large', font: 'cmss' }, () => {});
-      await new Promise((r) => setTimeout(r, 100));
+      await until(() => label() && /KaTeX_SansSerif/.test(family()));
       T.ok(/KaTeX_SansSerif/.test(family()), 'Computer Modern Sans: ' + family());
-      const big = document.querySelector('.cz-stage foreignObject .tx').style.fontSize;
-      done(); await new Promise((r) => setTimeout(r, 50));
+      const big = label().style.fontSize;
+      done(); await until(() => !label());
       TD.czEditor.open({ items: [text], raw: '' }, () => {});
-      await new Promise((r) => setTimeout(r, 100));
+      await until(() => label() && /KaTeX_Main/.test(family()));
       T.ok(/KaTeX_Main/.test(family()), 'a block with no font: the default: ' + family());
-      T.ok(parseFloat(big) > parseFloat(document.querySelector('.cz-stage foreignObject .tx').style.fontSize), 'large is larger');
+      T.ok(parseFloat(big) > parseFloat(label().style.fontSize), 'large is larger');
     } finally { done(); }
   });
 
@@ -197,12 +200,16 @@
     const t = TD.TYPES.text.create({ x: 100, y: 100 }, TD.state.defaults), shapes = [{ ...t, id: 'a', text: 'สวัสดี' }];
     const kinds = { board: () => TD.app.newDoc('th-board', shapes, null, null, null, 'board'), page: () => TD.app.newDoc('th-page', null, null, null, null, 'page', { shapes }),
       classic: () => TD.app.newDoc('th-classic', null, null, [{ type: 'diagram', shapes }], null, 'classic') };
+    // each step polled for up to 5 s, as fixed 300 ms waits were too short for a loaded runner: the button is enabled
+    // once no maths is pending, the window opens on its click (sets its engine as it does) and closes on Escape
+    const modal = document.querySelector('#modal'), btn = document.querySelector('#btnTikz');
+    const until = async (f) => { for (const end = Date.now() + 5000; !f() && Date.now() < end;) await new Promise((r) => setTimeout(r, 20)); };
     for (const [kind, make] of Object.entries(kinds)) {
-      make(); await new Promise((r) => setTimeout(r, 300));
-      document.querySelector('#btnTikz').click(); await new Promise((r) => setTimeout(r, 300));
+      make(); await TD.math.whenReady(); await until(() => !btn.disabled);
+      btn.click(); await until(() => !modal.hidden);
       const eng = document.querySelector('#tikzEngine');
       if (eng && !eng.closest('[hidden]')) T.eq(eng.value, 'xelatex', kind);
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await new Promise((r) => setTimeout(r, 300));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await until(() => modal.hidden);
     }
   });
 

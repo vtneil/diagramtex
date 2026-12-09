@@ -19,13 +19,16 @@ try {
      TD.app.newDoc('Menus',shapes,null,null,null,'classic');TD.app.setMode('diagram');TD.state.sel=new Set(shapes.map(s=>s.id));TD.app.render();TD.app.renderProps();
     });
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    // Open the genuine shape context handler at the lower-right window edge.
+    // Open the genuine shape context handler at the lower-right window edge. The pointer first leaves where the last
+    // size's menu was: resting over this menu's rows it would open another row's submenu (and hold its own for 300ms)
+    await p.mouse.move(1,1);
     await p.evaluate(()=>{const target=document.querySelector('#content [data-id="menu-0"]');target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:innerWidth-2,clientY:innerHeight-2}));});
     const within=async locator=>{const r=await locator.boundingBox();assert(r && r.x>=5 && r.y>=5 && r.x+r.width<=width-5 && r.y+r.height<=height-5,`${browser}/${width}x${height}: menu stays in viewport: ${JSON.stringify(r)}`);};
     const root=p.locator('#ctxMenu');await within(root);
     for(const action of ['img:copy-svg','a:back','l:bottom','d:v']) {
      const submenu=root.locator(`.sub:has([data-act="${action}"])`), row=submenu.locator('..');
-     await row.scrollIntoViewIfNeeded();await row.hover();await within(submenu);
+     // a submenu opens on the row's pointerenter, or up to 300ms later while the pointer is still on its way to another
+     await row.scrollIntoViewIfNeeded();await row.hover();await submenu.waitFor({state:'visible',timeout:5000});await within(submenu);
      const choice=submenu.locator(`[data-act="${action}"]`);await choice.scrollIntoViewIfNeeded();await choice.hover();assert(await submenu.isVisible(),'submenu remains open while moving into it');
     }
     await p.screenshot({path:path.join(artifacts,`${browser}-${width}.png`)});

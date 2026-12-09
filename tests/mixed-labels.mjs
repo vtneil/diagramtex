@@ -15,13 +15,16 @@ assert.equal(crypto.createHash('sha256').update(JSON.stringify(mixedLabels)).dig
 await prepare();
 const artifacts = fs.mkdtempSync(path.join(os.tmpdir(), 'diagramtex-mixed-labels-'));
 const server = await serve(APP_DIR), results = [];
-function inkWidth(bytes) {
+function inkBox(bytes) {
   const png = PNG.sync.read(bytes); let left = png.width, right = -1, top = png.height, bottom = -1;
   for (let y=0;y<png.height;y++) for(let x=0;x<png.width;x++) {
     const i=(y*png.width+x)*4;
     if(Math.max(...png.data.subarray(i,i+3))>=140)continue;
     left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
   }
+  return { left, right, top, bottom };
+}
+function inkWidth({ left, right, top, bottom }) {
   assert(right>left && bottom>top,'The measured word must actually paint');
   return { width:right-left+1,height:bottom-top+1 };
 }
@@ -95,7 +98,15 @@ try {
           },{zoom,phase});
           const ink=[];
           for(let i=0;i<clips.length;i++){
-            const bytes=await b.page.screenshot({clip:clips[i]});ink.push(inkWidth(bytes));
+            // a picture decoded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later,
+            // until the word shows, at most 20 times
+            let bytes,box;
+            for(let tries=20;;tries--){
+              bytes=await b.page.screenshot({clip:clips[i]});box=inkBox(bytes);
+              if((box.right>box.left&&box.bottom>box.top)||tries<=1)break;
+              await b.page.evaluate(()=>new Promise(r=>{requestAnimationFrame(()=>r());setTimeout(r,50);}));
+            }
+            ink.push(inkWidth(box));
             fs.writeFileSync(path.join(artifacts,`${browser}-${dpr}-${engine}-${zoom}-${phase}-${mixedLabels[i].name}.png`),bytes);
           }
           assert(Math.abs(ink[1].width-ink[2].width)<=2,`${browser}/${dpr}/${engine}/${zoom}/${phase}: repeated words differ only at antialiasing edges: ${JSON.stringify(ink)}`);

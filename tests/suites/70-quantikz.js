@@ -383,8 +383,11 @@ T.test('quantikz editor: label offset sliders update code and preview with undo'
 T.test('quantikz editor: a stick label is maths by default (the palette writes $…$, its box opens as maths and writes $…$ back); one in text stays text', async () => {
   T.ok(/\\lstick\{\$\\ket\{0\}\$\}/.test(TD.QC_DEFAULT), 'the default circuit: ' + TD.QC_DEFAULT);
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // the editor fits its view again on the next frame, and maths still in the queue may change its labels: both waited
+  // for (up to 5 s), as fixed waits of 300 and 400 ms were too short for a loaded runner
+  const settle = async () => { for (const end = Date.now() + 5000; ;) { await TD.math.whenReady(); await frame(); if ((!TD.math.pending && !document.querySelector('#qcModal .math-pending')) || Date.now() > end) return; } };
   TD.qcEditor.open(qc(wrap('\\lstick{$\\ket{0}$} & \\gate{H} \\\\\n\\lstick{in} & ')), () => {});
-  await new Promise((r) => setTimeout(r, 300));
+  await settle();
   const stage = [...document.querySelectorAll('#qcModal svg')].sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return B.width * B.height - A.width * A.height; })[0];
   const code = () => document.querySelector('#qcModal .cz-code textarea').value;
   // the input labels, top to bottom (the leftmost of each wire)
@@ -408,7 +411,7 @@ T.test('quantikz editor: a stick label is maths by default (the palette writes $
     box.value = '\\small \\ket{1}'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();
     T.ok(code().includes('\\lstick{\\small $\\ket{1}$}'), 'written back in $…$, a size switch before it: ' + code());
     await close(box);
-    await new Promise((r) => setTimeout(r, 400)); // (redrawn at the new label's size)
+    await settle(); // (redrawn at the new label's size)
     box = await open(sticks()[1]);
     T.ok(box && box.value === 'in', 'a stick in text opens as its text: ' + box?.value);
     box.value = 'end'; box.dispatchEvent(new Event('input', { bubbles: true })); await frame();

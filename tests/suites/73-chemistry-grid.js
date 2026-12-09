@@ -2,7 +2,8 @@ T.test('chemistry grid: shared icon selector, matching isometric spacing and vis
   const key = 'diagramtex.cf.grid', previous = localStorage.getItem(key), oldChoice = localStorage.getItem('diagramtex.cf.gridChoice');
   const source = '\\chemfig{-[:30]-[:-30]-[:30]}';
   let saved = false;
-  localStorage.removeItem(key);
+  // both remembered choices cleared, so the default doesn't depend on a test before (each open reads only these)
+  localStorage.removeItem(key); localStorage.removeItem('diagramtex.cf.gridChoice');
   const open = () => TD.chemEditor.open({ src: source }, () => { saved = true; });
   const root = () => document.querySelector('#cfModal'), q = s => root().querySelector(s);
   const choose = mode => q(`[data-grid-style="${mode}"]`).click();

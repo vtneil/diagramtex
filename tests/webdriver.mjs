@@ -268,7 +268,9 @@ export async function launch(engine, options = {}) {
   // button held (in every event's buttons, and in its pointer capture) until it's closed. Tests ask leftButtonOnly
   // and use a left-button gesture there instead. Safari's driver releases each button as it should.
   browser.leftButtonOnly = engine === 'webkit' && !/safari/i.test(String((await driver.getCapabilities()).get('browserName') || ''));
-  await driver.manage().setTimeouts({ script: 600000, pageLoad: 30000, implicit: 0 });
+  // in-page jobs are waited for in short slices (SLICE), so a script that runs 2 minutes means a stuck page: it fails
+  // then, instead of holding every later command for 10 minutes
+  await driver.manage().setTimeouts({ script: 120000, pageLoad: 30000, implicit: 0 });
   browser.spare = await driver.getWindowHandle();
   browser.current = browser.spare;
   return browser;
@@ -597,6 +599,8 @@ export class Page extends EventEmitter {
       catch (error) {
         this._replies.unshift(...replies);
         if (/unload|navigat|detached|context was destroyed|document.*(changed|gone)|no such (frame|window)|stale/i.test(String(error.message))) return { lost: true };
+        // a browser that stopped answering (Chrome's "Timed out receiving message from renderer") says which test it was in
+        if (this.currentTest && !String(error.message).includes('(during ')) error.message += ` (during ${this.currentTest})`;
         throw error;
       }
       const result = JSON.parse(text);
@@ -614,6 +618,7 @@ export class Page extends EventEmitter {
     if (result.href) this._url = result.href;
     for (const e of result.events || []) {
       if (e.t === 'console') this.emit('console', new ConsoleMessage(e.type, e.text));
+      else if (e.t === 'test') this.currentTest = e.name; // tests/lib.js: the shared test now running
       else if (e.t === 'pageerror') {
         // the test that was running (window.__testName, set by tests/lib.js and tests/browser-ui.mjs), so a report names it
         const during = e.test ? ` (during ${e.test})` : '';
@@ -666,12 +671,16 @@ export class Page extends EventEmitter {
   async waitForFunction(fn, arg, { timeout, polling = 'raf' } = {}) {
     const ms = timeout ?? this._timeout;
     const call = typeof fn === 'function' ? `() => (${functionCode(fn)})(${argCode(arg)})` : `() => (${fn}\n)`;
+    // one deadline, however many navigations restart the wait (a page that kept navigating waited for ever)
+    const end = ms ? Date.now() + ms : 0;
     for (;;) {
+      const left = end ? Math.max(1, end - Date.now()) : 0;
       try {
-        const value = await this.run(`() => __wd$W.poll(${call}, ${JSON.stringify(polling)}, ${ms || 1e9})`, { timeout: ms, what: 'page.waitForFunction' });
+        const value = await this.run(`() => __wd$W.poll(${call}, ${JSON.stringify(polling)}, ${left || 1e9})`, { timeout: left, what: 'page.waitForFunction' });
         return { jsonValue: async () => value, dispose: async () => {}, value };
       } catch (e) {
-        if (/Execution context was destroyed/.test(e.message)) { await sleep(50); continue; } // a navigation: wait in the new page
+        if (/Execution context was destroyed/.test(e.message) && (!end || Date.now() < end)) { await sleep(50); continue; } // a navigation: wait in the new page
+        if (/Execution context was destroyed/.test(e.message)) throw new TimeoutError(`page.waitForFunction: timeout ${ms}ms exceeded (the page kept navigating)`);
         if (/Timeout/.test(e.message)) throw new TimeoutError(e.message);
         throw e;
       }
@@ -700,20 +709,28 @@ export class Page extends EventEmitter {
         { width, height, deviceScaleFactor: dpr, mobile: false, screenWidth: width, screenHeight: height }));
       return;
     }
+    // The window is sized so the page gets the size asked for. Its frame (window minus page) is read with the page's size
+    // in one go, and after each resize the page's size is waited for until it holds still: WebKitGTK resizes a window
+    // after the command returns, and a page size read before then counted the change twice (a window of minus 600 px,
+    // "Invalid width value", on CI).
+    const measure = (d) => d.executeScript('return [innerWidth, innerHeight, outerWidth, devicePixelRatio]');
     let inner;
-    for (let i = 0; i < 5; i++) {
-      inner = await this.exec((d) => d.executeScript('return [innerWidth, innerHeight, outerWidth, devicePixelRatio]'));
+    for (let i = 0; i < 6; i++) {
+      inner = await this.exec(measure);
       if (inner[0] === width && inner[1] === height) break;
+      const before = inner;
       await this.exec(async (d) => {
         const rect = await d.manage().window().getRect();
-        const k = inner[2] ? rect.width / inner[2] : 1; // window units per CSS pixel
-        const w = Math.round(rect.width + (width - inner[0]) * k), h = Math.round(rect.height + (height - inner[1]) * k);
-        // read while the page or window was still settling (WebKitGTK on CI), the sizes can disagree and give a size
-        // the driver refuses ("Invalid width value"): wait and measure again
-        if (!(w > 0 && h > 0)) { this.browser.warn(`window ${JSON.stringify(rect)} with page ${inner.join('×')}: measuring again`); await new Promise((r) => setTimeout(r, 200)); return; }
-        try { await d.manage().window().setRect({ x: i ? rect.x : 0, y: i ? rect.y : 0, width: w, height: h }); }
-        catch (e) { if (e.name !== 'InvalidArgumentError' || i === 4) throw e; this.browser.warn(`window ${w}×${h} refused (${e.message}): measuring again`); await new Promise((r) => setTimeout(r, 200)); }
+        const k = before[2] ? rect.width / before[2] : 1; // window units per CSS pixel
+        const w = Math.round(rect.width + (width - before[0]) * k), h = Math.round(rect.height + (height - before[1]) * k);
+        if (!(w > 0 && h > 0)) { this.browser.warn(`window ${JSON.stringify(rect)} with page ${before.join('×')}: measuring again`); return; }
+        await d.manage().window().setRect({ x: i ? rect.x : 0, y: i ? rect.y : 0, width: w, height: h });
       });
+      for (let last = '', end = Date.now() + 2000; Date.now() < end;) {
+        const now = await this.exec(measure), key = now.slice(0, 2).join('×');
+        if (key === last && key !== before.slice(0, 2).join('×')) break;
+        last = key; await sleep(50);
+      }
     }
     if (inner[0] !== width || inner[1] !== height) this.browser.warn(`viewport ${width}×${height} asked, got ${inner[0]}×${inner[1]} (the screen may be too small)`);
     if (inner[3] !== dpr) this.browser.warn(`draws at devicePixelRatio ${inner[3]}; the test asked for ${dpr}`);
@@ -825,12 +842,17 @@ class Mouse {
       return a;
     });
   }
+  /** let go of every button and key a failed test left held (tests/browser-ui.mjs recover) */
+  async releaseAll() {
+    if (this.middleHeld) await this.up({ button: 'middle' }).catch(() => {});
+    await this.page.exec((d) => d.actions().clear()).catch(() => {});
+  }
   async down({ button = 'left' } = {}) {
-    if (button === 'middle' && this.cdpMiddle()) { this.middleHeld = true; await this.cdpMouse('mousePressed', this.x, this.y, 4); return; }
+    if (button === 'middle' && this.cdpMiddle()) { await this.cdpMouse('mousePressed', this.x, this.y, 4); this.middleHeld = true; return; }
     await this.perform((a) => a.press(BUTTONS[button]));
   }
   async up({ button = 'left' } = {}) {
-    if (button === 'middle' && this.cdpMiddle()) { this.middleHeld = false; await this.cdpMouse('mouseReleased', this.x, this.y, 0); return; }
+    if (button === 'middle' && this.cdpMiddle()) { try { await this.cdpMouse('mouseReleased', this.x, this.y, 0); } finally { this.middleHeld = false; } return; }
     await this.perform((a) => a.release(BUTTONS[button]));
   }
   async click(x, y, { button = 'left', clickCount = 1, delay = 0, modifiers = [] } = {}) {

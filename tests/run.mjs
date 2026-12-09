@@ -158,6 +158,10 @@ if (logs.length) console.log('page errors:\n  ' + logs.join('\n  '));
 if (warnings.length) console.log(`page warnings (${warnings.length}, not failures):\n  ` + [...new Set(warnings)].join('\n  '));
 // golden files no test produced (only known after an unfiltered run)
 const orphans = filter || browsers.length < 2 ? [] : walk(GOLD).map((f) => path.relative(GOLD, f)).filter((f) => !path.basename(f).startsWith('.') && !referenced.has(path.normalize(f)));
+// a test that takes this long holds the browser for all of it: a slower runner can pass chromedriver's 30 s with no
+// answer from the page (the smart-import dialog took 48 s in Chrome, a font redraw repeated a dozen times)
+const slow = results.filter((r) => r.ms > 10000).sort((a, b) => b.ms - a.ms);
+if (slow.length) console.log(`slow tests (over 10 s, not failures):\n  ${slow.map((r) => `${r.name} (${r.ms} ms)`).join('\n  ')}`);
 if (orphans.length) console.log(`golden files no test refers to (delete them if they are stale):\n  ${orphans.join('\n  ')}`);
 console.log(`\n${results.length - fail}/${results.length} passed · ${golds} golden files${updated ? ` (${updated} written)` : ''} · ${NOTEX ? 'compiles skipped' : `${texJobs.length} compiles (${texRes.filter((x) => x.cached).length} cached)`}`);
 process.exit(fail || logs.length ? 1 : 0);

@@ -26,8 +26,11 @@ T.test('copy image: copies and saves the selection only', async () => {
   const writes = [], saved = [];
   try {
     Object.defineProperty(navigator.clipboard, 'write', { configurable: true, value: async (items) => { writes.push(items); } });
-    URL.createObjectURL = (blob) => { saved.push(blob); return 'blob:x'; };
-    HTMLAnchorElement.prototype.click = function () { saved[saved.length - 1].fileName = this.download; };
+    // every blob gets its real address, and only the one a download link is clicked for is kept: label pictures drawn
+    // meanwhile (platform/svg-label-resources.ts) are SVG blobs too, and a fake address for them stayed cached
+    const blobs = new Map();
+    URL.createObjectURL = (blob) => { const u = url.call(URL, blob); blobs.set(u, blob); return u; };
+    HTMLAnchorElement.prototype.click = function () { const b = blobs.get(this.href); if (b) { b.fileName = this.download; saved.push(b); } };
 
     ctxClick('img:copy-svg'); await until(() => writes.length);
     const svg = await blobText(await writes[0][0].getType('text/plain'));

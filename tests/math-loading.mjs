@@ -169,12 +169,19 @@ try {
       assert.equal(await b.page.locator('#docview .math-pending').count(), 0);
       // Cancelling midway through staged Document publication must also cancel
       // its animation frame and let the new engine's readiness promise finish.
-      await b.page.evaluate(() => {
+      await b.page.evaluate(async () => {
         TD.math.set('katex');
         TD.app.newDoc('Cancel staged document', null, null, Array.from({ length: 30 }, () => ({ type: 'text', text: 'Repeated $x_{987654}$.' })), { title: false }, 'classic');
+        await TD.math.whenReady(); window.__hold = true;
       });
       await b.page.locator('#engineBox [data-engine="temml"]').click();
-      await b.page.waitForFunction(() => [...document.querySelectorAll('#docview [data-math-pending]')].some(e => e.getAttribute('data-math-pending').split(',').some(id => !TD.math.hasPendingJob(+id))));
+      await b.page.waitForFunction(() => window.__held.length > 0);
+      // the worker's answer is let through by the wait itself: published four blocks a frame, the staged state lasts a
+      // few frames, less than a WebDriver round trip on a loaded runner
+      await b.page.waitForFunction(() => {
+        if (window.__hold) { window.__hold = false; window.__held.splice(0).forEach(f => f()); }
+        return [...document.querySelectorAll('#docview [data-math-pending]')].some(e => e.getAttribute('data-math-pending').split(',').some(id => !TD.math.hasPendingJob(+id)));
+      });
       await b.page.locator('#engineBox [data-engine="katex"]').click();
       await b.page.evaluate(() => TD.math.whenReady());
       assert.equal(await b.page.locator('#docview .math-pending').count(), 0, 'Cancelled staged views cannot leave stale loading treatments');

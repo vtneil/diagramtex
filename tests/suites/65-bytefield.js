@@ -1,6 +1,9 @@
 // Bit fields (js/bytefield.js): bytefield code read into items that keep their text, drawn to the package's
 // measurements (bytefield.sty 2.9 under pdflatex, 10pt), exported unchanged and read back on import.
 const BF = TD.bytefield;
+// an editor fits its view on opening and again on the next frame (its open()); a timer can run before that frame on a
+// loaded runner, so the coordinates read after it wait for the frame too
+const fitted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 const near = (a, b, tol, msg) => T.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
 const bf = (src) => ({ type: 'bytefield', x: 0, y: 0, src, color: '#000000' });
 const L = (src) => BF.layout(bf(src));
@@ -196,7 +199,7 @@ T.test('bytefield editor: ⌘A selects every row with fields; dragging from a fi
   const src = '\\begin{bytefield}{16}\n  \\bitheader{0-15} \\\\\n  \\bitbox{8}{A} & \\bitbox{8}{B} \\\\\n  \\wordbox{2}{C} \\\\\n  \\bitbox{16}{D} \\\\\n  \\bitbox{16}{E}\n\\end{bytefield}';
   let got = null;
   ED.open(bf(src), (r) => { got = r; });
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const E = ED._state(), svg = document.querySelector('#bfModal .bf-svg'), R = svg.getBoundingClientRect();
   // Synthetic PointerEvents have no active native pointer to capture in Gecko.
   const capture = svg.setPointerCapture; svg.setPointerCapture = () => {};
@@ -341,7 +344,7 @@ T.test('bytefield editor: a bit header goes over any row, numbered on; bit label
   // the manual's multi-line register, before its second header
   const src = '\\begin{bytefield}[endianness=big,bitwidth=2em]{16}\n  \\bitheader{0-15} \\\\\n  \\bitbox{1}{\\tiny Enable} & \\bitbox{7}{Reserved} & \\bitbox{8}{Bus} \\\\\n  \\bitbox{5}{Device} & \\bitbox{3}{Function} & \\bitbox{6}{Register} & \\bitbox{2}{00}\n\\end{bytefield}';
   ED.open(bf(src), () => {});
-  await new Promise((r) => setTimeout(r, 50));
+  await new Promise((r) => setTimeout(r, 50)); await fitted();
   const E = ED._state(), svg = document.querySelector('#bfModal .bf-svg'), R = svg.getBoundingClientRect();
   const code = () => document.querySelector('#bfModal .cz-code textarea').value;
   const key = (k, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...o }));

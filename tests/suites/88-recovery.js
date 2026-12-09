@@ -247,16 +247,18 @@
       // what an older version sends: { k, v } and no version
       old.postMessage({ k: key, v: JSON.stringify({ kind: 'classic', name: 'from the old tab', blocks: [] }) });
       old.postMessage({ k: 'diagramtex.rec.' + id, v: JSON.stringify([copy(1000, 7)]) });
-      await new Promise((r) => setTimeout(r, 300));
+      // the messages arrive and the database writes land when they do: each polled for up to 5 s (fixed waits of
+      // 300 and 200 ms were too short for a loaded runner)
+      for (const end = Date.now() + 5000; !(get(key)?.name === 'from the old tab' && TD.app.recovery.list(id).length) && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
       T.eq(get(key)?.name, 'from the old tab', 'this tab has it');
       T.eq(TD.app.recovery.list(id).map((c) => c.taken), [1000], 'and its copy');
-      await new Promise((r) => setTimeout(r, 200));
       const db = await new Promise((res) => { const r = indexedDB.open('diagramtex'); r.onsuccess = () => res(r.result); });
       try {
-        const v = await new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get(key); r.onsuccess = () => res(r.result); });
-        T.eq(JSON.parse(v).name, 'from the old tab', 'written to the database for it');
-        const c = await new Promise((res) => { const r = db.transaction('rec').objectStore('rec').get([id, 1000]); r.onsuccess = () => res(r.result); });
-        T.ok(!!c, 'its copy too');
+        const read = () => new Promise((res) => { const tx = db.transaction(['kv', 'rec']), out = {}; tx.objectStore('kv').get(key).onsuccess = (e) => { out.v = e.target.result; }; tx.objectStore('rec').get([id, 1000]).onsuccess = (e) => { out.c = e.target.result; }; tx.oncomplete = () => res(out); });
+        let got = await read();
+        for (const end = Date.now() + 5000; !(got.v && got.c) && Date.now() < end; got = await read()) await new Promise((r) => setTimeout(r, 50));
+        T.eq(JSON.parse(got.v).name, 'from the old tab', 'written to the database for it');
+        T.ok(!!got.c, 'its copy too');
       } finally { db.close(); }
     } finally { old.close(); TD.docStore.del(key); TD.app.recovery.forget(id); }
   });
@@ -271,7 +273,8 @@
     const other = new BroadcastChannel('diagramtex.store');
     try {
       other.postMessage({ k: key, v: JSON.stringify(theirs), ver: 2 });
-      await new Promise((r) => setTimeout(r, 300));
+      // delivered when it is: polled for up to 5 s, as a fixed 300 ms was too short for a loaded runner
+      for (const end = Date.now() + 5000; TD.state.doc.shapes[1]?.x !== 22 && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
     } finally { other.close(); }
     T.eq(TD.state.doc.shapes.map((s) => s.x), [11, 22], 'merged');
     const c = R.list(id)[0];
@@ -416,7 +419,8 @@
       const row = document.querySelector('#docList [data-folder="Fold"]');
       row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 50, clientY: 50 }));
       document.querySelector('[data-act="doc:delfolder"]').click();
-      await new Promise(r => setTimeout(r, 20));
+      // the delete is async: polled for up to 5 s, as a fixed 20 ms could end before it did
+      for (const end = Date.now() + 5000; !(inBin(a) && inBin(b)) && Date.now() < end;) await new Promise(r => setTimeout(r, 20));
     } finally { TD.confirm = confirm; }
     T.eq(asked, 0, 'no question first');
     T.ok(inBin(a) && inBin(b), 'both in the bin'); T.ok(TD.state.docId !== b);

@@ -28,6 +28,20 @@ function missing(a, b) {
   assert(total > 5, 'Labels must actually paint; ink=' + total);
   return { unmatched, total };
 }
+// a picture decoded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later, until
+// it has ink, at most 20 times
+function inked(png) {
+  let n = 0;
+  for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) if (ink(png, x, y) && ++n > 5) return true;
+  return false;
+}
+async function shoot(page, locator) {
+  for (let tries = 20; ; tries--) {
+    const png = PNG.sync.read(await locator.screenshot());
+    if (inked(png) || tries <= 1) return png;
+    await page.evaluate(() => new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 50); }));
+  }
+}
 try {
   for (const name of testBrowsers()) {
     const b = await launchBrowser(name, `http://127.0.0.1:${server.port}/`);
@@ -71,13 +85,13 @@ try {
           window.__vectorLabel = document.importNode(exported, true);
           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         }, { engine, zoom, angle, candidate: args.includes('--html-image-experiment'), blob: args.includes('--blob-image-experiment') });
-        const live = PNG.sync.read(await b.page.locator('#display-check > svg').screenshot());
+        const live = await shoot(b.page, b.page.locator('#display-check > svg'));
         await b.page.evaluate(async () => {
           document.querySelector('#display-check .svg-label').replaceWith(window.__vectorLabel);
           const image = new Image(); image.src = window.__vectorLabel.getAttribute('href'); await image.decode();
           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         });
-        const vector = PNG.sync.read(await b.page.locator('#display-check > svg').screenshot());
+        const vector = await shoot(b.page, b.page.locator('#display-check > svg'));
         const differences = [missing(live, vector), missing(vector, live)];
         const passed = differences.every(d => d.unmatched <= Math.max(3, d.total * .015));
         if (!passed) {

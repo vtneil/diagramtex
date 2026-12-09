@@ -85,9 +85,12 @@ T.test('migration: a focused number field keeps its typed text through live upda
   tilt.value = '-30'; tilt.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}));
   T.ok(/tilt=-30\b/.test(shape.src), 'negative angle kept its sign');
   // A value the application rejected (no model change) is replaced by the model's once focus leaves.
-  // (Headless Chrome has no window focus, so blur is dispatched by hand.)
-  radius.focus(); radius.value = '7'; radius.blur(); radius.dispatchEvent(new FocusEvent('blur'));
-  await new Promise(r => setTimeout(r, 10));
+  // (Headless Chrome has no window focus, so blur() moves focus without the event: it is dispatched by hand then, and
+  // only then, so the field hears one. The field writes on a timer after it: polled for up to 2 s.)
+  radius.focus(); radius.value = '7';
+  let blurred = false; radius.addEventListener('blur', () => { blurred = true; }, { once: true });
+  radius.blur(); if (!blurred) radius.dispatchEvent(new FocusEvent('blur'));
+  for (const end = Date.now() + 2000; radius.value !== '0.5' && Date.now() < end;) await new Promise(r => setTimeout(r, 10));
   T.eq(radius.value, '0.5', 'shows the model after blur');
 });
 T.test('migration: Svelte state rows, colour fields and ball actions use existing domain commands', () => {

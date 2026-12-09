@@ -16,15 +16,19 @@
     try {
       await wait();
       const nm = host.querySelector('.nm');
-      over(nm); await wait(900);
+      // the first tip comes after 800 ms: polled, as a fixed wait 100 ms past it was too close for a stalled runner
+      over(nm);
+      for (const end = Date.now() + 3000; !tip() && Date.now() < end;) await wait(20);
       T.ok(tip(), 'a tip shows');
       T.eq(tip().textContent, 'Diagram of the timing between the clock and the data bus', 'the full name');
-      out(nm); await wait(50);
+      // the tip shows and hides at once (tip-layer flushes), and the next hover within 400 ms of a hide shows at once:
+      // each leave and next hover are in one task, as a stall of 350 ms between them sent the tip back to its delay
+      out(nm);
       T.ok(!tip(), 'gone when the pointer leaves');
-      over(host.querySelector('.row i')); await wait(50);
+      over(host.querySelector('.row i'));
       T.eq(tip()?.textContent, 'Diagram of the timing between the clock and the data bus', 'from the row\'s icon too');
-      out(host.querySelector('.row i')); await wait(50);
-      over(host.querySelector('.b')); await wait(50);
+      out(host.querySelector('.row i'));
+      over(host.querySelector('.b'));
       T.eq(tip()?.querySelector('.td-tip-sub')?.textContent, 'Open it', 'a control\'s own tip goes under the name');
       T.ok(tip().textContent.startsWith('A rather long button name'), 'the name first');
       out(host.querySelector('.b')); await wait(900);

@@ -9,6 +9,7 @@
   const show = (v) => { try { return JSON.stringify(v); } catch (e) { return String(v); } };
   const T = (window.T = {
     fixtures: {},
+    TEST_TIMEOUT: 120000,
     test(name, fn) { tests.push({ name, fn }); },
     ok(c, msg) { if (!c) throw new Error(msg || 'expected a true value'); },
     eq(a, b, msg) {
@@ -49,8 +50,14 @@
       for (const t of tests) {
         if (filter && !t.name.includes(filter)) continue;
         cur = { name: t.name, ok: true, err: null, goldens: [], tex: [] }; window.__testName = t.name;
+        // Node hears each test start (tests/webdriver.mjs), so a browser that stops answering names the test it was in
+        window.__wd?.push?.({ t: 'test', name: t.name });
         const t0 = performance.now();
-        try { await t.fn(); } catch (e) { cur.ok = false; cur.err = e?.stack ? (e.stack.includes(e.message) ? e.stack : `${e.name}: ${e.message}\n${e.stack}`) : String(e); }
+        // a test that never settles fails by name after 2 minutes, instead of holding the run until the job's timeout
+        let timer;
+        const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${T.TEST_TIMEOUT / 1000} s`)), T.TEST_TIMEOUT); });
+        try { await Promise.race([t.fn(), limit]); } catch (e) { cur.ok = false; cur.err = e?.stack ? (e.stack.includes(e.message) ? e.stack : `${e.name}: ${e.message}\n${e.stack}`) : String(e); }
+        finally { clearTimeout(timer); }
         cur.ms = Math.round(performance.now() - t0);
         out.push(cur);
       }

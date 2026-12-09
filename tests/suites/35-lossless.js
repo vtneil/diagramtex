@@ -61,7 +61,7 @@ T.test('import: unbalanced input ends quickly', () => {
   for (const c of cases) {
     const t0 = Date.now();
     try { TD.importLatex(c); } catch (e) { /* an error is fine, a hang is not */ }
-    T.ok(Date.now() - t0 < 2000, 'slow on: ' + c.split('\n')[1]);
+    T.ok(Date.now() - t0 < 10000, 'slow on: ' + c.split('\n')[1]);
   }
 });
 

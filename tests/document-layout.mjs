@@ -35,6 +35,16 @@ try {
           };
         });
       };
+      // after a resize the fitted scale and the narrow layout come from a ResizeObserver chain, which can take more than
+      // two frames on a loaded runner: read until two readings agree (and `ready` holds), for at most 5 s
+      const settled = async (read, ready = () => true) => {
+        const end = Date.now() + 5000;
+        for (let last = null; ;) {
+          const now = await read();
+          if ((ready(now) && JSON.stringify(now) === JSON.stringify(last)) || Date.now() > end) return now;
+          last = now;
+        }
+      };
       const scrollbar = await page.evaluate(() => {
         const root = document.querySelector('#docview'), panel = document.querySelector('#rightCol');
         const gutter = Math.max(16, root.offsetWidth - root.clientWidth);
@@ -77,7 +87,7 @@ try {
       // Fit changes only the displayed scale when the viewport gets narrower.
       await page.locator('#docview [data-zoom="fit"]').click();
       await page.setViewportSize({ width: 1200, height: 850 });
-      const resized = await measure();
+      const resized = await settled(measure);
       assert.equal(resized.lines, initial.lines, `${name}: resizing cannot rewrap the paper`);
       resized.breaks.forEach((top, i) => assert(Math.abs(top - initial.breaks[i]) < 2, `${name}: divider moved on resize`));
       await page.locator('#docview [data-zoom="1"]').click();
@@ -122,11 +132,11 @@ try {
       // toolbar's room for focus rings stays inside the view's 1px of right padding.
       await page.setViewportSize({ width: 900, height: 850 });
       await page.locator('#docview [data-zoom="fit"]').click();
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const sideways = await page.evaluate(() => {
+      const sideways = await settled(() => page.evaluate(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const root = document.querySelector('#docview');
         return { narrow: document.body.classList.contains('doc-narrow'), extra: root.scrollWidth - root.clientWidth };
-      });
+      }), now => now.narrow);
       assert.deepEqual(sideways, { narrow: true, extra: 0 }, `${name}: the fitted narrow document view cannot scroll sideways`);
       await page.emulateMedia({ media: 'print' });
       const print = await page.evaluate(() => ({

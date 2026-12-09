@@ -384,7 +384,19 @@ and the same rejection outside that scope still fail the run. Page exceptions
 remain fatal. `tests/console-errors.test.mjs` verifies those boundaries and runs
 with the shared suite. This changes test reporting only; the app's CSP is unchanged.
 A page exception names the test that was running when it was thrown, `(during …)`
-(`window.__testName`, set by `tests/lib.js` and `tests/browser-ui.mjs`).
+(`window.__testName`, set by `tests/lib.js` and `tests/browser-ui.mjs`). So does a
+WebDriver command that fails, such as Chrome's "Timed out receiving message from
+renderer" when the page has been busy for 30 s: each shared test reports its start
+to Node as it begins. A shared test that never settles fails by name after 2 minutes
+(`T.TEST_TIMEOUT`), and a script that runs 2 minutes fails instead of holding later
+commands for 10. Tests over 10 s are listed at the end as **slow tests**. They are not
+failures, but they are the ones a slower CI runner can push past chromedriver's 30 s.
+
+Waiting for a condition beats waiting for a time. A fixed sleep followed by a single
+read, a fixed number of frames after a resize, or a wall-clock budget under a few
+seconds passes on a fast machine and fails now and then on a loaded runner. Poll for
+what the test needs, with a deadline, and keep budgets that guard against hangs
+generous.
 
 ### Mixed math/prose vector labels and LaTeX reference
 

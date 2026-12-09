@@ -372,11 +372,14 @@ T.test('physics: dragging a handle writes only its own option, and snaps', () =>
 
 // ---------------------------------------------------------------- editor
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+// an editor fits its view on opening and again on the next frame (its open()); a timer can run before that frame on a
+// loaded runner, so the coordinates read after it wait for the frame too
+const fitted = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 T.test('physics editor: places, selects, edits, undoes and applies; Done returns the source', async () => {
   const root = document.getElementById('phyModal'), code = root.querySelector('.cz-code textarea');
   let out = null;
   TD.physicsEditor.open({ src: P.domains.optics.example }, (r) => { out = r; });
-  await tick(30);
+  await tick(30); await fitted();
   try {
     T.ok(!root.hidden, 'opens');
     T.eq(code.value, P.domains.optics.example);
@@ -452,7 +455,7 @@ T.test('physics: a \\shape line holds a main-editor shape: drawn, in the bounds 
 T.test('physics editor: draws a rectangle and text with the main tools; marquee selects, moves and deletes several', async () => {
   const root = document.getElementById('phyModal'), code = root.querySelector('.cz-code textarea');
   TD.physicsEditor.open({ src: '\\physics{optics}\n\\lens[f=2](0)' }, () => {});
-  await tick(30);
+  await tick(30); await fitted();
   try {
     T.ok(/not LaTeX/.test(root.querySelector('.cz-code-note').textContent), 'the source says it is custom syntax');
     const svg = root.querySelector('.phy-svg'), r = svg.getBoundingClientRect();

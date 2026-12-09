@@ -4,9 +4,12 @@ T.test('LaTeX view: brackets coloured by depth, escaped braces left plain, a par
   TD.app.newDoc(); TD.app.setMode('diagram');
   TD.state.doc.shapes.push(T.make('text', { set: { text: '$x^{{{1}2}3}$' } }), T.make('text', { y: 2, set: { text: '$\\{a\\}$' } }));
   TD.app.render();
+  // the LaTeX window opens only once no maths is pending (outputAllowed), and its lines are polled for up to 5 s: a
+  // fixed 300 ms was too short for a loaded runner
+  await TD.math.whenReady();
   TD.app.cmd.runCmd('tikz');
-  await new Promise((r) => setTimeout(r, 300));
   const view = document.querySelector('#tikzOut');
+  for (const end = Date.now() + 5000; ![...view.querySelectorAll('.cl')].some((l) => l.textContent.includes('{{{1}2}3}') && l.querySelector('[class^="tx-b"]')) && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
   try {
     const at = (el, node) => { const r = document.createRange(); r.setStart(el, 0); r.setStart(el, 0); r.setEnd(node, 0); return r.toString().length; };
     const marksIn = (needle) => {

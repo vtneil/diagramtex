@@ -43,6 +43,10 @@ const EMBEDDED = async () => {
   await w().TD.ready;
   // its fonts too: leaving the page mid-download is logged as a failed font in Firefox
   await w().document.fonts.ready;
+  // and its formulas, then a frame: the app keeps its own copy of the drafts and stores it again whenever the editor
+  // changes (as when it measures labels that have just become ready), over anything the test wrote there before
+  await w().TD.math.whenReady();
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 // in the embedded app: what shows, and the Quick drafts of `type`
 const EMBED_STATE = async (type) => {

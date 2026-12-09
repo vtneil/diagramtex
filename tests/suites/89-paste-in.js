@@ -8,8 +8,9 @@ const canvasBlob = (type, w = 40, h = 20, alpha = false) => new Promise((res) =>
 });
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60"><rect x="5" y="5" width="110" height="50" rx="8" fill="#e8f0ff" stroke="#2050a0" stroke-width="3"/><circle cx="60" cy="30" r="14" fill="#c03030"/></svg>';
 const board = (name) => { TD.app.newDoc(name, null, null, null, null, 'board'); TD.app.render(); };
+// a field an earlier test left focused would take the copy and paste keys: blurred (the body takes no focus() of its own)
 const pasteEvent = (dt) => {
-  document.body.focus();
+  document.activeElement?.blur();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', metaKey: true, ctrlKey: true, bubbles: true }));
   document.dispatchEvent(T.clipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
 };
@@ -18,7 +19,7 @@ const pasteEvent = (dt) => {
 const copiedOutside = async () => {
   const real = navigator.clipboard.writeText;
   navigator.clipboard.writeText = () => Promise.resolve();
-  try { TD.app.newDoc('Copied', [T.make('rect')], null, null, null, 'board'); TD.state.sel = new Set(); document.body.focus(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, ctrlKey: true, bubbles: true })); await new Promise((r) => setTimeout(r, 0)); }
+  try { TD.app.newDoc('Copied', [T.make('rect')], null, null, null, 'board'); TD.state.sel = new Set(); document.activeElement?.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, ctrlKey: true, bubbles: true })); await new Promise((r) => setTimeout(r, 0)); }
   finally { navigator.clipboard.writeText = real; }
 };
 const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -187,7 +188,7 @@ T.test('paste in: a copy made in the app pastes its shapes, not its code; other 
   board('Paste own');
   const r = T.make('rect'), e = T.make('ellipse', { x: 3 });
   TD.state.doc.shapes.push(r, e); TD.state.sel = new Set([r.id, e.id]); TD.app.render();
-  document.body.focus();
+  document.activeElement?.blur();
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, ctrlKey: true, bubbles: true }));
   const code = JSON.parse(localStorage.getItem('diagramtex.clip')).code;
   T.ok(code && code.includes('rectangle'), 'the copy keeps its code');

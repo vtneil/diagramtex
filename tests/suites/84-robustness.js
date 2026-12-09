@@ -1,6 +1,7 @@
 // Robustness: hostile input to the domain parsers returns quickly (no hang, no exponential regex, no stack
-// overflow, no Object.prototype key crash), and a 0 typed for a numeric option stays 0.
-const quick = (name, fn, ms = 500) => {
+// overflow, no Object.prototype key crash), and a 0 typed for a numeric option stays 0. The budgets guard
+// against a hang, not speed, so they are generous: a loaded CI runner took 959 ms on a 50k case in WebKit.
+const quick = (name, fn, ms = 2000) => {
   const t0 = performance.now();
   let r;
   try { r = fn(); } catch (e) { throw new Error(`${name} threw: ${(e && e.message) || e}`); }
@@ -41,7 +42,7 @@ T.test('robustness: tikz import regexes, loops, macros and arcs', () => {
   quick('macro doubling itself', () => imp('\\begin{tikzpicture}\\def\\a{1}' + '\\def\\a{\\a+\\a}'.repeat(40) + '\\draw (0,0) -- (\\a,1);\\end{tikzpicture}'));
   quick('arc over a billion degrees', () => imp('\\begin{tikzpicture}\\draw (0,0) -- (1,0) arc (0:1e9:1) -- (2,2);\\end{tikzpicture}'));
   quick('nested loops', () => imp('\\begin{tikzpicture}' + '\\foreach \\a in {1,...,400} '.repeat(4) + '\\draw (0,0)--(1,1);\\end{tikzpicture}'));
-  quick('a long chain of loops', () => imp('\\begin{tikzpicture}' + '\\foreach \\a in {1} '.repeat(20000) + '\\draw (0,0)--(1,1);\\end{tikzpicture}'), 2000);
+  quick('a long chain of loops', () => imp('\\begin{tikzpicture}' + '\\foreach \\a in {1} '.repeat(20000) + '\\draw (0,0)--(1,1);\\end{tikzpicture}'), 5000);
   // the usual picture still reads its options and body
   const b = imp('\\begin{tikzpicture}[scale=2]\\draw (0,0) -- (1,0);\\end{tikzpicture}')[0];
   T.ok(b && b.shapes.length === 1, 'a plain picture still imports');
@@ -51,9 +52,9 @@ T.test('robustness: deep nesting does not overflow the stack', () => {
   quick('50k braces in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) ' + '{'.repeat(50000) + '\\end{tikzpicture}'));
   // (past the nesting limit the rest is drawn as typed, 50k words: laying those out with TeX's word spacing is what
   // takes the time, near a second on a CI runner's WebKit)
-  quick('50k declarations in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) {' + '\\bf '.repeat(50000) + 'x};\\end{tikzpicture}'), 2000);
-  quick('5k nested environments', () => imp('\\begin{tikzpicture}' + '\\begin{pgfonlayer}{a}'.repeat(5000) + '\\draw (0,0)--(1,1);' + '\\end{pgfonlayer}'.repeat(5000) + '\\end{tikzpicture}'), 2000);
-  quick('20k nested scopes', () => imp('\\begin{tikzpicture}' + '\\begin{scope}'.repeat(20000) + '\\draw (0,0)--(1,1);' + '\\end{scope}'.repeat(20000) + '\\end{tikzpicture}'), 2000);
+  quick('50k declarations in a node', () => imp('\\begin{tikzpicture}\\node at (0,0) {' + '\\bf '.repeat(50000) + 'x};\\end{tikzpicture}'), 5000);
+  quick('5k nested environments', () => imp('\\begin{tikzpicture}' + '\\begin{pgfonlayer}{a}'.repeat(5000) + '\\draw (0,0)--(1,1);' + '\\end{pgfonlayer}'.repeat(5000) + '\\end{tikzpicture}'), 5000);
+  quick('20k nested scopes', () => imp('\\begin{tikzpicture}' + '\\begin{scope}'.repeat(20000) + '\\draw (0,0)--(1,1);' + '\\end{scope}'.repeat(20000) + '\\end{tikzpicture}'), 5000);
   quick('forest 20k deep', () => TD.ft.layout({ type: 'forest', x: 0, y: 0, src: '\\begin{forest}' + '['.repeat(20000) + 'a' + ']'.repeat(20000) + '\\end{forest}' }));
   quick('geo3d 20k unclosed scopes', () => TD.geo3d.layout('\\begin{tikzpicture}' + '\\begin{scope}'.repeat(20000) + '\\end{tikzpicture}'));
   quick('geo3d 5k nested scopes', () => TD.geo3d.layout('\\begin{tikzpicture}' + '\\begin{scope}'.repeat(5000) + '\\draw (0,0,0)--(1,1,1);' + '\\end{scope}'.repeat(5000) + '\\end{tikzpicture}'));

@@ -45,21 +45,31 @@ try {
             }));
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
           });
-          const png = PNG.sync.read(await locator.screenshot({ path: path.join(artifacts, name + '.png') }));
-          const rows = [];
-          for (let y = 0; y < png.height; y++) {
-            const xs = [];
-            for (let x = 0; x < png.width; x++) {
-              const at = (y * png.width + x) * 4;
-              if (png.data[at] > 150 && png.data[at + 1] < 90 && png.data[at + 2] > 65 && png.data[at + 2] < 180) xs.push(x);
+          const linesOf = (png) => {
+            const rows = [];
+            for (let y = 0; y < png.height; y++) {
+              const xs = [];
+              for (let x = 0; x < png.width; x++) {
+                const at = (y * png.width + x) * 4;
+                if (png.data[at] > 150 && png.data[at + 1] < 90 && png.data[at + 2] > 65 && png.data[at + 2] < 180) xs.push(x);
+              }
+              if (xs.length) rows.push({ y, left: Math.min(...xs), right: Math.max(...xs) });
             }
-            if (xs.length) rows.push({ y, left: Math.min(...xs), right: Math.max(...xs) });
-          }
-          const lines = [];
-          for (const row of rows) {
-            // (a row of a thin stroke can fall under the colour test: cmmi12's x at \Large has one; lines are ~18px apart)
-            if (!lines.length || row.y > lines.at(-1).at(-1).y + 3) lines.push([]);
-            lines.at(-1).push(row);
+            const lines = [];
+            for (const row of rows) {
+              // (a row of a thin stroke can fall under the colour test: cmmi12's x at \Large has one; lines are ~18px apart)
+              if (!lines.length || row.y > lines.at(-1).at(-1).y + 3) lines.push([]);
+              lines.at(-1).push(row);
+            }
+            return lines;
+          };
+          // a picture decoded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame
+          // later, until both lines show, at most 20 times
+          let lines;
+          for (let tries = 20; ; tries--) {
+            lines = linesOf(PNG.sync.read(await locator.screenshot({ path: path.join(artifacts, name + '.png') })));
+            if (lines.length === 2 || tries <= 1) break;
+            await target.evaluate(() => new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 50); }));
           }
           assert.equal(lines.length, 2, name + ': both text lines paint');
           positions[align] = Math.min(...lines[1].map(row => row.left));

@@ -41,7 +41,7 @@ try {
         assert(await b.page.locator('#topbar [data-cmd="print"]').isDisabled());
         assert(await b.page.locator('#btnTikz').isDisabled());
         // it fades out (120ms), then goes
-        await b.page.locator('.exp-pop').waitFor({state:'hidden',timeout:1000}).catch(()=>assert.fail('An open export menu closes when rendering begins'));
+        await b.page.locator('.exp-pop').waitFor({state:'hidden',timeout:5000}).catch(()=>assert.fail('An open export menu closes when rendering begins'));
         const before=downloads.length;
         await b.page.evaluate(()=>{
           for(const command of ['print','export','svg','html','latex','tikz'])TD.app.cmd.runCmd(command);

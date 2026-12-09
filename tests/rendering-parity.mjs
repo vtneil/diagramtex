@@ -101,7 +101,14 @@ try {
           assert.equal(await target.locator('parsererror').count(), 0, name + '/' + engine + ': standalone SVG must parse as XML');
           await target.locator('svg').first().evaluate((svg, height) => { svg.style.width = '1280px'; svg.style.height = height + 'px'; svg.style.display = 'block'; }, HEIGHT);
         }
-        const png = PNG.sync.read(await target.locator(scenario.exported ? 'svg' : '#parity').first().screenshot({ path: path.join(artifacts, file) }));
+        // a picture loaded (a copy of it, by new Image()) isn't yet one painted: the shot is taken again, a frame later,
+        // until every formula shows, at most 20 times
+        let png;
+        for (let tries = 20; ; tries--) {
+          png = PNG.sync.read(await target.locator(scenario.exported ? 'svg' : '#parity').first().screenshot({ path: path.join(artifacts, file) }));
+          if (fixtures.every((_, i) => mask(png, i).pixels.size) || tries <= 1) break;
+          await target.evaluate(() => new Promise(r => { requestAnimationFrame(() => r()); setTimeout(r, 50); }));
+        }
         assert.equal(png.width, 1280, file + ': fixed screenshot width');
         assert.equal(png.height, HEIGHT, file + ': fixed screenshot height');
         await exported?.close();

@@ -9,7 +9,8 @@ export async function runBrowserUI(page, filter = '') {
     name = 'Browser UI: ' + name;
     if (filter && !name.includes(filter)) return;
     const start = Date.now(), result = { name, err: null, goldens: [], tex: [] };
-    // a page error names the test (tests/webdriver.mjs), until the test reloads the page
+    // a page error names the test (tests/webdriver.mjs), until the test reloads the page; so does a command that fails
+    page.currentTest = name;
     await page.evaluate((n) => { window.__testName = n; }, name).catch(() => {});
     try { await fn(); } catch (error) { result.err = error.stack; await recover().catch(() => {}); }
     result.ms = Date.now() - start; results.push(result);
@@ -17,6 +18,9 @@ export async function runBrowserUI(page, filter = '') {
   // after a failure, close what the test left open (a block editor, a dialog, a label popup), so the tests after it
   // start from the app as they expect instead of failing behind it
   async function recover() {
+    // a button or key held when it failed, and print media, would carry into every later test
+    await page.mouse.releaseAll();
+    await page.emulateMedia({ media: '' }).catch(() => {});
     for (let i = 0; i < 8; i++) {
       const open = await page.evaluate(() => {
         const shown = (el) => el.getClientRects().length > 0;
@@ -534,8 +538,9 @@ export async function runBrowserUI(page, filter = '') {
         Object.assign(s, { id: 'tab' + x, w: 40, h: 30 });
         TD.app.begin(); TD.state.doc.shapes.push(s); TD.app.commit();
       }, x);
+      // the second straight after the first, before the first tab saves (autosave waits 400 ms): a fixed 250 ms pause
+      // between them, plus switching windows on a slow runner, could let that save land first, and nothing was merged
       await draw(page, 0);
-      await page.waitForTimeout(250); // the first tab has not saved yet (autosave waits 400 ms)
       await draw(other, 100);
       const both = (pg) => pg.waitForFunction(() => TD.state.doc.shapes.map((s) => s.id).sort().join() === 'tab0,tab100', null, { timeout: 4000 });
       await both(other);
@@ -618,7 +623,8 @@ export async function runBrowserUI(page, filter = '') {
       await page.locator(id).click();
       await page.keyboard.type(typed); // at once, as a quick typist would
       await page.keyboard.press('Enter');
-      await page.waitForTimeout(100);
+      // the field shows the applied value once the view has redrawn (a fixed 100 ms could be too soon on a slow runner)
+      await page.waitForFunction(([id, want]) => { const v = document.querySelector(id).value; return typeof want === 'string' ? v === want : new RegExp(want).test(v); }, [id, typeof want === 'string' ? want : want.source], { timeout: 3000 }).catch(() => {});
       const v = await page.locator(id).inputValue();
       assert.ok(typeof want === 'string' ? v === want : want.test(v), `${id} reads ${v}`);
       assert.notEqual(await page.evaluate(() => document.activeElement.id), id.slice(1), `${id} is left`);
