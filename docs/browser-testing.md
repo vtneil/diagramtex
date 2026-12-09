@@ -107,6 +107,17 @@ These jobs report but don't gate: `deploy` doesn't wait for them, and a release
 tag's run skips them. Safari's driver sometimes times out starting a session, so
 `launchBrowser` asks it up to three times.
 
+The runner is an Intel one (`macos-15-intel`). On Apple-silicon runners Safari has no
+working GPU and drew no canvas or label picture, so every pixel check failed there.
+Each specialist check has 15 minutes, and Safari is closed after each one, since a
+stopped check left Safari paired with its session. `STARTUP_TIMEOUT_MS=90000` gives
+the slower runner 90 s to open the app instead of 30. Two things in Safari on that
+runner shaped the tests:
+- It leaves the screen beyond the display unpainted, so a shot taken there is black.
+  Checks keep what they photograph within about 1000 by 1300 px.
+- It draws a grey hairline along the top row of the window. Panels that are
+  photographed sit 8 px down to stay clear of it.
+
 The functional suite is split into `functional (chromium)`, `functional (webkit)`,
 and `functional (firefox)`, each using `--dist --no-tex`. Specialist checks appear
 as separate jobs such as `browser-check (label-clipping)`,
