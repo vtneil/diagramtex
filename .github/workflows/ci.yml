@@ -211,17 +211,20 @@ jobs:
       - run: sudo safaridriver --enable
       - if: matrix.part == 'functional'
         run: node tests/run.mjs --dist --no-tex --webkit
-      # every check, even after one fails, then the job fails naming them
+      # every check, even after one fails, then the job fails naming them. Each has 15 minutes (macOS has no
+      # timeout(1): perl's alarm ends it): a WebDriver command Safari never answered held label-clipping until the
+      # job's own limit, and the checks after it never ran
       - if: matrix.part == 'checks'
         shell: bash
         run: |
+          limit() { perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$@"; }
           failed=()
           for suite in rendering-parity document-layout webkit-rendering mixed-labels label-clipping text-alignment \
             math-performance label-display document-performance math-loading reload-font math-priority output-readiness \
             preview-fade label-swap page-print format-preview construction-tools modal-responsive context-menu-layout \
             snapping-modes palette-fit package-pages; do
             echo "::group::$suite"
-            node "tests/$suite.mjs" --dist --webkit || failed+=("$suite")
+            limit 900 node "tests/$suite.mjs" --dist --webkit || failed+=("$suite")
             echo "::endgroup::"
           done
           if [ ${#failed[@]} -gt 0 ]; then echo "::error::failed in Safari: ${failed[*]}"; exit 1; fi

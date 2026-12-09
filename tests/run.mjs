@@ -164,4 +164,7 @@ const slow = results.filter((r) => r.ms > 10000).sort((a, b) => b.ms - a.ms);
 if (slow.length) console.log(`slow tests (over 10 s, not failures):\n  ${slow.map((r) => `${r.name} (${r.ms} ms)`).join('\n  ')}`);
 if (orphans.length) console.log(`golden files no test refers to (delete them if they are stale):\n  ${orphans.join('\n  ')}`);
 console.log(`\n${results.length - fail}/${results.length} passed · ${golds} golden files${updated ? ` (${updated} written)` : ''} · ${NOTEX ? 'compiles skipped' : `${texJobs.length} compiles (${texRes.filter((x) => x.cached).length} cached)`}`);
-process.exit(fail || logs.length ? 1 : 0);
+// ended once what was printed has been written: on macOS a pipe (CI's log) is written asynchronously, and an exit
+// straight after the results cut them off (Safari's CI log stopped 300 results short, with no summary)
+process.exitCode = fail || logs.length ? 1 : 0;
+process.stdout.write('', () => process.stderr.write('', () => process.exit()));
