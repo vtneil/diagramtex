@@ -1,22 +1,19 @@
 # Browser testing
 
 The suites drive real browsers over WebDriver with `selenium-webdriver`
-(`tests/webdriver.mjs`), in three engines: Chromium, WebKit and Firefox. Ladybird,
-a fourth, was set aside: the adapter can still drive it, but it runs only when asked
-for (`--ladybird`, or `TEST_BROWSERS` naming it), never by default or on CI.
+(`tests/webdriver.mjs`), in three engines: Chromium, WebKit and Firefox.
 
 | Engine | Browser | WebDriver server |
 | --- | --- | --- |
 | `chromium` | Google Chrome (`CHROME=/path`; without one, Selenium Manager downloads Chrome for Testing) | chromedriver, fetched by Selenium Manager |
 | `firefox` | Firefox (`FIREFOX=/path`) | geckodriver, fetched by Selenium Manager |
 | `webkit` | macOS: Safari. Linux: WebKitGTK's MiniBrowser | macOS: `safaridriver` (run `safaridriver --enable` once). Linux: `WebKitWebDriver` (`apt install webkit2gtk-driver`) |
-| `ladybird` | [Ladybird](https://ladybird.org/download) | `ladybird-driver` (`WebDriver` before 2026.49), shipped with Ladybird (`LADYBIRD_WEBDRIVER=/path`; found in `/Applications/Ladybird.app` on macOS, on `PATH` on Linux) |
 
 ```sh
 npm ci
 safaridriver --enable   # macOS, once (asks for your password)
 npm test                # Chromium, WebKit and Firefox
-npm run test:webkit     # one engine (also test:chromium, test:firefox; test:ladybird when wanted)
+npm run test:webkit     # one engine (also test:chromium, test:firefox)
 TEST_BROWSERS=chromium,firefox node tests/label-clipping.mjs   # the engines a run without a flag uses
 ```
 
@@ -43,7 +40,7 @@ What differs between engines:
   a whole-pixel point inside the element that is not covered by another one. Before it, the element
   is scrolled into view (in the window and in any scrolling panel it's in), and it must keep the
   same box for two frames with no animation running on it or a parent (a menu's pop-in).
-- Safari, WebKitGTK and Ladybird draw at their screen's device pixel ratio: a test asking for
+- Safari and WebKitGTK draw at their screen's device pixel ratio: a test asking for
   `deviceScaleFactor` 2 (or 1 on a Retina Mac, for Safari) gets a warning and the screen's ratio.
   Firefox sets it when it starts (`layout.css.devPixelsPerPx`), Chromium per page.
 - Safari runs in a visible window, one session at a time, and its viewport can't be larger than the
@@ -353,8 +350,8 @@ SVG height. Chromium's produced PDF is checked for exactly two pages.
 Native Safari 27.2 was also checked using the system print-preview UI, with the
 same A4 printer, scaling, duplex and header/footer settings: the old layout showed
 four sheets, with a blank after each source page; the page-area layout showed two.
-No physical print job was sent. Safari's and Ladybird's WebDriver have no PDF
-printing, so the automated WebKit and Ladybird checks validate prepared layout,
+No physical print job was sent. Safari's WebDriver has no PDF printing, so the
+automated WebKit checks validate prepared layout,
 while the native preview count is a separate manual regression check.
 
 ## Generation priority
@@ -447,7 +444,7 @@ checks Classic diagram names through rename, undo/redo, project round trips and 
 
 The shared browser launcher rejects unknown engine names; a Firefox request cannot
 silently run Chromium. Every shared standalone suite uses the same engine
-matrix. Pass `--firefox`, `--webkit`, `--chromium` or `--ladybird` to select one engine; omitting
+matrix. Pass `--firefox`, `--webkit` or `--chromium` to select one engine; omitting
 browser flags runs Chromium, WebKit and Firefox (or those `TEST_BROWSERS` names). `test:parity -- --firefox` compares Firefox directly
 with Chromium, using the existing geometry and ink limits and shared references.
 The default parity run compares WebKit and Firefox with Chromium.

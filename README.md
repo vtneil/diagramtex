@@ -80,7 +80,7 @@ npm run check      # type-check TypeScript and Svelte
 npm test           # regression suite in Chromium, WebKit and Firefox
 ```
 
-The suites drive the browsers over WebDriver (Selenium): install Chrome and Firefox, and on macOS run `safaridriver --enable` once for Safari (on Linux, WebKit is WebKitGTK: `apt install webkit2gtk-driver`). `npm run test:chromium`, `test:webkit` and `test:firefox` run one browser (`test:ladybird` drives Ladybird, set aside and never run by default); `test:rendering`, `test:document`, `test:parity` and `test:ux` cover label painting, page layout, KaTeX/Temml parity and workflow benchmarks. See [browser testing](docs/browser-testing.md) and [migration.md](docs/architecture/migration.md).
+The suites drive the browsers over WebDriver (Selenium): install Chrome and Firefox, and on macOS run `safaridriver --enable` once for Safari (on Linux, WebKit is WebKitGTK: `apt install webkit2gtk-driver`). `npm run test:chromium`, `test:webkit` and `test:firefox` run one browser; `test:rendering`, `test:document`, `test:parity` and `test:ux` cover label painting, page layout, KaTeX/Temml parity and workflow benchmarks. See [browser testing](docs/browser-testing.md) and [migration.md](docs/architecture/migration.md).
 
 ### Self-host on Cloudflare Workers
 

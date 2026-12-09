@@ -1,4 +1,4 @@
-// Browser automation for the test suites over WebDriver (selenium-webdriver), in four engines:
+// Browser automation for the test suites over WebDriver (selenium-webdriver), in three engines:
 //
 //   chromium   Google Chrome (CHROME=/path, or the installed Chrome; Selenium Manager fetches Chrome for Testing
 //              when there is none) and its chromedriver
@@ -6,8 +6,6 @@
 //   webkit     macOS: Safari over safaridriver (enable it once: `safaridriver --enable`; Safari allows one
 //              session at a time and always shows its window). Linux: WebKitGTK's MiniBrowser over WebKitWebDriver
 //              (apt install webkit2gtk-driver; WEBKIT_WEBDRIVER and WEBKIT_MINIBROWSER override the paths)
-//   ladybird   Ladybird over its own WebDriver server, ladybird-driver (LADYBIRD_WEBDRIVER=/path; on macOS the one in
-//              /Applications/Ladybird.app, on Linux ladybird-driver on PATH)
 //
 // WEBDRIVER_URL_<ENGINE> (e.g. WEBDRIVER_URL_WEBKIT=http://127.0.0.1:4444) uses a WebDriver server that is already
 // running instead of starting one.
@@ -26,7 +24,7 @@
 //
 // Differences from Playwright that a suite can see:
 //   - pointer positions are whole CSS pixels (WebDriver's pointer actions take integers)
-//   - Safari, WebKitGTK and Ladybird draw at their screen's device pixel ratio (deviceScaleFactor is not available);
+//   - Safari and WebKitGTK draw at their screen's device pixel ratio (deviceScaleFactor is not available);
 //     Safari's viewport can't be larger than the screen
 //   - page.pdf() works in Chromium and Firefox only
 //   - a download is recorded (suggestedFilename(), url()), not saved
@@ -43,7 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 
-export const ENGINES = Object.freeze(['chromium', 'webkit', 'firefox', 'ladybird']);
+export const ENGINES = Object.freeze(['chromium', 'webkit', 'firefox']);
 const IS_MAC = process.platform === 'darwin';
 const PAGE_SCRIPT = fs.readFileSync(path.join(import.meta.dirname, 'webdriver-page.js'), 'utf8');
 const TRACE = !!process.env.WEBDRIVER_TRACE;
@@ -244,18 +242,8 @@ export async function launch(engine, options = {}) {
     }
     // WebKitWebDriver matches browserName against the browser it drives (MiniBrowser), and Selenium needs one to start
     builder = builder.usingServer(remote || server.url).withCapabilities({ browserName: process.env.WEBKIT_BROWSER_NAME || 'MiniBrowser', ...caps });
-  } else if (engine === 'ladybird') {
-    if (!remote) {
-      // the driver is ladybird-driver since 2026.49 (WebDriver before)
-      const file = process.env.LADYBIRD_WEBDRIVER || firstFile(['/Applications/Ladybird.app/Contents/MacOS/ladybird-driver', '/Applications/Ladybird.app/Contents/MacOS/WebDriver'])
-        || which('ladybird-driver');
-      if (!file) throw new Error('Ladybird not found: install it (https://ladybird.org/download) or set LADYBIRD_WEBDRIVER=/path/to/WebDriver');
-      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webdriver-ladybird-'));
-      server = await startDriverServer(file, (port) => ['--port', String(port), '--profiles-directory', tmp, ...(headless ? ['--headless'] : [])]);
-    }
-    builder = builder.usingServer(remote || server.url).withCapabilities({ browserName: 'ladybird', ...caps });
   }
-  if (remote && engine !== 'webkit' && engine !== 'ladybird') builder = builder.usingServer(remote);
+  if (remote && engine !== 'webkit') builder = builder.usingServer(remote);
   let driver;
   // Safari's driver sometimes times out connecting to a Safari it has just started (a CI runner, a Safari still
   // closing from the last session): asked again, up to three times in all

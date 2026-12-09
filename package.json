@@ -22,7 +22,6 @@
     "test:ux": "node tests/bench.mjs",
     "test:firefox": "node tests/run.mjs --firefox",
     "test:webkit": "node tests/run.mjs --webkit",
-    "test:ladybird": "node tests/run.mjs --ladybird",
     "test:examples": "node tests/welcome-examples.mjs",
     "test:pages": "node tests/package-pages.mjs",
     "test:document": "node tests/document-layout.mjs",

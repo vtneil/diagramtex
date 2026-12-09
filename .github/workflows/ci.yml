@@ -12,8 +12,7 @@ permissions:
 
 # Every job but safari runs on an Ubuntu 24.04 runner (.github/actions/setup installs Node; with browsers: 'true', WebKitGTK,
 # Xvfb and fonts beside the runner's Chrome and Firefox). The browser suites drive them over WebDriver
-# (tests/webdriver.mjs). Ladybird, set aside, never runs here: TEST_BROWSERS names the three engines a suite without
-# a browser flag runs (the same three it runs by default).
+# (tests/webdriver.mjs). TEST_BROWSERS names the three engines a suite without a browser flag runs.
 # GitHub-hosted runners give every job its own fresh machine, so the browser
 # suites run in parallel without competing for CPU (GitLab's single runner
 # needed them one at a time).

@@ -6,12 +6,9 @@ import { launch, ENGINES } from './webdriver.mjs';
 import { consoleErrors } from './console-errors.mjs';
 
 export const BROWSER_NAMES = ENGINES;
-// what a suite runs with no flag and no TEST_BROWSERS: Ladybird was set aside, so it runs only when asked for
-export const DEFAULT_BROWSERS = Object.freeze(['chromium', 'webkit', 'firefox']);
 /**
- * Shared matrix and optional single-engine selection for every browser suite: --chromium, --webkit, --firefox or
- * --ladybird runs one engine; without a flag, every engine in TEST_BROWSERS (comma-separated) or Chromium, WebKit
- * and Firefox.
+ * Shared matrix and optional single-engine selection for every browser suite: --chromium, --webkit or --firefox runs
+ * one engine; without a flag, every engine in TEST_BROWSERS (comma-separated) or all three.
  */
 export function testBrowsers(args = process.argv.slice(2)) {
   const selected = BROWSER_NAMES.filter(name => args.includes('--' + name));
@@ -20,7 +17,7 @@ export function testBrowsers(args = process.argv.slice(2)) {
   const listed = (process.env.TEST_BROWSERS || '').split(',').map(name => name.trim()).filter(Boolean);
   const unknown = listed.filter(name => !BROWSER_NAMES.includes(name));
   if (unknown.length) throw new Error(`TEST_BROWSERS names unknown engines: ${unknown.join(', ')} (known: ${BROWSER_NAMES.join(', ')})`);
-  return listed.length ? BROWSER_NAMES.filter(name => listed.includes(name)) : [...DEFAULT_BROWSERS];
+  return listed.length ? BROWSER_NAMES.filter(name => listed.includes(name)) : BROWSER_NAMES;
 }
 // Startup includes parsing the bundle, restoring IndexedDB and loading fonts.
 // Keep this budget separate from the 10-second interaction/assertion timeout.
