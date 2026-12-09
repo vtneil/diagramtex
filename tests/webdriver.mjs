@@ -707,7 +707,12 @@ export class Page extends EventEmitter {
       await this.exec(async (d) => {
         const rect = await d.manage().window().getRect();
         const k = inner[2] ? rect.width / inner[2] : 1; // window units per CSS pixel
-        await d.manage().window().setRect({ x: i ? rect.x : 0, y: i ? rect.y : 0, width: Math.round(rect.width + (width - inner[0]) * k), height: Math.round(rect.height + (height - inner[1]) * k) });
+        const w = Math.round(rect.width + (width - inner[0]) * k), h = Math.round(rect.height + (height - inner[1]) * k);
+        // read while the page or window was still settling (WebKitGTK on CI), the sizes can disagree and give a size
+        // the driver refuses ("Invalid width value"): wait and measure again
+        if (!(w > 0 && h > 0)) { this.browser.warn(`window ${JSON.stringify(rect)} with page ${inner.join('×')}: measuring again`); await new Promise((r) => setTimeout(r, 200)); return; }
+        try { await d.manage().window().setRect({ x: i ? rect.x : 0, y: i ? rect.y : 0, width: w, height: h }); }
+        catch (e) { if (e.name !== 'InvalidArgumentError' || i === 4) throw e; this.browser.warn(`window ${w}×${h} refused (${e.message}): measuring again`); await new Promise((r) => setTimeout(r, 200)); }
       });
     }
     if (inner[0] !== width || inner[1] !== height) this.browser.warn(`viewport ${width}×${height} asked, got ${inner[0]}×${inner[1]} (the screen may be too small)`);
