@@ -20,8 +20,9 @@ export function testBrowsers(args = process.argv.slice(2)) {
   return listed.length ? BROWSER_NAMES.filter(name => listed.includes(name)) : BROWSER_NAMES;
 }
 // Startup includes parsing the bundle, restoring IndexedDB and loading fonts.
-// Keep this budget separate from the 10-second interaction/assertion timeout.
-export const STARTUP_TIMEOUT = 30000;
+// Keep this budget separate from the 10-second interaction/assertion timeout. STARTUP_TIMEOUT_MS gives a slower machine
+// more: CI's Intel macOS runner took Safari over 30 s to reopen a file of 400 formulas (reload-font).
+export const STARTUP_TIMEOUT = Number(process.env.STARTUP_TIMEOUT_MS) || 30000;
 const startupEvents = new WeakMap();
 async function boundedDiagnostic(read) {
   let timer;

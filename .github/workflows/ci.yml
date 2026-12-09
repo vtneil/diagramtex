@@ -196,6 +196,8 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_type != 'tag' }}
     runs-on: macos-15-intel
     timeout-minutes: 120
+    env:
+      STARTUP_TIMEOUT_MS: 90000 # a slower machine: the app may take Safari over 30 s to reopen a big file (browser.mjs)
     strategy:
       fail-fast: false
       matrix:

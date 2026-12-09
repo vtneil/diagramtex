@@ -80,7 +80,11 @@ try {
             host.innerHTML='<svg width="3200" height="2200"></svg>';document.body.append(host);const svg=host.firstChild;const clips=[];
             for(let i=0;i<window.__mixedSources.length;i++){
               const {source,width,height}=window.__mixedSources[i],group=document.createElementNS('http://www.w3.org/2000/svg','g');
-              group.setAttribute('transform',`translate(${30+phase} ${[30,550,1250][i]+phase}) scale(${zoom})`);
+              // each label moved by whole pixels until its word is near the top left, in a band of its own: a word left
+              // where it lies in its label (thousands of pixels out at 1200%) was past the screen of a CI runner, where
+              // Safari paints nothing (a black clip). Whole pixels keep the label's fractional position (phase)
+              const place=(dx,dy)=>group.setAttribute('transform',`translate(${phase+dx} ${phase+dy}) scale(${zoom})`);
+              place(0,0);
               // stretched, as the app draws a label (src/domain/shapes.ts): WebKitGTK gives the picture a whole-pixel height
               // (18.16 is 19), and fitted (meet) into the box it came out 4% narrow. The measured word drawn alone, where it is in the label: the clip around it (its box and 2px) reached the
               // next word's first letter in WebKit ('c' of "col.")
@@ -90,7 +94,9 @@ try {
               const load=new Image();load.src=href;await load.decode();
               const measuring=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
               measuring.setAttribute('visibility','hidden');group.append(document.importNode(measuring,true));
-              const path=group.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`),rect=path.getBoundingClientRect();
+              const path=group.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`),at=path.getBoundingClientRect();
+              place(30-Math.floor(at.left),[30,330,630][i]-Math.floor(at.top));
+              const rect=path.getBoundingClientRect();
               clips.push({x:Math.floor(rect.left)-2,y:Math.floor(rect.top)-2,width:Math.ceil(rect.right)-Math.floor(rect.left)+4,height:Math.ceil(rect.bottom)-Math.floor(rect.top)+4});
               group.lastChild.remove();
             }

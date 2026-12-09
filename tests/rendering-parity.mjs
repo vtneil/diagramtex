@@ -62,7 +62,9 @@ try {
           document.body.append(warm); await document.fonts.ready; warm.remove(); TD.clearTextCache();
           document.querySelector('#parity')?.remove();
           const panel = document.createElement('div'); panel.id = 'parity';
-          panel.style.cssText = 'position:fixed;left:0;top:0;width:1280px;height:' + height + 'px;z-index:2147483647;background:white;color:black;';
+          // 8px below the viewport's top: Safari's shot of an element at the very top took in a grey hairline along its
+          // first row, ink right across the first two formulas' cells
+          panel.style.cssText = 'position:fixed;left:0;top:8px;width:1280px;height:' + height + 'px;z-index:2147483647;background:white;color:black;';
           document.body.append(panel);
           const metrics = [];
           if (scenario.document) {
