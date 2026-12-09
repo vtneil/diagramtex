@@ -189,11 +189,12 @@ jobs:
   # Safari itself, on a macOS runner: the Linux jobs test WebKit as WebKitGTK, which shares Safari's engine but not its
   # text, scrollbars or driver. It reports and doesn't gate: deploy doesn't wait for it, and a release tag's run skips
   # it (main's run of the same commit has it). Two runners, the shared suites and the specialist checks, since Safari's
-  # driver drives one session at a time.
+  # driver drives one session at a time. On an Intel runner: Safari on the Apple-silicon ones has no working GPU, and
+  # drew no canvas or label picture (toBlob gave nothing, getImageData threw, labels' ink was missing).
   safari:
     needs: [build]
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_type != 'tag' }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 120
     strategy:
       fail-fast: false
