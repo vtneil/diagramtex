@@ -8,7 +8,7 @@
 
 It is **free and open source** ([GNU AGPLv3](LICENSE)), **works offline**, and needs **no sign-up, login or payment**. Your diagrams stay in your browser; nothing is uploaded.
 
-**[Open DiagramTeX: diagramtex.com](https://diagramtex.com/)** · **[User guide](https://diagramtex.com/guide/)**
+**[Open DiagramTeX: diagramtex.com](https://diagramtex.com/)** · **[User guide](https://diagramtex.com/guide/)** · **[Beta branch: main.beta.diagramtex.com](https://main.beta.diagramtex.com/)**
 
 ![DiagramTeX editing a diagram: formulae, a flowchart, an RC circuit, a plot and a two-qubit quantum circuit on one canvas, with the plot's properties open on the right](docs/screenshots/01-diagram.png)
 
