@@ -392,7 +392,8 @@ import { createDocHistory } from './doc-history';
 
   // Page mode: every object keeps its exact place on the paper. Each page is one overlay
   // tikzpicture placed at the page's top-left corner with eso-pic (one LaTeX run).
-  TD.pageToLatex = function (doc: any, { only, engine = 'pdflatex' }: Record<string, any> = {}) {
+  // `pages`: the pages to write (0-based, in order), else every page
+  TD.pageToLatex = function (doc: any, { only, engine = 'pdflatex', pages: chosen = null }: Record<string, any> = {}) {
     const X = TD.makeTikzContext({ engine, docFont: doc.page && doc.page.family, mathFont: mathFontOf(doc.page?.mathFont, doc.page?.family || TD.docFontKey()), macros: (doc.page && doc.page.macros) || '' });
     X.preDefs = new Set(); // definitions kept from an imported preamble
     const P = TD.pageSize(doc.page);
@@ -404,7 +405,8 @@ import { createDocHistory } from './doc-history';
     }
     const body: any[] = [];
     pages.forEach((list, k) => {
-      if (k) body.push('\\newpage', '');
+      if (chosen && !chosen.includes(k)) return;
+      if (body.length) body.push('\\newpage', '');
       const copies = list.map((s: any) => {
         const c = JSON.parse(JSON.stringify(s));
         if (k) TD.translate(c, 0, -k * (h + gap));

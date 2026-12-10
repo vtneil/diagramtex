@@ -821,6 +821,52 @@ export async function runBrowserUI(page, filter = '') {
     await state(300); // the DPI is kept (localStorage): back to the default, which later tests count on
     await page.keyboard.press('Escape');
   });
+  await test('Export: Page mode exports the pages chosen (a typed list, or the current page), each named for its page', async () => {
+    await page.evaluate(() => {
+      const r = { ...TD.TYPES.rect.create({ x: 100, y: 100 }, TD.state.defaults), id: 'pg1', w: 80, h: 40 };
+      TD.app.newDoc('Three pages', null, null, null, null, 'page', { pages: 3, shapes: [r] });
+      TD.app.zoomFit();
+    });
+    const names = [], got = (d) => names.push(d.suggestedFilename());
+    page.on('download', got);
+    try {
+      await page.locator('#btnExport').click();
+      await page.locator('[data-efmt="png"]').click();
+      const field = page.locator('#expPages');
+      assert.equal(await field.inputValue(), '1–3', 'every page to start');
+      const panel = () => page.evaluate(() => ({ text: document.querySelector('#expPages').value, err: document.querySelector('.exp-note.err')?.textContent || '',
+        off: document.querySelector('[data-ego]').disabled, meta: document.querySelector('.exp-meta')?.textContent || '' }));
+      await field.fill('4');
+      await page.waitForFunction(() => !!document.querySelector('.exp-note.err'));
+      const bad = await panel();
+      assert.ok(/1 to 3/.test(bad.err) && bad.off, `a page that isn't there is said, and the button is off: "${bad.err}"`);
+      await field.fill('3,1'); await field.press('Enter');
+      await page.waitForFunction(() => document.querySelector('#expPages').value === '1, 3');
+      const two = await panel();
+      assert.ok(!two.err && !two.off && /2 files/.test(two.meta), `two pages, written back tidily: ${JSON.stringify(two)}`);
+      await page.locator('[data-ego]').click();
+      for (let i = 0; i < 100 && names.length < 2; i++) await page.waitForTimeout(100);
+      assert.deepEqual(names.map((n) => n.replace(/^.*(-p\d+\.png)$/, '$1')).sort(), ['-p1.png', '-p3.png'], `each PNG keeps its page's number: ${names}`);
+      // the page in view, as one SVG the size of a page
+      names.length = 0;
+      await page.evaluate(() => { window.__svgs = []; const was = URL.createObjectURL; URL.createObjectURL = (b) => { if (b.type === 'image/svg+xml') window.__svgs.push(b); return was(b); }; window.__unspy = () => { URL.createObjectURL = was; }; });
+      await page.locator('#btnExport').click();
+      await page.locator('[data-efmt="svg"]').click();
+      await page.locator('#expPagesSel').selectOption('current');
+      const cur = await page.evaluate(() => document.querySelector('#expPages').value);
+      await page.locator('[data-ego]').click();
+      for (let i = 0; i < 100 && !names.length; i++) await page.waitForTimeout(100);
+      assert.deepEqual(names.map((n) => n.replace(/^.*(-p\d+\.svg)$/, '$1')), [`-p${cur}.svg`], `the current page (${cur}): ${names}`);
+      const svg = await page.evaluate(async () => { const t = await window.__svgs[0].text(); window.__unspy(); return t; });
+      const H = await page.evaluate(() => TD.pageSize(TD.state.doc.page).H);
+      assert.match(svg, new RegExp(`<svg[^>]* height="${H}cm"`), 'one page high');
+      assert.equal((svg.match(/<svg x="0"/g) || []).length, 1, 'one page frame');
+      // a list kept for this file; a new file starts at every page
+      await page.locator('#btnExport').click();
+      assert.equal(await page.locator('#expPages').inputValue(), cur, 'kept while the file is open');
+      await page.keyboard.press('Escape');
+    } finally { page.off('download', got); await page.evaluate(() => window.__unspy?.()); }
+  });
   await test('Web page export: the text is set in KaTeX_Main, the font the page shows and the file embeds', async () => {
     const got = await page.evaluate(async () => {
       TD.app.newDoc('Web font', null, null, [{ type: 'text', text: 'Plain words on the page.' }, { type: 'diagram', shapes: [] }]);

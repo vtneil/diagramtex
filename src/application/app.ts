@@ -1,5 +1,6 @@
 import { canScale, objectScale } from '../domain/scale';
 import { snapTranslation, createSnapIndex, type Guide, type SnapLine } from '../core/smart-snap';
+import { parsePages, formatPages } from '../core/page-range';
 import { createCanvasMagnifier } from '../ui/canvas-magnifier';
 import { CANVAS_GRID_STYLES, obliquePlane, snapCanvasGrid } from '../ui/canvas-grid';
 import { planeGrid } from '../ui/plane-grid';
@@ -6392,13 +6393,39 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const G = pageGeom(), ctx = { zoom: 1, hit: 0, export: true, scene: shapes() };
     return fillDefsAround(() => '<!--body-->' + shapes().map((s: any) => TYPES[s.type].svg(s, ctx)).join('')).split('<!--body-->');
   }
-  async function exportPageSvg() {
+  // pages: the ones to export (0-based, in order), else every page
+  async function exportPageSvg(pages?: number[] | null) {
     const G = pageGeom(), b = sheetBox(), [defs, body] = pageSvgs();
-    let bg = '';
-    for (let k = 0; k < G.n; k++) bg += `<rect x="0" y="${r2(pageTop(k, G))}" width="${r2(G.w)}" height="${r2(G.h)}" fill="#fff"/>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(b.w)} ${r2(b.h)}" width="${G.W}cm" height="${r2(b.h / PX)}cm">${TD.math.exportStyle()}${defs}${bg}${body}</svg>`;
-    out(slug() + '.svg', await svgWithFonts(svg), 'image/svg+xml');
+    let svg: string;
+    if (!pages || pages.length === G.n) {
+      let bg = '';
+      for (let k = 0; k < G.n; k++) bg += `<rect x="0" y="${r2(pageTop(k, G))}" width="${r2(G.w)}" height="${r2(G.h)}" fill="#fff"/>`;
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(b.w)} ${r2(b.h)}" width="${G.W}cm" height="${r2(b.h / PX)}cm">${TD.math.exportStyle()}${defs}${bg}${body}</svg>`;
+    } else {
+      // some pages: stacked as the sheet stacks them, each a frame showing its own part of the sheet (what a PNG of
+      // it shows), with ids of its own
+      const H = pages.length * G.h + (pages.length - 1) * PAGE_GAP;
+      const frames = pages.map((k, i) => { const t = r2(pageTop(k, G));
+        return `<svg x="0" y="${r2(pageTop(i, G))}" width="${r2(G.w)}" height="${r2(G.h)}" viewBox="0 ${t} ${r2(G.w)} ${r2(G.h)}"><rect x="0" y="${t}" width="${r2(G.w)}" height="${r2(G.h)}" fill="#fff"/>${ownIds(defs + body, 'p' + (k + 1))}</svg>`; }).join('');
+      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r2(G.w)} ${r2(H)}" width="${G.W}cm" height="${r2(H / PX)}cm">${TD.math.exportStyle()}${frames}</svg>`;
+    }
+    out(slug() + pagesSuffix(pages) + '.svg', await svgWithFonts(svg), 'image/svg+xml');
   }
+  // Markup given ids of its own (prefix-id), for a second copy in the same picture or page: url(#id) and href="#id"
+  // would otherwise find the first copy's
+  const ownIds = (m: string, prefix: string) => m.replace(/\bid="([^"]+)"/g, `id="${prefix}-$1"`).replace(/url\(#([^)]+)\)/g, `url(#${prefix}-$1)`).replace(/href="#([^"]+)"/g, `href="#${prefix}-$1"`);
+  // Page mode's Export: which pages (the panel's Pages row): all, the one in view, or a typed list ("1–3, 5"); kept
+  // while the same file is open
+  let expPages = { doc: '' as string | null, mode: 'all' as 'all' | 'current' | 'custom', text: '' };
+  const pagesChoice = () => { if (expPages.doc !== state.docId) expPages = { doc: state.docId, mode: 'all', text: '' }; return expPages; };
+  /** The pages chosen to export (0-based), null where the typed list can't be read; outside Page mode, undefined. */
+  function chosenPages(): number[] | null | undefined {
+    if (state.mode !== 'page') return undefined;
+    const n = pageGeom().n, p = pagesChoice();
+    return p.mode === 'current' ? [currentPage()] : p.mode === 'custom' ? parsePages(p.text, n) : Array.from({ length: n }, (_, k) => k);
+  }
+  // one page of several is named for its number (sheet-p3.svg)
+  const pagesSuffix = (pages?: number[] | null) => (state.mode === 'page' && pages?.length === 1 && pageGeom().n > 1 ? `-p${pages[0] + 1}` : '');
   // ---------------- Export menu: PNG (chosen DPI), SVG, PDF ----------------
   // PNG is rasterised in the browser from the same SVG as the SVG export, with the maths fonts embedded
   // so they render inside the image. PDF goes through the browser's own PDF engine (print → Save as PDF)
@@ -6428,11 +6455,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // copy of the formula, so it is left out.
   const noMathml = (svg: any) => svg.replace(/<span class="katex-mathml">[\s\S]*?<\/math><\/span>/g, '');
   // what to export: one entry per output page, each { vb: [x,y,w,h] in canvas px, inner: svg markup, bg }
-  function exportSources(): any {
-    if (!TD.math.finalizing) return TD.math.synchronous(exportSources);
+  // pages: in Page mode, the ones to export (0-based), else every page
+  function exportSources(pages?: number[] | null): any {
+    if (!TD.math.finalizing) return TD.math.synchronous(() => exportSources(pages));
     if (state.mode === 'page') {
       const G = pageGeom(), [defs, body] = pageSvgs();
-      return Array.from<any, any>({ length: G.n }, (_, k) => ({ vb: [0, pageTop(k, G), G.w, G.h], inner: defs + body, page: true }));
+      return (pages || Array.from({ length: G.n }, (_, k) => k)).map((k) => ({ vb: [0, pageTop(k, G), G.w, G.h], inner: defs + body, page: true, k }));
     }
     return shapeSources(shapes());
   }
@@ -6519,21 +6547,23 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (!outputAllowed()) return;
     finishEdit(); finishPoly();
     if (!outputAllowed()) return;
-    const fmt = expOpts.fmt;
-    if (fmt === 'svg') { runCmd('svg'); return; }
-    const srcs = exportSources();
+    const fmt = expOpts.fmt, pages = chosenPages();
+    if (pages === null) return; // the panel says why
+    if (fmt === 'svg') { if (pages) void exportPageSvg(pages); else runCmd('svg'); return; }
+    const srcs = exportSources(pages);
     if (!srcs.length) { showHint(uiText('hint.diagramEmpty', 'This diagram is empty'), 1200, 'warn'); return; }
-    if (fmt === 'pdf' && !expOpts.flat) { printVector(srcs, picSlug()); return; }
+    if (fmt === 'pdf' && !expOpts.flat) { printVector(srcs, picSlug() + pagesSuffix(pages)); return; }
     await askDir();
     // a live note while it renders, then each file's landing (out) stacks over it; a failure takes its place
     const job = hintTask('export', fmt === 'pdf' ? uiText('hint.exportingFlatPdf', 'Exporting a flattened PDF at {dpi} DPI…', { dpi: expOpts.flatDpi })
       : uiText('hint.exportingAt', 'Exporting {fmt} at {dpi} DPI…', { fmt: fmt.toUpperCase(), dpi: expOpts.dpi }));
     try {
       const files: [string, Blob][] = [];
-      if (fmt === 'pdf') files.push([picSlug() + '.pdf', await flatPdf(srcs, expOpts.flatDpi)]);
-      else for (let k = 0; k < srcs.length; k++) {
-        const c = await rasterise(srcs[k], expOpts.transparent && !srcs[k].page);
-        files.push([picSlug() + (srcs.length > 1 ? `-p${k + 1}` : '') + '.png', await pngWithDpi(c, expOpts.dpi)]);
+      if (fmt === 'pdf') files.push([picSlug() + pagesSuffix(pages) + '.pdf', await flatPdf(srcs, expOpts.flatDpi)]);
+      else for (const src of srcs) {
+        const c = await rasterise(src, expOpts.transparent && !src.page);
+        // a page of several keeps its number, whichever pages go
+        files.push([picSlug() + (src.page && pageGeom().n > 1 ? `-p${src.k + 1}` : '') + '.png', await pngWithDpi(c, expOpts.dpi)]);
       }
       job.done();
       for (const [name, blob] of files) await out(name, blob);
@@ -6554,7 +6584,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const o = expOpts, fmt = expFmt();
     expPop!.el.setAttribute('aria-label', caption(captions["ui.export"]));
     const setFmt = (v: string) => { expOpts.fmt = v; saveExpOpts(); renderExpPop(); };
-    const go = (label: string): ExportAction => ({ label, primary: true, attrs: { 'data-ego': '' }, onclick: () => { closeExport(); if (expFmt() === 'html') exportHtml(); else if (expFmt() === 'pdf' && expRender !== 'shown') void exportTexPdf(expRender); else if (state.mode === 'document') printShown(); else runExport(); } });
+    const go = (label: string): ExportAction => ({ label, primary: true, attrs: { 'data-ego': '' }, onclick: () => { closeExport(); if (expFmt() === 'html') exportHtml(); else if (expFmt() === 'pdf' && expRender !== 'shown') void exportTexPdf(expRender, chosenPages()); else if (state.mode === 'document') printShown(); else runExport(); } });
     // a PDF made by LaTeX in this browser, where an engine runs: the choice, and what it makes
     const renderRow = (): ExportRow[] => expEngines.length ? [{ kind: 'select', id: 'expRender', label: uiText('exp.render', 'Render'),
       title: uiText('exp.render.title', 'As shown: what you see · pdfLaTeX/XeLaTeX: compile the LaTeX here'),
@@ -6563,7 +6593,23 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const texRows = (): ExportRow[] => [{ kind: 'note', text: uiText('exp.texNote', 'Compiles the LaTeX with {engine} in this browser', { engine: ENGINE_NAME[expRender as TexEngine] }) },
       // pdfLaTeX for a Thai file: it sets the Thai, but XeLaTeX sets it best
       ...(expRender === 'pdflatex' && expEngines.includes('xelatex') && thaiFile(state.doc) ? [{ kind: 'note', warn: true, text: uiText('tex.thaiBest', 'Thai text: XeLaTeX sets it best') } as ExportRow] : []), ...dirRow()];
-    const texGo = () => go(TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: 'PDF' }) : uiText('exp.download', 'Download {fmt}', { fmt: 'PDF' }));
+    // Page mode with more than one page: which pages go (PNG, SVG and PDF), and what stops a list that can't be read
+    const pages = chosenPages(), badPages = pages === null;
+    const pagesRows = (): ExportRow[] => {
+      const n = pageGeom().n;
+      if (state.mode !== 'page' || n < 2) return [];
+      const p = pagesChoice(), cur = currentPage();
+      const text = p.mode === 'all' ? formatPages(Array.from({ length: n }, (_, k) => k)) : p.mode === 'current' ? String(cur + 1) : p.text;
+      return [{ kind: 'pages', label: uiText('exp.pages', 'Pages'), text, preset: p.mode === 'custom' ? '' : p.mode,
+        title: uiText('exp.pages.title', 'Pages to export, as 1–3, 5'),
+        presets: [{ value: 'all', label: uiText('exp.pages.all', 'All pages') }, { value: 'current', label: uiText('exp.pages.current', 'Current page ({n})', { n: cur + 1 }) }],
+        oninput: (v) => { p.mode = 'custom'; p.text = v; renderExpPop(); },
+        // once typed: written back tidily (1–3, 5); every page is All again
+        onchange: (v) => { const l = parsePages(v, n); if (!l) return; if (l.length === n) p.mode = 'all'; else p.text = formatPages(l); renderExpPop(); },
+        onpreset: (v) => { p.mode = v === 'current' ? 'current' : 'all'; renderExpPop(); } },
+      ...(badPages ? [{ kind: 'error', text: uiText('exp.pages.bad', 'Pages run from 1 to {n} · type them as 1–3, 5', { n }) } as ExportRow] : [])];
+    };
+    const texGo = (): ExportAction => ({ ...go(TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: 'PDF' }) : uiText('exp.download', 'Download {fmt}', { fmt: 'PDF' })), disabled: badPages });
     const formats = expFmts().map(([value, label]) => ({ value, label }));
     let model: ExportPanelModel;
     if (fmt === 'html') {
@@ -6577,16 +6623,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         actions: [expRender !== 'shown' ? texGo() : go(uiText('exp.savePdf', 'Save PDF…'))] };
     } else if (o.fmt === 'pdf' && expRender !== 'shown') {
       model = { head: state.mode === 'page' ? uiText('exp.h.page', 'Export page') : state.mode === 'board' ? uiText('exp.h.board', 'Export whiteboard') : uiText('exp.h.diagram', 'Export diagram'),
-        formats, format: o.fmt, onformat: setFmt, rows: [...renderRow(), ...texRows()], actions: [texGo()] };
+        formats, format: o.fmt, onformat: setFmt, rows: [...pagesRows(), ...renderRow(), ...texRows()], actions: [texGo()] };
     } else {
       const flat = o.fmt === 'pdf' && o.flat, dpi = flat ? o.flatDpi : o.dpi;
-      const srcs = exportSources(), sc = expScale(dpi);
+      const srcs = exportSources(pages), sc = expScale(dpi);
       const dim = srcs.length ? `${Math.round(srcs[0].vb[2] * sc)} × ${Math.round(srcs[0].vb[3] * sc)} px` : uiText('exp.empty', 'empty');
       const cm = srcs.length ? `${r2(srcs[0].vb[2] / PX)} × ${r2(srcs[0].vb[3] / PX)} cm` : '';
       const raster = o.fmt === 'png' || flat;
       const head = state.mode === 'page' ? (srcs.length > 1 ? uiText('exp.h.pages', 'Export pages') : uiText('exp.h.page', 'Export page')) : state.mode === 'board' ? uiText('exp.h.board', 'Export whiteboard') : uiText('exp.h.diagram', 'Export diagram');
       const B = '\u0000';
-      const rows: ExportRow[] = [];
+      const rows: ExportRow[] = [...pagesRows()];
       if (o.fmt === 'pdf') rows.push(...renderRow());
       if (o.fmt === 'pdf') rows.push({ kind: 'switch', id: 'expFlat', label: uiText('exp.flatten', 'Flatten'), title: uiText('exp.flatten.title', 'Pages as images at the set DPI'), checked: flat,
         onchange: (on) => { expOpts.flat = on; saveExpOpts(); setTimeout(renderExpPop, 220); } }); // after the knob slides
@@ -6602,7 +6648,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         text: srcs.length > 1 ? uiText('exp.pdfNote.pages', 'Vector PDF, {n} pages, selectable text · in the print window, choose {b}', { n: srcs.length, b: B }) : uiText('exp.pdfNote', 'Vector PDF, selectable text · in the print window, choose {b}', { b: B }) });
       else rows.push(...dirRow());
       model = { head, formats, format: o.fmt, onformat: setFmt, rows,
-        actions: [{ ...go(o.fmt === 'pdf' && !flat ? uiText('exp.savePdf', 'Save PDF…') : TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: o.fmt.toUpperCase() }) : uiText('exp.download', 'Download {fmt}', { fmt: o.fmt.toUpperCase() })), disabled: tooBig }] };
+        actions: [{ ...go(o.fmt === 'pdf' && !flat ? uiText('exp.savePdf', 'Save PDF…') : TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: o.fmt.toUpperCase() }) : uiText('exp.download', 'Download {fmt}', { fmt: o.fmt.toUpperCase() })), disabled: tooBig || badPages }] };
     }
     renderSvelteView(expPop!.body, ExportPanel, model);
   }
@@ -6637,7 +6683,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const cm = (v: any) => r2(v / PX);
     // the live canvas (hidden while printing) holds the same gradient / clip / marker ids, and url(#id)
     // would resolve to those hidden copies, so the printed copy gets ids of its own
-    const own = (m: any, k: any) => m.replace(/\bid="([^"]+)"/g, `id="pp${k}-$1"`).replace(/url\(#([^)]+)\)/g, `url(#pp${k}-$1)`).replace(/href="#([^"]+)"/g, `href="#pp${k}-$1"`);
+    const own = (m: string, k: number) => ownIds(m, `pp${k}`);
     // Paper dimensions belong to @page. The HTML sheet fills the actual print
     // page area; a physical-height SVG in normal flow can overflow it in WebKit.
     host.innerHTML = srcs.map((s: any, k: any) => { const [x, y, w, h] = s.vb;
@@ -7059,13 +7105,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const all: TexEngine[] = ['pdflatex', 'xelatex'], ok = await Promise.all(all.map((e) => texEngine.support(e)));
     return all.filter((_, i) => ok[i].ok);
   }
-  /** The file's LaTeX for an engine: the document, the page, or the diagram as a standalone document. */
-  const fileLatex = (engine: TexEngine) => TD.texImages.collect(() => state.mode === 'page' ? TD.pageToLatex(state.doc, { engine })
+  /** The file's LaTeX for an engine: the document, the page (`pages` of it, else all), or the diagram as a standalone document. */
+  const fileLatex = (engine: TexEngine, pages?: number[] | null) => TD.texImages.collect(() => state.mode === 'page' ? TD.pageToLatex(state.doc, { engine, pages })
     : state.mode === 'document' ? TD.docToLatex(state.doc, { engine }) : TD.toTikz(shapes(), { standalone: true, engine }));
   /** The file compiled with an engine: its PDF, or null once what stopped it has been said. */
-  async function compileFile(engine: TexEngine): Promise<Uint8Array | null> {
+  async function compileFile(engine: TexEngine, pages?: number[] | null): Promise<Uint8Array | null> {
     finishEdit(); finishPoly(); commit();
-    const name = ENGINE_NAME[engine], { result, files } = fileLatex(engine);
+    const name = ENGINE_NAME[engine], { result, files } = fileLatex(engine, pages);
     const job = hintTask('tex', uiText('tex.compilingWith', 'Compiling with {engine}…', { engine: name }));
     try {
       const entries = await texFiles(files, TD.texImages.svgFallback, true);
@@ -7083,9 +7129,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       return null;
     }
   }
-  async function exportTexPdf(engine: TexEngine) {
-    const pdf = await compileFile(engine);
-    if (pdf) { await out(slug() + '.pdf', pdf as BlobPart, 'application/pdf'); taken(); }
+  // pages: in Page mode, the ones to export (0-based), else every page
+  async function exportTexPdf(engine: TexEngine, pages?: number[] | null) {
+    if (pages === null) return; // a list that can't be read: the panel says why
+    const pdf = await compileFile(engine, pages);
+    if (pdf) { await out(slug() + pagesSuffix(pages) + '.pdf', pdf as BlobPart, 'application/pdf'); taken(); }
   }
   // The PDF printed: in a hidden frame, through the browser's PDF viewer (WebKit's can't print from a frame, so there
   // it opens in a tab of its own, to print from)
@@ -7587,6 +7635,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     setMacros, takeMacros, // the file's macros (page.macros), for the tests and scripts/snippets/compare.mjs
     showHint, hintTask, takeIn, takeText, texBundle, texFiles, svgFilePdf, svgVectorPdf, // pictures, code and text from outside (pasted or dropped); LaTeX with its pictures (an SVG as vector PDF)
     setBucketFill: (v: any) => { bucketFill = v; }, // tests
+    parsePages, formatPages, // the Export panel's page lists, for the tests
     clearAllHistory: () => { histories.clear(); fileUndo.length = fileRedo.length = 0; state.undo = []; state.redo = []; documentHistory.reset(); updateTopbar(); }, // tests
     newDoc, // tests/bench.mjs
     resetHistory: () => { state.undo = []; state.redo = []; documentHistory.reset(); },

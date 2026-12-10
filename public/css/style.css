@@ -1097,6 +1097,7 @@ body.mode-board #emptyHint .eh-board { display: block; }
 .exp-dpi { display: inline-flex; gap: 4px; }
 .exp-dpi select { width: 92px; }
 .exp-dpi input { width: 68px; /* four digits: up to 2400 */ text-align: right; font-variant-numeric: tabular-nums; }
+.exp-pages input { width: 136px; text-align: left; } /* a page list: 1–3, 5, 8–12 */
 .exp-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--pencil); font-variant-numeric: tabular-nums; margin-bottom: 8px; }
 .exp-sw { cursor: pointer; color: var(--graphite); }
 .exp-meta span { flex: none; white-space: nowrap; }

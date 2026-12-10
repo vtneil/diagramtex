@@ -168,6 +168,10 @@ HTML strings uses too; nothing in the kit has scoped styles, because both kinds 
   it; Esc gives focus back to the control, and goes no further. It fades in (140ms) and out (120ms, scale .97) from the
   corner it grows from. Code that builds its panel as a string opens it with `openPopover(anchor, { content })` (the
   Export panels: 12px inset, 264px wide, Quick's 240px).
+- **Export: Pages** (Page mode, two pages or more; PNG, SVG and PDF): a page list field (`1–3, 5`, as print dialogs
+  take it; empty is every page) with the presets All pages and Current page under an attached chevron, the DPI row's
+  pattern. A list that can't be read says so in red pen under the row and turns the button off. The choice lasts while
+  the file is open. A PNG of one page of several keeps its page number (`-p3`); so does any single page exported.
 - **Flyout**: a tool group's button (a 4px corner mark; `--wash-strong` while open) and its Popover beside it, 8px
   padding. Hovering opens it after 120ms; it closes 280ms after the mouse has left both button and panel; moving to
   another group's button switches at once. A click pins it until a pick, a click elsewhere, Esc or a second click.

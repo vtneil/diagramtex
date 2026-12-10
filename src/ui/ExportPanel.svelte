@@ -5,6 +5,8 @@
   export type ExportRow =
     | { kind: 'switch'; label: string; title?: string; checked: boolean; id?: string; onchange(on: boolean): void }
     | { kind: 'dpi'; label: string; value: number; presets: number[]; onchange(dpi: number): void }
+    /** which pages: a typed list (1–3, 5), with presets under the chevron; `preset` is '' for a typed list */
+    | { kind: 'pages'; label: string; title?: string; text: string; preset: string; presets: SelectOption[]; oninput(text: string): void; onchange(text: string): void; onpreset(value: string): void }
     | { kind: 'select'; label: string; title?: string; value: string; options: SelectOption[]; id?: string; onchange(value: string): void }
     | { kind: 'check'; label: string; checked: boolean; id?: string; onchange(on: boolean): void }
     | { kind: 'meta'; text: string; aside?: string }
@@ -31,6 +33,7 @@
   import Checkbox from './kit/Checkbox.svelte';
   import Select from './kit/Select.svelte';
   import NumberField from './kit/NumberField.svelte';
+  import TextField from './kit/TextField.svelte';
   import Button from './kit/Button.svelte';
   import IconButton from './kit/IconButton.svelte';
   import Icon from './kit/Icon.svelte';
@@ -49,6 +52,12 @@
       <span class="exp-dpi"><NumberField id="expDpi" value={r.value} min="24" max="2400" step="1" aria-label="DPI" onchange={(e) => dpiOf((e.currentTarget as HTMLInputElement).value, r.onchange)}
         onkeydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} /><Select attached id="expDpiSel" aria-label="DPI" value={String(r.value)}
         options={r.presets.map((d) => ({ value: String(d), label: d + ' DPI' }))} onchange={(e) => dpiOf((e.currentTarget as HTMLSelectElement).value, r.onchange)} /></span></div>
+  {:else if r.kind === 'pages'}
+    <div class="exp-row"><label for="expPages">{r.label}</label>
+      <span class="exp-dpi exp-pages"><TextField id="expPages" value={r.text} title={r.title} autocomplete="off"
+        oninput={(e) => r.oninput((e.currentTarget as HTMLInputElement).value)} onchange={(e) => r.onchange((e.currentTarget as HTMLInputElement).value)}
+        onkeydown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }} /><Select attached id="expPagesSel" aria-label={r.label} value={r.preset} mixed={r.label}
+        options={r.presets} onchange={(e) => r.onpreset((e.currentTarget as HTMLSelectElement).value)} /></span></div>
   {:else if r.kind === 'select'}
     <div class="exp-row"><label for={r.id}>{r.label}</label><Select id={r.id} title={r.title} value={r.value} options={r.options} onchange={(e) => r.onchange((e.currentTarget as HTMLSelectElement).value)} /></div>
   {:else if r.kind === 'check'}
