@@ -152,3 +152,37 @@ T.test("text: TeX's quotes and dashes are drawn as they print, in every font", (
   T.ok(/<math|katex/.test(TD.textBox("$f'(x)$ isn't", { size: 'normalsize' }).html), 'maths still drawn');
   T.ok(!TD.textBox("$f'(x)$", { size: 'normalsize' }).html.includes('’'), "a prime in maths stays a prime");
 });
+
+T.test('text accents: \\\'{e}, \\"o, \\c c, \\ss … show as their letters in text, in a Document and in maths, and are written back as typed', async () => {
+  const src = String.raw`Caf\'{e} \'e na\"{\i}ve \^{o}\`{a}\~n \={a}\.{z}\u{g}\v s\H{o}\r{a}\c{c}\k{a}\d{a}\b{a}\t{oo} \aa{} \o{} \ss{} \ae{} \l{} \'{}`;
+  const want = 'Café é naïve ôàñ āżğšőåçąạa̱o͡o å ø ß æ ł ´';
+  // canvas text: drawn as the letters, its source as typed
+  const nodes = TD.prose.parse(src), shown = new DOMParser().parseFromString(`<p>${TD.prose.html(nodes)}</p>`, 'text/html').body.textContent;
+  T.eq(shown.replace(/\s+/g, ' '), want, 'canvas text');
+  T.eq(TD.prose.source(nodes, (t) => t), src, 'written back as typed');
+  T.eq(TD.prose.html(TD.prose.parse(String.raw`\c{xy}`)), String.raw`\c{xy}`, 'what is not one letter is left as typed, not flagged');
+  T.ok(TD.prose.textOk('c') && TD.prose.textOk('ss'), 'accents are text commands (not flagged as maths)');
+  // a Document text block: the page shows the letters, the LaTeX keeps the commands
+  TD.app.newDoc('Accents', null, null, [{ type: 'text', text: src }, { type: 'diagram', shapes: [] }]);
+  TD.app.setMode('document');
+  for (let k = 0; k < 50 && !document.querySelector('#docview .blk-text'); k++) await new Promise((r) => setTimeout(r, 100));
+  T.eq(document.querySelector('#docview .blk-text').textContent.trim().replace(/\s+/g, ' '), want, 'Document text');
+  T.ok(TD.docToLatex(TD.state.doc).includes(src), 'the document\'s LaTeX keeps them as typed');
+  TD.app.setMode('diagram');
+  // maths: in \text{…}, both engines draw each one (the ones an engine lacks as their letters); a file's own \d is its own
+  const was = TD.math.engine;
+  try {
+    for (const e of ['katex', 'temml']) {
+      TD.math.set(e);
+      for (const c of [String.raw`\k{a}`, String.raw`\d{a}`, String.raw`\b{a}`, String.raw`\d{c}`, String.raw`\k{x}`, String.raw`\t{oo}`, String.raw`\l`, String.raw`\'{e}`, String.raw`\c{c}`]) {
+        TD.math.render(`\\text{${c}}`, { throwOnError: true });
+      }
+      T.ok(TD.math.render(String.raw`\text{\l{} \L{}}`).includes('ł') && !TD.math.render(String.raw`\text{\l{}}`).includes('Ł'), `${e}: \\l is ł`);
+      const own = TD.math.render(String.raw`\text{\k{a}}`);
+      T.ok(!/[\u0300-\u036f]/.test(own), `${e}: \\k drawn with the engine's own pieces, no combining mark`);
+      TD.math.useMacros(String.raw`\newcommand{\d}{\mathrm{d}}`);
+      try { T.ok(!/raise|\.<\/|>\.</.test(TD.math.render(String.raw`\int f \d x`, { throwOnError: true })), `${e}: a file's own \\d is its own`); }
+      finally { TD.math.useMacros(''); }
+    }
+  } finally { TD.math.set(was); await TD.math.whenReady(); }
+});

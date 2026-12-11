@@ -5,6 +5,7 @@ import { SvgLabelResources } from '../platform/svg-label-resources';
 import { wheelZoomFactor } from '../ui/wheel-zoom';
 import { parseMacros } from '../core/doc-macros';
 import { closingDollar } from '../core/tex-scan';
+import { texAccentAt } from '../core/tex-accents';
 import DocumentSettings from '../ui/DocumentSettings.svelte';
 import { renderView, destroyView } from '../ui/render-view.svelte';
 import DocumentView, { type DocumentViewModel } from '../ui/DocumentView.svelte';
@@ -117,6 +118,8 @@ import { createDocHistory } from './doc-history';
         const nx = src[i + 1] || '';
         if (nx === '(') { const k = src.indexOf('\\)', i + 2); if (k > 0) { out += katex(src.slice(i + 2, k), false); i = k + 2; continue; } }
         if (nx === '\\') { out += '<br>'; i += 2 + IE.BREAK_OPT.exec(src.slice(i + 2))![0].length; continue; } // \\[2pt]: the spacing is LaTeX's
+        const acc = texAccentAt(src, i); // an accent or a named letter (\'{e}, \ss): its character
+        if (acc) { out += esc(acc.text); i = acc.end; continue; }
         if (/[%&#$_{}~^ ,]/.test(nx)) { out += nx === ',' ? '&thinsp;' : esc(nx); i += 2; continue; }
         const m = /^\\([A-Za-z]+)\s*/.exec(src.slice(i, i + 40));
         if (m && FMT[m[1]]) {

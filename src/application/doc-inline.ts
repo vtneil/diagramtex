@@ -12,6 +12,7 @@
 // done here on the DOM, the same in every browser, instead of by the browser's own editing commands.
 import { escapeHtml } from '../core/html';
 import { DISPLAY_ENV } from '../core/tex-envs';
+import { texAccentAt } from '../core/tex-accents';
 
 export const HEAD_RE = /^(#{1,3})\s+(.*)$/;
 export const ITEM_RE = /^(\s*)([-*]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
@@ -109,6 +110,9 @@ export function inlineHtml(src: string, D: InlineDeps): string {
         const o = BREAK_OPT.exec(src.slice(i + 2))![0];
         out += o ? `<br data-brk="${esc(o)}">` : '<br>'; i += 2 + o.length; continue;
       }
+      // an accent or a named letter (\'{e}, \c c, \ss): its character, written back as typed
+      const acc = texAccentAt(src, i);
+      if (acc) { out += rawChip(src.slice(i, acc.end), esc(acc.text)); i = acc.end; continue; }
       if (nx === ',') { out += ' '; i += 2; continue; }
       if (/[%&#$_{}~^ ]/.test(nx)) {
         out += esc(nx); i += 2;

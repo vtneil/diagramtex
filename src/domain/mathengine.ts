@@ -1,3 +1,4 @@
+import { texAccentsToText, TEX_ACCENT_NAMES, type TexAccent } from '../core/tex-accents';
 import { MathRenderQueue } from '../platform/math-render-queue';
 import { mathmlSvg, hasMathFont } from './mathml-svg';
 import { parseMacros, expandEnvironments } from '../core/doc-macros';
@@ -150,6 +151,35 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
     return merged[k] ??= { ...standIns(e), ...docMacros };
   }
   const ownMacro = (name: string) => docNames.has('\\' + name);
+  // LaTeX's text accents and letters an engine lacks (\k, \d, \b, \t, and KaTeX's \l): rewritten as it can draw them
+  // (accentFor), unless the file defines one of those names itself. Preview only: the export keeps what was typed.
+  const accentGaps: Record<string, string[]> = {};
+  function missingAccents(e: string): string[] {
+    if (accentGaps[e]) return accentGaps[e];
+    standIns(e); // the engine's functions as the app sets them up
+    const L = lib(e);
+    return (accentGaps[e] = TEX_ACCENT_NAMES.filter((n) => {
+      try { L.renderToString(`\\text{\\${n}{a}}`, { throwOnError: true, ...(e === 'katex' ? { strict: 'ignore' } : {}) }); return false; } catch { return true; }
+    }));
+  }
+  // How an engine draws one it lacks. \d, \b and \k with its own pieces, so the letter stays in the text's font (a letter
+  // with an accent the font lacks falls back to another font, ą too); \l as ł; Temml takes \t as a combining mark
+  // (o͡o), KaTeX takes none, so it draws the tie as well.
+  function accentFor(e: string, a: TexAccent): string {
+    const box = (m: string) => `\\TextOrMath{$${m}$}{${m}}`, letter = `\\text{${a.base}}`;
+    if (a.name === 'd' && a.base) return box(`\\underset{\\raisebox{.4em}{\\text{.}}}{${letter}}`);
+    if (a.name === 'b' && a.base) return box(`\\underline{${letter}}`);
+    if (a.name === 'k' && a.base) return `\\text{${a.base}\\llap{\\raisebox{.05em}{\\char"2DB}}}`; // the ogonek hung off its foot
+    if (!/\p{M}/u.test(a.text) || e === 'temml') return a.text;
+    if (a.name === 't' && a.base) return box(`\\overset{\\frown}{${letter}}`);
+    return a.text.replace(/\p{M}/gu, ''); // an accent over nothing (\t{}): the space it takes
+  }
+  function ownAccents(e: string, tex: string): string {
+    if (!tex.includes('\\')) return tex;
+    // \l and \L always: Temml has them, but draws \l as Ł
+    const gaps = [...new Set([...missingAccents(e), 'l', 'L'])].filter((n) => !ownMacro(n));
+    return gaps.length ? texAccentsToText(tex, new Set(gaps), (a) => accentFor(e, a)) : tex;
+  }
   const hashText = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + s.length.toString(36); };
   /** Draw formulas with these definitions (the open file's macros): true when they changed. */
   function useMacros(text: any) {
@@ -224,7 +254,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
   function render(tex: any, opts: Record<string, any> = {}) {
     const source = String(tex), display = !!opts.display, key = resultKey(engine, source, display);
     if (!lib(engine)) return `<i>${esc(source)}</i>`;
-    let prepared = rewriteMath(ownText(colors(source)), ownMacro);
+    let prepared = rewriteMath(ownAccents(engine, ownText(colors(source))), ownMacro);
     const M = macros(engine);
     if (M['\\textsc']) prepared = smallCaps(prepared);
     // aligned's and gathered's position option, which only KaTeX reads (scripts/patch-katex.js): Temml would draw it

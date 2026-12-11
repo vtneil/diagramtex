@@ -4,6 +4,7 @@ import { runtime as TD } from '../runtime';
 import { objectFont, docFontPreamble, docFont, mathFontOf, matchingMathFont, mathFontPreamble, MATH_FONTS, hasThai, thaiFallback, finishThai, THAI_BREAK_DEF, THAI_PDF, type TexEngine } from '../core/doc-fonts';
 import { declaredFonts, definedNames, fontsKnown, preambleLines, withoutDefinitions } from '../core/doc-macros';
 import { closesAt } from '../core/tex-scan';
+import { texAccentAt, TEX_ACCENT_NAMES } from '../core/tex-accents';
 import { inlineEnvs, logicalLines, mathEnvAt } from '../core/tex-envs';
 import { textModeMath } from './math-rewrite';
 import { escapeHtml } from '../core/html';
@@ -544,6 +545,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         if (c === '{') { i++; push({ cmd: '', kids: group(true) }); continue; }
         if (c === '~') { i++; push({ sym: 'nbsp' }); continue; }
         if (c !== '\\') { buf += c; i++; continue; }
+        // an accent or a named letter (\'{e}, \c c, \ss): drawn as its character, written back as typed
+        const acc = texAccentAt(src, i);
+        if (acc) { push({ acc: acc.text, src: src.slice(i, acc.end) }); i = acc.end; continue; }
         const m = /^\\([A-Za-z]+)|^\\(.?)/.exec(src.slice(i));
         i += m![0].length;
         if (m![1] === undefined) { // \% \$ \_ \{ \} \& \# → the character; \  \; \: → a space; \, and \! kern
@@ -601,12 +605,13 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     'small normalsize large Large LARGE huge Huge bfseries mdseries itshape upshape slshape scshape ttfamily rmfamily sffamily normalfont ' +
     'color textcolor colorbox fbox mbox makebox raisebox href url ref eqref pageref label cite footnote today ensuremath phantom hphantom vphantom ' +
     'smallskip medskip bigskip kern rule relax').split(' '));
+  const ACCENTS = new Set(TEX_ACCENT_NAMES); // text accents and letters (\c, \v, \ss): text commands
   const TEXT_FOR: Record<string, any> = { degree: '\\textdegree', circ: '\\textdegree', times: '\\texttimes', pm: '\\textpm' };
   const mathOnlyCache = new Map();
   function mathOnly(raw: any) {
     const name = /^\\([A-Za-z]+)/.exec(raw)?.[1];
     if (name && /^(left|right|middle|(?:big|Big|bigg|Bigg)[lrm]?)$/.test(name)) return true;
-    if (!name || TEXT_OK.has(name) || name.startsWith('text') || !TD.math) return false;
+    if (!name || TEXT_OK.has(name) || ACCENTS.has(name) || name.startsWith('text') || !TD.math) return false;
     if (!mathOnlyCache.has(raw)) {
       let ok = false;
       try { TD.math.render(raw, { throwOnError: true }); ok = true; } catch (e: any) { /* not maths either */ }
@@ -640,6 +645,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         return ligatures(esc(n.replace(SENTENCE_END, '$1$2\uE102'))).replace(/\uE102/g, `<span style='word-spacing:calc(var(--tw${k}) + var(--tx${k}))'> </span>`);
       }
       if (n.sym) return PROSE_SYMS[n.sym];
+      if (n.acc !== undefined) return esc(n.acc);
       if (n.br !== undefined) return '<br>';
       // LaTeX's text \, and \!: \kern±.16667em
       if (n.kern) return `<span style="margin-left:${n.kern === '!' ? '-' : ''}0.16667em"></span>`;
@@ -663,13 +669,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return nodes.map((n: any) => (typeof n === 'string' ? escStr(n)
       : n.br !== undefined ? n.br
       : n.kern ? `\\${n.kern}`
+      : n.acc !== undefined ? n.src
       : n.sym ? (n.sym === 'nbsp' ? '~' : `\\${n.sym}{}`)
         : n.raw !== undefined ? n.raw
           : n.decl ? `\\${n.decl}${n.spec !== undefined ? `{${n.spec}}` : ''}${n.sp}${proseSource(n.kids, escStr)}`
             : `${n.cmd ? '\\' + n.cmd : ''}${n.spec !== undefined ? `{${n.spec}}` : ''}{${proseSource(n.kids, escStr)}}`)).join('');
   }
   // Commands that work in prose (outside $…$): the ones the prose renderer knows, \text… and the usual text-mode commands.
-  const textOk = (name: any) => PROSE_CMDS[name] !== undefined || PROSE_DECLS[name] !== undefined || (PROSE_SYMS[name] !== undefined && name !== 'nbsp') || TEXT_OK.has(name) || name.startsWith('text');
+  const textOk = (name: any) => ACCENTS.has(name) || PROSE_CMDS[name] !== undefined || PROSE_DECLS[name] !== undefined || (PROSE_SYMS[name] !== undefined && name !== 'nbsp') || TEXT_OK.has(name) || name.startsWith('text');
   TD.prose = { parse: parseProse, html: proseHtml, source: proseSource, CMDS: PROSE_CMDS, textOk };
   // whether a text has more than one line: a new line, or a \\ or \newline in its prose (TikZ breaks a node's text
   // there only with align=…; without it LaTeX drops the \\)
