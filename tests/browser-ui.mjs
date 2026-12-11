@@ -754,6 +754,21 @@ export async function runBrowserUI(page, filter = '') {
       await closeEditor();
     }
   });
+  await test('Maths: a suggestion for a bracket typed with its partner (\\left[ with its ] typed for it) writes the pair once', async () => {
+    await page.evaluate(() => { const f = document.createElement('input'); f.id = 'pairTest'; f.dataset.tx = 'math'; f.style.cssText = 'position:fixed;left:40px;top:40px;width:400px'; document.body.append(f); });
+    try {
+      const f = page.locator('#pairTest');
+      for (const [typed, want] of [['\\left[', '\\left[  \\right]'], ['\\left(', '\\left(  \\right)'], ['\\left\\{', '\\left\\{  \\right\\}']]) {
+        await f.fill(''); await f.click();
+        await page.keyboard.type(typed);
+        await page.locator('#texComplete:not([hidden])').waitFor();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction(() => document.getElementById('texComplete').hidden);
+        const got = await f.evaluate((e) => [e.value, e.selectionStart]);
+        assert.deepEqual(got, [want, typed.length + 1], `${typed}: one closer, the caret between`);
+      }
+    } finally { await page.evaluate(() => document.getElementById('pairTest')?.remove()); }
+  });
   await test('Touch: a finger held still on an object opens its menu, and the press moves nothing', async () => {
     await page.locator('#kindSeg button[data-mode="board"]').first().click();
     const got = await page.evaluate(async () => {
