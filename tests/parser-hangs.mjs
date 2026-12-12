@@ -19,7 +19,7 @@ const MODS = ['domain/shapes.ts', 'register-blocks.ts', 'domain/rawtikz.ts', 'do
   'domain/zx.ts', 'domain/cd.ts', 'domain/timing.ts', 'domain/chemfig.ts', 'domain/xy.ts', 'domain/tikzimport.ts'];
 const J = JSON.stringify;
 const contents = `import { runtime } from './src/runtime';\n${MODS.map((m) => `import './src/${m}';`).join('\n')}\nexport default runtime;`;
-const result = await build({ stdin: { contents, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm',
+const result = await build({ stdin: { contents, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', conditions: ['diagramtex-source'],
   loader: { '.css': 'text', '.woff2': 'dataurl' }, logLevel: 'error' });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'parser-hangs-'));
 const bundle = path.join(dir, 'readers.mjs');

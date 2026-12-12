@@ -3,7 +3,6 @@ export const thai: Record<string, string> = {
   // shared by the editors in this group
   "editor.commonB.undo": "เลิกทำ ({key})",
   "editor.commonB.redo": "ทำซ้ำ ({key})",
-  "editor.commonB.nothingMatches": "ไม่พบรายการที่ตรงกับ “{query}”",
   "editor.commonB.discardDiagram": "ทิ้งการเปลี่ยนแปลงในแผนภาพนี้หรือไม่?",
   "editor.commonB.insertRowAbove": "แทรกแถวด้านบน",
   "editor.commonB.insertRowBelow": "แทรกแถวด้านล่าง",

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, caption, locale } from '../i18n';
-  import { Button, FormRow, Help, PanelSection, TextArea } from './kit';
+  import { Button, FormRow, Help, PanelSection, TextArea } from '@diagramtex/kit';
   import type { SourcePanelModel } from './contracts';
   let { model }: { model: SourcePanelModel } = $props();
   // an action's class names its look: "primary" is the main action, the rest ("wide") stay classes

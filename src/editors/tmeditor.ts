@@ -5,7 +5,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import TmeditorFrame from '../ui/editors/TmeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -859,7 +859,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && E.hover) { E.hover = null; draw(); } });
 
   // right-click: the segment's, row's, annotation's or marker's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', above: 'insertAbove', below: 'insertBelow', rev: 'reverse', del: 'delete', up: 'moveUp', down: 'moveDown', dup: 'duplicate', split: 'split', add: 'add' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /del$/.test(act) });
   const closeMenu = closeEditorMenu;

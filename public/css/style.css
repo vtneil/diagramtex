@@ -2,6 +2,31 @@
    hairline rules, ink actions, red-pencil selection, light and dark appearances.
    Design notes: .interface-design/system.md */
 
+/* The kit's looks given to the app's own pieces (the properties panel's switches, the sidebar's engine and input
+   switches, the colour picker's tabs, the panels' heads…): they were written in the kit's stylesheet, beside the kit's
+   own selectors; here they come straight after it, where they always were in the cascade. */
+#propsHead:active:not(:has(button:active)) #propsToggle, #layersHead:active:not(:has(button:active)) #layersToggle { scale: .97; transition: scale .08s ease-out; }
+@media (prefers-reduced-motion: reduce) { :is(#propsHead, #layersHead):active button { scale: none; } }
+#props .seg-ctl, #engineBox .eng-seg, #inputBox .eng-seg, .fp-seg, .cp-tabs {
+  display: flex; gap: 3px; padding: 3px; height: var(--ctl); background: var(--wash-strong); border-radius: var(--r);
+}
+#props .seg-ctl button, #engineBox .eng-seg button, #inputBox .eng-seg button, .fp-seg button, .cp-tabs button {
+  flex: 1 1 auto; height: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px;
+  border: 0; border-radius: calc(var(--r) - 3px); background: transparent; color: var(--graphite); font-size: var(--fs-label); font-weight: 500; margin: 0;
+}
+#props .seg-ctl button:hover, #engineBox .eng-seg button:hover, #inputBox .eng-seg button:hover, .fp-seg button:hover, .cp-tabs button:hover { background: var(--wash); color: var(--ink); }
+#props .seg-ctl button.on, #engineBox .eng-seg button.on, #inputBox .eng-seg button.on, .fp-seg button.on, .cp-tabs button.on {
+  background: var(--sheet-raised); color: var(--ink); box-shadow: var(--shadow-knob);
+}
+#props .swsel select { padding-left: 30px; }
+#props .cbtn { width: 44px; height: var(--ctl); padding: 3px; flex: none; border-color: var(--rule-strong);
+  background: var(--checker); }
+.diagram-gallery[open] { animation: pop-in .16s var(--ease); }
+.diagram-gallery[open]::backdrop { animation: tdd-fade .14s var(--ease); }
+.diagram-gallery.leaving { pointer-events: none; animation: tdd-out .16s var(--ease) forwards; }
+.diagram-gallery.leaving::backdrop { animation: tdd-fade-out .14s var(--ease) forwards; }
+@media (prefers-reduced-motion: reduce) { .diagram-gallery, .diagram-gallery::backdrop { animation: none !important; } }
+
 /* Thai text fonts for the canvas (TD.FONTS: Garuda, Kinnari, Laksaman), served with the app (fonts/tlwg-*.woff2,
    TLWG, GPL with the font exception: fonts/TLWG-LICENSE.txt). Loaded only when text uses them. */
 @font-face { font-family: 'Garuda'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/tlwg-garuda.woff2') format('woff2'); }
@@ -16,50 +41,8 @@
 @font-face { font-family: 'Laksaman'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/tlwg-laksaman-bold.woff2') format('woff2'); }
 @font-face { font-family: 'Laksaman'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/tlwg-laksaman-italic.woff2') format('woff2'); }
 @font-face { font-family: 'Laksaman'; font-style: italic; font-weight: 700; font-display: swap; src: url('../fonts/tlwg-laksaman-bolditalic.woff2') format('woff2'); }
-/* UI type: Atkinson Hyperlegible Next, and Atkinson Hyperlegible Mono for values and code, served with the app (fonts/,
-   OFL: fonts/AtkinsonHyperlegibleNext-LICENSE.txt, fonts/AtkinsonHyperlegibleMono-LICENSE.txt) so they look the same
-   on every platform. Variable fonts, Latin and Latin Extended; Thai falls through to Sarabun (below). The UI's normal weight
-   is Medium: its faces declare 500-800, so text set at 400 (the `font:` shorthand's default) is drawn at 500, while
-   SemiBold and Bold lead as before. It is drawn at 106% (size-adjust): its lowercase is 4% and its capitals 9% shorter
-   than Inter Display's at the same font size, which the type scale was set with. The mono faces keep their full range,
-   at the same 106%, so values and code stand as tall as the labels beside them (unscaled, the mono's capitals are 6%
-   shorter than the UI font's; they match the old SF Mono's, but each character is about a third wider). */
-/* Thai in the UI, in either language: Sarabun (Cadson Demak, OFL: fonts/Sarabun-LICENSE.txt), served with the app so Thai
-   looks the same on every platform instead of Thonburi on a Mac and Leelawadee UI on Windows. It follows Atkinson in
-   --font-ui and --font-mono, and its files cover only Thai (unicode-range), so Latin stays Atkinson and the files load
-   only when Thai is on screen. Static weights, matched to Atkinson's: Medium also answers 400, as Atkinson's faces do.
-   Drawn at 105%: its x-height (0.500 em, which its Thai is drawn against) then meets Atkinson's at 106% (0.496 em). */
-@font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 400 500; size-adjust: 105%; font-display: swap; src: url('../fonts/sarabun-thai-500-normal.woff2') format('woff2'); unicode-range: U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC; }
-@font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 600; size-adjust: 105%; font-display: swap; src: url('../fonts/sarabun-thai-600-normal.woff2') format('woff2'); unicode-range: U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC; }
-@font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 700; size-adjust: 105%; font-display: swap; src: url('../fonts/sarabun-thai-700-normal.woff2') format('woff2'); unicode-range: U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC; }
-@font-face { font-family: 'Sarabun'; font-style: normal; font-weight: 800; size-adjust: 105%; font-display: swap; src: url('../fonts/sarabun-thai-800-normal.woff2') format('woff2'); unicode-range: U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC; }
-@font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: normal; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: normal; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: italic; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-wght-italic.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-next-latin-wght-italic.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'Atkinson Hyperlegible Next'; font-style: italic; font-weight: 500 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-next-latin-ext-wght-italic.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-next-latin-ext-wght-italic.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-style: normal; font-weight: 200 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-style: normal; font-weight: 200 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-mono-latin-ext-wght-normal.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-mono-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-style: italic; font-weight: 200 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-mono-latin-wght-italic.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-mono-latin-wght-italic.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: 'Atkinson Hyperlegible Mono'; font-style: italic; font-weight: 200 800; size-adjust: 106%; font-display: swap; src: url('../fonts/atkinson-hyperlegible-mono-latin-ext-wght-italic.woff2') format('woff2-variations'), url('../fonts/atkinson-hyperlegible-mono-latin-ext-wght-italic.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 [data-theme=dark] .tx { color: var(--canvas-ink); }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body {
-  font: var(--fs-body)/1.4 var(--font-ui); color: var(--ink); background: var(--paper);
-  display: flex; flex-direction: column; overflow: hidden;
-  -webkit-font-smoothing: antialiased;
-}
-::selection { background: color-mix(in srgb, var(--redpen) 16%, transparent); }
 
-:focus-visible { outline: 2px solid var(--bluepen); outline-offset: 2px; }
-input, select, textarea { color: var(--ink); font: inherit; border-radius: var(--r); }
-input[type=checkbox], input[type=radio] { accent-color: var(--ink); width: 14px; height: 14px; margin: 0; }
-select { background: var(--sheet-raised); border: 1px solid var(--rule-strong); height: var(--ctl); padding: 0 6px; }
-/* Every drop-down shows the app's own chevron (10px, 1.3 stroke, 8px from the right), never the
-   browser's. !important because many rules set the background shorthand, which would reset the picture. */
-select:not([multiple], [size]) { appearance: none; -webkit-appearance: none; padding-right: 24px !important;
-  background-image: var(--select-chev) !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 10px 10px !important; }
-select:disabled:not([multiple], [size]) { background-image: var(--select-chev-off) !important; }
 .sc { font-family: var(--font-ui); font-size: var(--fs-small); font-weight: 600; color: var(--pencil); }
 
 /* ---------- top bar ---------- */
@@ -116,13 +99,7 @@ select:disabled:not([multiple], [size]) { background-image: var(--select-chev-of
 #btnSidebar { color: var(--graphite); }
 body:not(.no-files) #btnSidebar { color: var(--ink); background: var(--wash); }
 
-.seg-thumb {
-  position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none;
-  border-radius: calc(var(--r) - 3px); background: var(--sheet-raised); box-shadow: var(--shadow-knob);
-  transition: transform .22s cubic-bezier(.3, .7, .2, 1), width .22s cubic-bezier(.3, .7, .2, 1), height .22s cubic-bezier(.3, .7, .2, 1), opacity .12s ease;
-}
 @media (prefers-reduced-motion: reduce) { .seg-thumb, .has-thumb > button, #kindSeg button, #kindSeg .lbl { transition: none; } }
-.seg.sub { margin-left: 4px; }
 .mode-selectors { display: flex; align-items: center; gap: 8px; }
 #kindSeg { margin-left: 8px; flex: none; }
 /* file type: only the selected one is named; the others are icons (named for screen readers and in their tip) */
@@ -143,7 +120,6 @@ body:not(.no-files) #btnSidebar { color: var(--ink); background: var(--wash); }
 /* .soon: kit.css, Soon */
 #kindSeg button.soon, #kindSeg button.soon:hover { background: transparent; color: var(--graphite); box-shadow: inset 0 0 0 1px transparent; outline: 1px dashed var(--rule-strong); outline-offset: -1px; }
 body.mode-page .seg.sub { display: none; }
-.seg button svg { width: 16px; height: 16px; }
 .diagram-nav { display: flex; align-items: center; gap: 4px; }
 .diagram-nav[hidden] { display: none; }
 .diagram-nav select { max-width: 220px; text-overflow: ellipsis; }
@@ -357,43 +333,11 @@ body.guides-editable #rulerY { cursor: ew-resize; }
 #status .zoom button { height: 100%; border: 0; border-radius: 0; border-left: 1px solid var(--rule-soft); background: transparent; font: inherit; color: var(--graphite); padding: 0 10px; min-width: var(--ctl); }
 #status .zoom button:hover { background: var(--wash); color: var(--ink); }
 
-/* the status hint as toasts (src/ui/services/hint-toast.ts). #hint is only the anchor, centred left of the floating
-   panel; the cards hang from it. A card: a raised sheet, an icon tile in the kind's pen, a title and a muted detail.
-   The tile (--r) sits 12px in, so the card's corner is 8 + 12 */
+/* the status hint as toasts (the kit's hintToast; the cards are the kit's, .kit-toasts in kit.css). #hint is only the
+   anchor, centred left of the floating panel; the cards hang from it. */
 #hint { position: absolute; left: calc((100% - var(--props-w) - 16px) / 2); top: calc(var(--ruler) + 12px); width: 0; height: 0; z-index: 4; pointer-events: none; }
 #hint[hidden] { display: none; }
 #main > #hint { left: var(--hint-x, 50%); top: 12px; z-index: 20; }
-/* --d is the card's place in the deck (0 at the front): each step back sits 8px lower and 5% smaller, its bottom edge
-   peeking out under the one in front, blank, at the front card's height; a fourth fades away */
-#hint .toast {
-  position: absolute; top: 0; left: 0; translate: -50% 0; box-sizing: border-box;
-  width: min(360px, calc(100vw - 32px)); height: var(--hh, auto); overflow: hidden;
-  display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border-radius: calc(var(--r) + 12px);
-  background: var(--sheet); border: 1px solid var(--rule-strong); box-shadow: var(--shadow-pop); color: var(--ink);
-  z-index: calc(10 - var(--d, 0)); transform-origin: bottom center;
-  transform: translateY(calc(var(--d, 0) * 8px)) scale(calc(1 - var(--d, 0) * .05));
-  transition: transform .24s var(--ease), opacity .24s var(--ease), height .24s var(--ease);
-}
-#hint .toast > * { transition: opacity .16s var(--ease); }
-#hint .toast:not([data-depth="0"]) > * { opacity: 0; }
-#hint .toast[data-depth="3"] { opacity: 0; }
-/* in from 10px above at 96%; out 8px up and smaller, faster than in */
-#hint .toast.enter { opacity: 0; transform: translateY(-10px) scale(.96); }
-#hint .toast.leave { opacity: 0; transform: translateY(calc(var(--d, 0) * 8px - 8px)) scale(calc(.96 - var(--d, 0) * .05)); transition-duration: .16s; transition-timing-function: cubic-bezier(.4, 0, 1, 1); }
-@media (prefers-reduced-motion: reduce) { #hint .toast, #hint .toast > * { transition: none; } }
-#hint .toast-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r); background: var(--tile-info); color: var(--on-pen); }
-#hint [data-kind=ok] .toast-ic { background: var(--tile-ok); }
-#hint [data-kind=warn] .toast-ic { background: var(--tile-warn); color: var(--on-marker); }
-#hint [data-kind=error] .toast-ic { background: var(--tile-error); }
-#hint .toast-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#hint .toast-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
-#hint .toast-title { font-size: var(--fs-body); font-weight: 600; line-height: 18px; text-wrap: pretty; }
-#hint .toast-detail { font-size: var(--fs-label); line-height: 16px; color: var(--pencil); white-space: pre-line; text-wrap: pretty; }
-#hint .toast-detail[hidden] { display: none; }
-/* a live readout while dragging (an angle, a scale): no tile, as wide as its numbers, in the mono face */
-#hint .toast[data-kind=plain] { width: max-content; padding: 6px 12px; border-radius: var(--r-lg); }
-#hint [data-kind=plain] .toast-ic { display: none; }
-#hint [data-kind=plain] .toast-title { font-family: var(--font-mono); font-size: var(--fs-label); font-weight: 500; line-height: 20px; font-variant-numeric: tabular-nums; }
 #emptyHint { position: absolute; left: calc((100% - var(--props-w) - 16px) / 2); top: 42%; transform: translate(-50%, -50%); background: var(--sheet-raised); border: 1px solid var(--rule); border-radius: var(--r-lg); box-shadow: var(--shadow-knob); padding: 16px 20px; color: var(--graphite); font-size: var(--fs-body); line-height: 1.7; text-align: center; pointer-events: none; width: max-content; max-width: min(420px, 100% - var(--props-w) - 48px); text-wrap: pretty; }
 #emptyHint[hidden] { display: none; }
 #emptyHint .eh-search { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); color: var(--pencil); font-size: var(--fs-label); }
@@ -563,7 +507,7 @@ body.mode-doc #layersWin { display: none; }
 /* A field being typed in shows where the typing goes. A click leaves nothing else highlighted: checkboxes, switches
    and sliders keep their own look (their keyboard focus ring is in kit.css), and a select only rings for the keyboard. */
 #props input:where(:not([type=checkbox], [type=range])):focus, #props select:focus-visible:where(:not([data-by-pointer])), #props textarea:focus,
-.cp-inputs input:focus, .fp input:where(:not([type=checkbox], [type=range])):focus, .exp-pop input:where(:not([type=checkbox], [type=range])):focus, .exp-pop select:focus-visible:where(:not([data-by-pointer])), .fmt-bar input:where(:not([type=checkbox], [type=range])):focus, .fmt-bar select:focus-visible:where(:not([data-by-pointer])) {
+.fp input:where(:not([type=checkbox], [type=range])):focus, .exp-pop input:where(:not([type=checkbox], [type=range])):focus, .exp-pop select:focus-visible:where(:not([data-by-pointer])), .fmt-bar input:where(:not([type=checkbox], [type=range])):focus, .fmt-bar select:focus-visible:where(:not([data-by-pointer])) {
   outline: none; border-color: var(--bluepen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bluepen) 25%, transparent); background: var(--sheet-raised);
 }
 #props textarea { height: auto; padding: 6px 8px; font-family: var(--font-mono); font-size: var(--fs-label); min-height: 54px; resize: vertical; line-height: 1.45; }
@@ -586,7 +530,7 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 #props .btns button[data-act=del]:hover { color: var(--redpen); background: var(--redpen-wash); }
 #props .help { color: var(--graphite); font-size: var(--fs-label); line-height: 1.55; }
 #props .hint { font-size: var(--fs-small); color: var(--pencil); margin: -4px 0 8px 92px; }
-#props .hint-line, .hint-line { font-size: var(--fs-small); color: var(--pencil); margin-top: 8px; line-height: 1.45; text-wrap: pretty; }
+#props .hint-line { font-size: var(--fs-small); color: var(--pencil); margin-top: 8px; line-height: 1.45; text-wrap: pretty; }
 #props .hint-line b { color: var(--redpen); font-weight: 500; }
 #props .size-pt { width: 48px !important; flex: none; -moz-appearance: textfield; }
 #props .size-pt::-webkit-inner-spin-button { -webkit-appearance: none; }
@@ -605,7 +549,7 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 #props .sec-title > button.mini.icon:disabled { color: var(--rule-strong); border-color: transparent; }
 #props button.wide { width: 100%; }
 #props button.wide + button.wide { margin-top: 8px; }
-#props .err, .cz-props .err { color: var(--redpen); font-size: var(--fs-label); margin: 0 0 4px; }
+#props .err { color: var(--redpen); font-size: var(--fs-label); margin: 0 0 4px; }
 #props code { font: var(--fs-small) var(--font-mono); background: var(--well); padding: 0 4px; border-radius: var(--r-sm); }
 #props .ser { background: var(--wash); }
 #props .cval { font: var(--fs-small) var(--font-mono); color: var(--pencil); }
@@ -643,29 +587,6 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 
 /* ---------- colour buttons + picker ---------- */
 /* the colour picker (ui/ColorPicker.svelte) in the kit's Popover (12px inset, 240px wide): over a block editor's window */
-.popover.cp { z-index: 30; }
-.cp-none { width: 100%; margin-bottom: 8px; }
-.cp-sv { position: relative; height: 140px; cursor: crosshair; touch-action: none; border-radius: var(--r); overflow: hidden; }
-.cp-sv-white, .cp-sv-black { position: absolute; inset: 0; }
-.cp-sv-white { background: linear-gradient(to right, #fff, rgba(255,255,255,0)); }
-.cp-sv-black { background: linear-gradient(to top, #000, rgba(0,0,0,0)); }
-.cp-knob { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.4); pointer-events: none; }
-.cp-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
-.cp-sliders { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.cp-hue, .cp-alpha { position: relative; height: 12px; cursor: default; touch-action: none; border-radius: 6px; }
-.cp-hue { background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
-.cp-alpha { background: var(--checker); }
-.cp-alpha-grad { position: absolute; inset: 0; border-radius: inherit; }
-.cp-thumb { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.3); pointer-events: none; }
-.cp-preview { width: 32px; height: 32px; border-radius: var(--r); border: 1px solid var(--rule); background: var(--checker); overflow: hidden; }
-.cp-preview div { width: 100%; height: 100%; }
-.cp-preview.none div { background: linear-gradient(to top right, transparent calc(50% - 1px), var(--redpen) 50%, transparent calc(50% + 1px)) !important; }
-.cp-inputs { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 4px; margin-top: 12px; }
-.cp-inputs label { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: var(--fs-caption); color: var(--pencil); }
-.cp-inputs input { width: 100%; height: var(--ctl-sm); font: var(--fs-small) var(--font-mono); padding: 0 2px; text-align: center; border: 1px solid var(--rule); background: var(--sheet-raised); -moz-appearance: textfield; }
-.cp-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; }
-.cp-presets { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
-.cp-edit { width: 100%; margin-top: 8px; font-size: var(--fs-label); }
 
 /* popovers: kit.css, Popover */
 /* the drawings in picture tiles (the kit's Tile): a blue curve, green and red ones, a tinted area, hidden edges, a hole, data dots, bars, a heat map, letters */
@@ -678,7 +599,6 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 .tile svg .dots circle { fill: var(--redpen); stroke: none; }
 .tile svg .bars rect { fill: #4e6f98; stroke: none; }
 .tile svg .heat rect { stroke: none; }
-.tile svg text { fill: var(--ink); stroke: none; font-family: var(--font-mono); }
 
 /* Main menus scroll independently; fixed submenus escape the parent's scroll
    clip and are measured/clamped individually when their row is entered. */
@@ -721,23 +641,8 @@ input[type=range]:not(.cp input) { width: 100%; min-width: 0; accent-color: var(
 body.drop-over #stage, body.drop-over #docview { box-shadow: inset 0 0 0 2px var(--bluepen); }
 #modal, .modal { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 10; }
 #modal[hidden], .modal[hidden] { display: none; }
-.modal-box { width: min(860px, 92vw); height: min(620px, 86vh); background: var(--sheet-raised); display: flex; flex-direction: column; border: 1px solid var(--rule-strong); border-radius: var(--r-xl); overflow: auto; box-shadow: var(--shadow-modal); }
-/* Headers grow by rows rather than squeezing the title between fixed actions.
-   At very short heights the dialog scrolls, keeping every control reachable. */
-.modal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--rule); flex: none; }
-.modal-head > :not(.spacer) { flex-shrink: 0; max-width: 100%; }
-.modal-head strong { font-weight: 600; font-size: var(--fs-title); overflow-wrap: anywhere; }
-.modal-head > .spacer { min-width: 0; }
-.modal-head > .seg, .modal-head > .cz-tools { flex-wrap: wrap; }
-.modal-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.modal-actions > button { flex: none; }
-.modal-head .modal-ic { display: inline-flex; align-items: center; justify-content: center; flex: none; margin-right: -4px; }
-.modal-head .modal-ic svg { width: 28px; height: 21px; fill: none; stroke: var(--graphite); stroke-width: 1.3; stroke-linejoin: round; }
 .modal-head .modal-ic svg .c1 { stroke: var(--bluepen); stroke-width: 1.6; }
 .modal-head .modal-ic svg .a1 { fill: color-mix(in srgb, var(--bluepen) 18%, var(--sheet-raised)); stroke: var(--bluepen); }
-.modal-head .modal-ic svg text { fill: var(--ink); stroke: none; font-family: var(--font-mono); }
-.modal-head label { display: flex; align-items: center; gap: 6px; color: var(--graphite); }
-.modal-head > .spacer + button, .modal-head > button + button { margin-left: -4px; }
 /* the code beside the PDF a compile made (the dialog widens for it) */
 #tikzBody { flex: 1 0 96px; min-height: 96px; display: flex; min-width: 0; }
 #tikzBody > #tikzOut { flex: 1 1 0; }
@@ -996,23 +901,14 @@ body.mode-doc.doc-narrow.no-files .doc-hud { left: 16px; }
 #tools button { position: relative; }
 /* the kit's Flyout draws the corner mark (.more); the rail's own button rules outrank its open fill, so it is repeated */
 #tools button.open { background: var(--wash-strong); color: var(--ink); }
-/* flyouts: kit.css, Flyout; the app's own groups: */
-.sym-grid { display: grid; grid-template-columns: repeat(10, 36px); gap: 2px; }
 #fly-lines .sym-grid { grid-template-columns: repeat(7, 36px); }
-.sym-grid button { width: 36px; height: 32px; padding: 0; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--graphite); }
-.sym-grid button:hover { background: var(--wash-strong); color: var(--ink); }
-.sym-grid button svg { width: 34px; height: 24px; stroke-width: 1.2; }
 .sym-grid .ballic { fill: #a05a5a; stroke: none; }
-/* the Rectangle and Ellipse buttons: a draw-mode menu (#modeMenu) opens below them, marked like the rail's groups */
-.sym-grid button[data-modes] { position: relative; }
-.sym-grid button .more { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-left: 4px solid transparent; border-bottom: 4px solid currentColor; opacity: .55; }
-.sym-grid button.open { background: var(--wash-strong); color: var(--ink); }
 /* over the flyout (z-index 25) it opens from; rows as the context menu's, the current mode ticked */
 .ctx.mode-menu { z-index: 45; min-width: 0; }
 
 /* ---------- fill tabs (Basic / Gradient / Pattern) ---------- */
 .cp-tabs { margin: 0 0 12px; }
-.cp-tabs[hidden], .cp-pane[hidden] { display: none; }
+.cp-tabs[hidden] { display: none; }
 .fp-presets > button { height: var(--ctl-sm); }
 /* a gradient fills its box border to border: sized to the padding box it would repeat under the border, a sliver of its
    first colour at the right and bottom (the inline background shorthand resets the origin, hence !important) */
@@ -1212,39 +1108,7 @@ input[data-tx="math"]:not(:disabled, [readonly], .tx-mixed), textarea[data-tx="m
 .tx-b2 { color: var(--bracket3); }
 
 /* ---------- circuit editor (src/editors/czeditor.ts): palette | drafting grid | properties, one large modal ---------- */
-/* the editors' tool row follows the main tool rail (#tools): 32px buttons 4px apart, 18px icons,
-   graphite at rest, wash on hover, ink when active, separators with 6px of air on each side */
-.cz-tools { display: flex; align-items: center; gap: 3px; }
-.cz-tools button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--graphite); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.cz-tools button:hover:not(.on):not(:disabled) { background: var(--wash); color: var(--ink); }
-.cz-tools button.danger:hover:not(:disabled) { color: var(--redpen); }
-.cz-tools button:disabled { color: var(--faint); background: transparent; }
-.cz-tools button svg { width: 18px; height: 18px; }
-.cz-tools button.on, .cz-tools button.on:hover { background: var(--ink); color: var(--sheet); }
-.cz-body { flex: 1; min-height: 160px; display: grid; grid-template-columns: 240px 1fr 400px; position: relative; }
-.cz-pal { border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; background: var(--sheet); }
-.cz-search { padding: 12px 8px 8px; } /* the field's edges on the list's (8px in), so it lines up with the tiles and titles under it */
-.cz-list { flex: 1; overflow-y: auto; padding: 0 8px 16px; overscroll-behavior: contain; }
-.cz-cat { margin: 0 0 4px; }
-.cz-cat-t { font-size: var(--fs-small); font-weight: 600; color: var(--pencil); padding: 8px 4px 4px; cursor: default; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }
-summary.cz-cat-t { cursor: pointer; }
-summary.cz-cat-t::-webkit-details-marker { display: none; }
-summary.cz-cat-t::before { content: ''; width: 0; height: 0; border-left: 4px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transition: transform .12s var(--ease); }
-details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
-.cz-part { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; min-height: 34px; padding: 2px 6px; border: 1px solid transparent; background: transparent; color: var(--ink); text-align: left; font-size: var(--fs-label); touch-action: none; }
-.cz-part:hover { background: var(--wash); border-color: transparent; }
-.cz-part.on { background: var(--marker-wash); border-color: var(--marker); }
-.cz-part svg { width: 44px; height: 26px; flex: none; color: var(--ink); --cz-paper: var(--sheet); stroke-width: initial; }
-.cz-part:hover svg, .cz-part.on svg { --cz-paper: var(--sheet-raised); }
-.cz-part span { min-width: 0; line-height: 1.4; text-wrap: balance; overflow-wrap: break-word;
-  display: block; } /* a long name wraps, never cut; past two lines the row grows */
-.cz-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas); }
-.cz-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
 .cz-svg.placing { cursor: crosshair; }
-/* an editor that names the cursor for what is under the pointer (the Network editor) */
-.cz-svg[data-cursor="move"] { cursor: move; }
-.cz-svg[data-cursor="pointer"] { cursor: pointer; }
-.cz-svg[data-cursor="copy"] { cursor: copy; }
 .cz-bg { fill: var(--canvas); }
 .cz-gmin { stroke: var(--grid-minor); stroke-width: 1; fill: none; }
 .cz-gmaj { stroke: var(--grid-major); stroke-width: 1; fill: none; }
@@ -1277,102 +1141,29 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
 .nw-layers button.on, .nw-layers button.on:hover { background: var(--wash-strong); color: var(--ink); font-weight: 600; }
 .nw-layers-none { position: relative; margin-top: 8px; } /* 12px from the list (4px gap + 8px), the rule midway */
 .nw-layers-none::before { content: ""; position: absolute; left: 4px; right: 4px; top: -6px; border-top: 1px solid var(--rule); }
-.cz-tip { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 4px 10px; border-radius: var(--r); background: var(--ink); color: var(--sheet); font-size: var(--fs-label); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cz-tip[hidden], .cz-tip:empty { display: none; }
-.cz-side { border-left: 1px solid var(--rule); background: var(--sheet); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.cz-props { flex: none; max-height: 55%; overflow-y: auto; border-bottom: 1px solid var(--rule); }
-.cz-props[hidden] { display: none; }
-.cz-props .sec { padding: 12px 16px; border-bottom: 1px solid var(--rule-soft); }
-/* the first section's title names the item (as the panel's h3 does); later ones are subsections, as in #props */
-.cz-props .sec-title { font-size: var(--fs-body); font-weight: 600; color: var(--ink); margin: 0 0 8px; min-height: 20px; display: flex; align-items: center; }
-.cz-props .sec + .sec .sec-title { font-size: var(--fs-small); color: var(--pencil); justify-content: space-between; }
-.cz-props .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; min-height: var(--ctl); }
-.cz-props .row > label, .cz-props .row > .field-label { width: 84px; flex: none; color: var(--graphite); font-size: var(--fs-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cz-props .sec > .row:first-child, .cz-props .sec-title + .row, .cz-props .cz-tikz + .row { margin-top: 0; }
-.cz-props .sec > .row:last-child { margin-bottom: 0; }
-.cz-props .row > .ctl { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cz-props .row > button { flex: 1; padding: 0 6px; }
-.cz-props input[type=text], .cz-props input[type=number], .cz-props select { width: 100%; height: var(--ctl); padding: 0 8px; border: 1px solid var(--rule-strong); background: var(--sheet-raised); min-width: 0; font: inherit; }
-.cz-props input[type=number] { font-family: var(--font-mono); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
-.cz-props .ctl.unit span { color: var(--pencil); font-size: var(--fs-label); }
-.cz-props .cval { font: var(--fs-small) var(--font-mono); color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.cz-props .cbtn:disabled { opacity: .4; cursor: default; }
 .cz-props input.mono { font-family: var(--font-mono); font-size: var(--fs-label); }
-.cz-props input[type]:disabled, .cz-props select:disabled { background: var(--well); color: var(--pencil); cursor: default; }
-.cz-props .row.col { flex-direction: column; align-items: stretch; gap: 4px; }
-.cz-props .row.col > label { width: auto; }
-.cz-props .row.col textarea { width: 100%; min-height: 76px; padding: 6px 8px; border: 1px solid var(--rule-strong); background: var(--sheet-raised); font: var(--fs-label)/1.5 var(--font-mono); resize: vertical; }
-.cz-props input:where(:not([type=checkbox], [type=range])):focus, .cz-props select:focus-visible:where(:not([data-by-pointer])) { outline: none; border-color: var(--bluepen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bluepen) 25%, transparent); background: var(--sheet-raised); }
-.cz-props .seg-ctl button { flex: 1; padding: 0; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-.cz-props .seg-ctl button:disabled, .cz-props .seg-ctl button:disabled:hover { opacity: .35; cursor: default; background: transparent; color: var(--graphite); }
-/* icons in a segmented control (the UML line's Route) */
-.cz-props .seg-ctl button svg { display: block; width: 16px; height: 16px; margin: auto; }
-.cz-props .help { color: var(--graphite); font-size: var(--fs-label); line-height: 1.55; margin: 0 0 8px; }
-.cz-props .help:last-child { margin-bottom: 0; }
 .cz-props code, .cz-tikz code { font-family: var(--font-mono); font-size: var(--fs-small); color: var(--graphite); }
-.cz-props kbd { font-family: var(--font-mono); font-size: var(--fs-small); padding: 0 4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); }
 .cz-tikz { word-break: break-word; }
-.cz-code { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.cz-code-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; font-size: var(--fs-body); font-weight: 600; color: var(--ink); }
-.cz-code-head > small { flex: 1; }
-.cz-code-head button { height: 26px; padding: 0 10px; font-size: var(--fs-label); }
-.cz-code-note { padding: 0 16px 8px; font-size: var(--fs-small); line-height: 1.4; color: var(--pencil); }
 .phy-tools { grid-template-columns: repeat(auto-fill, 36px); }
 .phy-tools button.on { color: var(--sheet); background: var(--ink); }
 .phy-sel.phy-box, .phy-hov.phy-box { stroke-width: 1.5; stroke-linecap: butt; }
 .phy-sel.phy-box { stroke: var(--redpen); stroke-dasharray: 4 3; }
 .phy-hov.phy-box { stroke: color-mix(in srgb, var(--bluepen) 60%, transparent); }
-.cz-code textarea { flex: 1; min-height: 0; border: 0; border-top: 1px solid var(--rule-soft); border-radius: 0; padding: 12px 16px; font: var(--fs-label)/1.6 var(--font-mono); resize: none; outline: none; color: var(--ink); background: var(--sheet-raised); tab-size: 2; white-space: pre; overflow-wrap: normal; overflow: auto; }
-.cz-code textarea:focus { background: var(--sheet-raised); box-shadow: inset 2px 0 0 var(--bluepen); }
-.cz-msg { padding: 8px 16px; color: var(--graphite); font-size: var(--fs-label); border-top: 1px solid var(--rule); }
-.cz-msg:empty { display: none; }
 /* a wide tile with help under it (the Circuit block in the Electrical flyout, ToolPanel.svelte) */
 .tool-entry { margin-top: 8px; }
 .tool-entry button.tile { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 12px; font-size: var(--fs-body); color: var(--ink); }
 .tool-entry code { font-family: var(--font-mono); font-size: var(--fs-label); }
 .tool-entry .help { color: var(--graphite); font-size: var(--fs-label); line-height: 1.45; }
-/* the palette narrows with the editor (a window, or Quick's pane), so the drawing keeps the room: 3 columns of objects,
-   then 2, then 1 (list rows become icons, with their names in the tooltip). Measured on the editor, not the window. */
-.cz-box { container: czbox / inline-size; }
-@container czbox (max-width: 1259px) {
-  .cz-body { grid-template-columns: 172px 1fr 400px; }
-  .cz-pal .qe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* list rows stack, the drawing over its name, so the name has the column's width */
-  .cz-pal .cz-part { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; }
-  .cz-pal .cz-part > span { max-width: 100%; text-align: center; }
-}
-@container czbox (max-width: 1099px) { .cz-body { grid-template-columns: 172px 1fr 300px; } }
 @container czbox (max-width: 959px) {
-  .cz-body { grid-template-columns: 96px 1fr 300px; }
-  .cz-pal .qe-grid { grid-template-columns: minmax(0, 1fr); }
-  .cz-search .search-field { padding: 0 6px; }
-  /* the 96px column scrolls without a bar (wheel, trackpad, touch, keys): where scrollbars always take room (macOS set
-     to show them, Windows), a bar left too little for a long title or name ("Equipment", "transformers",
-     "interferometer" broken in the middle, in Safari) */
-  .cz-list { padding: 0 4px 16px; scrollbar-width: none; }
-  .cz-cat-t { padding: 8px 4px 4px; overflow-wrap: break-word; text-wrap: balance; } /* a long title wraps, not cut */
-  .cz-cat-t .badge { display: none; }
-  .cz-pal .cz-part { justify-content: center; height: 40px; padding: 0; }
-  .cz-pal .cz-part > span { display: none; }
-  /* physics objects keep their names (wrapped), not their commands */
+/* physics objects keep their names (wrapped), not their commands */
   .cz-pal .phy-part { height: auto; min-height: 40px; padding: 4px; }
   .cz-pal .phy-part code { display: none; }
   .cz-pal .phy-part > span { display: block; white-space: normal; text-align: center; font-size: var(--fs-small); line-height: 1.4; overflow-wrap: anywhere; }
 }
-@media (max-width: 800px) { .cz-body { grid-template-columns: 1fr; grid-template-rows: 1fr 40%; } .cz-pal { display: none; } .cz-side { border-left: 0; border-top: 1px solid var(--rule); } }
 .cz-svg .hitfill { fill: transparent; pointer-events: none; }
-/* quantum circuit editor: same shell as the circuit editor, a cell grid on paper */
-.qe-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.qe-item { min-width: 0; height: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 72px; padding: 6px 4px; border: 1px solid transparent; background: transparent; color: var(--ink); font-size: var(--fs-small); line-height: 1.2; touch-action: none; --qe-paper: var(--sheet); }
-.qe-item:hover { background: var(--wash); --qe-paper: var(--sheet-raised); }
-.qe-item.on { background: var(--marker-wash); border-color: var(--marker); --qe-paper: var(--sheet-raised); }
 .qe-item .qcmini { flex: none; max-width: 100%; color: var(--ink); stroke-width: initial; }
-.qe-item .qe-fig { flex: none; height: 44px; display: flex; align-items: center; justify-content: center; max-width: 100%; }
-/* a long name takes more lines rather than an ellipsis or a clamp, and may use the tile's side padding; the line is tall enough for the face's descenders (g, p) in every engine (1.3 is not, in Firefox),
-   and neither the drawing nor the name is squeezed when a tile holds more than its 72px */
-.qe-item > span:last-child { flex: none; max-width: calc(100% + 8px); margin-inline: -4px; line-height: 1.4; text-align: center; text-wrap: balance; overflow-wrap: break-word;
-  display: block; color: var(--graphite); }
-/* a word still a hair too wide at the smallest size (fitName in src/ui/kit/fit-item.ts: Safari draws Cyclopropane
+/* a word still a hair too wide at the smallest size (fitName in packages/kit/src/fit-item.ts: Safari draws Cyclopropane
    65.4px at 10px in 65.3px) runs that hair into the tile's padding, rather than leaving its last letter on a line alone */
 .qe-item > span:last-child.fit-tight, .cz-part span.fit-tight { overflow-wrap: normal; }
 .qe-paper { fill: var(--canvas-paper); stroke: var(--rule); stroke-width: 1; }
@@ -1390,7 +1181,6 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
 .cz-props .qe-ops { gap: 4px; }
 .cz-props .qe-ops > span { width: 40px; flex: none; color: var(--graphite); font-size: var(--fs-label); }
 .cz-props .qe-ops > button { flex: 1; height: 28px; padding: 0 4px; font-size: var(--fs-label); }
-.cz-props .sec-title small { font-weight: 400; color: var(--pencil); margin-left: 6px; }
 .qe-x { float: right; height: 20px; width: 22px; padding: 0; font-size: 14px; line-height: 1; color: var(--pencil); }
 .qe-gbox { fill: none; stroke: var(--redpen); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
 .qe-size { fill: var(--handle); stroke: var(--redpen); stroke-width: 1.2; cursor: nwse-resize; }
@@ -1406,8 +1196,6 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
 .qe-del.on circle { fill: var(--redpen-wash); }
 .qe-delband { fill: var(--redpen-wash); stroke: var(--redpen); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: none; }
 /* three-bar wire / step icons (src/editors/qceditor.ts QI): outlined bars stay, the filled bar is inserted or deleted */
-.qe-ic .qo { fill: none; stroke: currentColor; stroke-width: 1; }
-.qe-ic .qf { fill: currentColor; stroke: none; }
 /* Tree editor (src/editors/fteditor.ts): the Quantum editor's shell, with nodes in place of cells */
 .fe-svg { cursor: default; }
 .fe-phantom { fill: none; stroke: color-mix(in srgb, var(--canvas-ink) 30%, transparent); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
@@ -1513,7 +1301,6 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
 .ze-shape { height: 44px; padding: 2px; border: 1px solid transparent; background: transparent; display: flex; align-items: center; justify-content: center; color: var(--ink); }
 .ze-shape:hover { background: var(--wash); }
 .ze-shape.on { background: var(--marker-wash); border-color: var(--marker); }
-.cz-props .ze-flags button.on { background: var(--sheet-raised); color: var(--ink); box-shadow: var(--shadow-knob); }
 .cz-props .ze-conv { gap: 4px; }
 .cz-props .ze-conv button { flex: 1; height: 28px; padding: 0 4px; font-size: var(--fs-label); }
 .ze-wires { display: flex; flex-direction: column; gap: 4px; }
@@ -1521,7 +1308,6 @@ details[open] > summary.cz-cat-t::before { transform: rotate(90deg); }
 .ze-wires button:hover { background: var(--wash); }
 .ze-wires span { flex: none; }
 .ze-wires code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
-.cz-props .row > .ctl > button.danger, .cz-props .row > button.danger { color: var(--redpen); }
 
 /* tooltips: kit.css, Tooltip */
 
@@ -1699,7 +1485,8 @@ body.mode-quick #quick.qk-blocks { display: flex; flex-direction: column; overfl
 .modal.docked > .cz-box { width: 100% !important; height: 100% !important; max-width: none; max-height: none; box-shadow: none; animation: none; border: 0; border-radius: 0; }
 .modal.docked .modal-actions { display: none; }
 
-/* ---------- search ("/"): tools, shapes, commands, modes and files in one field ---------- */
+/* ---------- search ("/"): tools, shapes, commands, modes and files in one field: the kit's CommandPalette (its rows,
+   field and keys are in kit.css), as #cmdk over the drawing area ---------- */
 #cmdk { position: fixed; inset: 0; z-index: 60; }
 #cmdk[hidden] { display: none; }
 #cmdk .cmdk-box {
@@ -1708,23 +1495,8 @@ body.mode-quick #quick.qk-blocks { display: flex; flex-direction: column; overfl
   box-shadow: var(--shadow-pop); overflow: hidden; animation: pop-in .18s var(--ease); transform-origin: top center;
 }
 #cmdk.closing .cmdk-box { opacity: 0; transform: scale(.98); transition: opacity .12s var(--ease), transform .12s var(--ease); }
-.cmdk-field { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--rule); flex: none; }
-.cmdk-field svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--pencil); stroke-width: 1.6; stroke-linecap: round; }
 #cmdkIn { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; padding: 0; font: 500 var(--fs-title) var(--font-ui); color: var(--ink); box-shadow: none; }
 #cmdkIn::placeholder { color: var(--faint); }
-.cmdk-list { overflow-y: auto; padding: 4px; overscroll-behavior: contain; }
-.cmdk-sec { font-size: var(--fs-small); font-weight: 600; color: var(--pencil); padding: 8px 8px 4px; }
-.cmdk-row { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 8px; border-radius: var(--r); color: var(--ink); cursor: default; font-size: var(--fs-body); }
-.cmdk-row.on { background: var(--well); }
-.cmdk-row.danger.on, .cmdk-row.danger.on .cmdk-ic svg { color: var(--redpen); }
-.cmdk-ic { width: 20px; height: 20px; flex: none; display: grid; place-items: center; color: var(--graphite); }
-.cmdk-ic svg { width: 18px; height: 18px; max-width: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-.cmdk-lb { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmdk-lb small { font-size: var(--fs-label); color: var(--pencil); margin-left: 8px; }
-.cmdk-grp { flex: none; font-size: var(--fs-small); color: var(--faint); }
-.cmdk-row kbd { flex: none; background: none; border: 0; padding: 0; color: var(--pencil); font: var(--fs-label) var(--font-ui); letter-spacing: .04em; }
-.cmdk-foot { display: flex; gap: 16px; flex: none; padding: 6px 14px; border-top: 1px solid var(--rule); font-size: var(--fs-small); color: var(--pencil); }
-.cmdk-foot kbd { margin-right: 2px; font-size: var(--fs-caption); }
 @media (prefers-reduced-motion: reduce) { #cmdk .cmdk-box { animation: none; } #cmdk.closing .cmdk-box { transition: none; } }
 /* the file list's header: Sort and New side by side; Sort is ink while a sort other than custom order is on */
 #files .panel-head .head-acts { display: flex; align-items: center; gap: 2px; }

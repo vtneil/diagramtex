@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { IconName } from './kit/icons';
+  import { type IconName, Button, IconButton } from '@diagramtex/kit';
   /** A row of the Recycle Bin or of a file's Version History: what it is, when, and how to get it back. */
   export interface RestoreRow {
     key: string;
@@ -14,8 +14,6 @@
   // The rows of the Recycle Bin and Version History dialogs (application/app.ts builds the dialogs and handles their
   // buttons by class: .bin-restore, .bin-erase, .rec-name, .rec-open, .rec-del). Each row: an icon, the name in bold
   // over a detail line, Restore, and its icon actions. Not a pick-one list: plain list items, their buttons in the Tab order.
-  import Button from './kit/Button.svelte';
-  import IconButton from './kit/IconButton.svelte';
   let { model }: { model: RestoreRowsModel } = $props();
 </script>
 {#each model.rows as r (r.key)}

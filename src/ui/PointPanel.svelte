@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../i18n';
-  import { FormRow, Help, PanelSection, TextField } from './kit';
+  import { FormRow, Help, PanelSection, TextField } from '@diagramtex/kit';
   let { model }: { model: { name: string } } = $props();
   let writtenAs = $derived(t('point.writtenAs', 'Written as {code}.', {}, $locale).split('{code}'));
 </script>

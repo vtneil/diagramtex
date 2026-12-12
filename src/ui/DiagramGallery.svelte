@@ -5,8 +5,7 @@
 </script>
 <script lang="ts">
   // The diagram gallery (the top bar's "Diagram n of m"), inside the <dialog> src/application/app.ts opens.
-  import IconButton from './kit/IconButton.svelte';
-  import Button from './kit/Button.svelte';
+  import { IconButton, Button } from '@diagramtex/kit';
   let { model }: { model: DiagramGalleryModel } = $props();
 </script>
 <div class="modal-head"><h2 id="diagramGalleryTitle">{model.title}</h2><IconButton icon="close" data-close title={model.closeLabel} onclick={model.close} /></div>

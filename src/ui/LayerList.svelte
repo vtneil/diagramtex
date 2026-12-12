@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { IconName } from './kit/icons';
+  import { type IconName, EmptyState, ListRow, IconButton } from '@diagramtex/kit';
   /** One row of the Layers panel, top first: a shape, a group, or a shape inside an open group (application/app.ts). */
   export interface LayerRow {
     key: string; // the shape's id, or 'g:<group>'
@@ -25,9 +25,6 @@
   // The Layers panel's rows as ListRows: eye, fold, picture, name, count, lock. Selecting, dragging, the buttons and
   // the right-click menu stay with app.ts (pointer handlers on #layers, rows found by .ly-row / data-id / data-g);
   // a double-click there sets `renaming`.
-  import EmptyState from './kit/EmptyState.svelte';
-  import ListRow from './kit/ListRow.svelte';
-  import IconButton from './kit/IconButton.svelte';
   let { model }: { model: LayerListModel } = $props();
 </script>
 {#each model.rows as r (r.key)}

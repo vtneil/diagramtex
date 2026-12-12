@@ -2,7 +2,7 @@
   import { locale, t, type Message } from '../i18n';
   import FormRows from './FormRows.svelte';
   import type { FormRow } from './forms';
-  import { IconButton } from './kit';
+  import { IconButton } from '@diagramtex/kit';
   /** ratio: rows `at` and `at + 1` (an image's w and h) are kept in proportion while `on`; the chain between them,
    *  in their label column, switches it (data-act="geom:ratio") */
   export interface Model { title: string | Message; rows: FormRow[]; ratio?: { at: number; on: boolean } }

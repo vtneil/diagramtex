@@ -12,8 +12,7 @@ import DocumentView, { type DocumentViewModel } from '../ui/DocumentView.svelte'
 import DocBlockChrome, { type DocBlockChromeModel } from '../ui/DocBlockChrome.svelte';
 import { runtime as TD } from '../runtime';
 import { t, onLocale } from '../i18n';
-import { keyLabel } from '../ui/kit/keys';
-import { applyTexFormat } from '../ui/tex-format';
+import { keyLabel, applyTexFormat } from '@diagramtex/kit';
 import { TEX_GLYPHS } from '../ui/tex-glyphs';
 const undoText = () => t('hint.undoBringsBack', '{key} brings it back', { key: keyLabel('Ctrl+Z') });
 import { downloadImage } from '../platform/download';

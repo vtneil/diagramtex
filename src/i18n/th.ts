@@ -4,6 +4,8 @@ import { thai as views } from './th/views';
 import { thai as editorsA } from './th/editors-a';
 import { thai as editorsB } from './th/editors-b';
 import { thai as circuit } from './th/circuit';
+// the interface kit's captions (Cancel, Done, Copy, its placeholders…) are the kit's own: packages/kit/src/i18n/th.ts
+import { kitCatalog } from '@diagramtex/kit/i18n';
 const core: Record<string, string> = {
   "pwa.install": "ติดตั้ง",
   "pwa.install.tip": "ติดตั้ง DiagramTeX เป็นแอป",
@@ -131,8 +133,6 @@ const core: Record<string, string> = {
   "ui.dark.appearance": "รูปลักษณ์มืด",
   "ui.loading.diagramtex": "กำลังโหลด DiagramTeX",
   "ui.sort": "เรียงลำดับ",
-  "ui.scrollBack": "แสดงปุ่มทางซ้าย",
-  "ui.scrollOn": "แสดงปุ่มทางขวา",
   "ui.sort.files": "เรียงลำดับไฟล์",
   "ui.recycle.bin": "ถังรีไซเคิล",
   "ui.text.input": "การป้อนข้อความ",
@@ -211,7 +211,6 @@ const core: Record<string, string> = {
   "ui.open.pdf": "เปิด PDF",
   "ui.download.pdf": "ดาวน์โหลด .pdf",
   "ui.download.zip": "ดาวน์โหลด .zip",
-  "ui.copy": "คัดลอก",
   "ui.close": "ปิด",
   "ui.latex.code": "โค้ด LaTeX",
   "ui.the.latex.alone": "เฉพาะ LaTeX",
@@ -221,13 +220,10 @@ const core: Record<string, string> = {
   "ui.choose.file": "เลือกไฟล์…",
   "ui.import.as.new.document": "นำเข้าเป็นเอกสารใหม่",
   "ui.insert.into.diagram": "แทรกลงในแผนภาพ",
-  "ui.cancel": "ยกเลิก",
-  "ui.ok": "ตกลง",
   "ui.delete": "ลบ",
   "ui.rename": "เปลี่ยนชื่อ",
   "ui.duplicate": "ทำสำเนา",
   "ui.create": "สร้าง",
-  "ui.done": "เสร็จสิ้น",
   "ui.name": "ชื่อ",
   "ui.type": "ประเภท",
   "ui.shape": "รูปร่าง",
@@ -244,7 +240,6 @@ const core: Record<string, string> = {
   "ui.labels": "ป้ายกำกับ",
   "ui.font": "แบบอักษร",
   "ui.font.size": "ขนาดอักษร",
-  "ui.colour": "สี",
   "ui.color": "สี",
   "ui.fill": "สีเติม",
   "ui.opacity": "ความทึบ",
@@ -315,7 +310,6 @@ const core: Record<string, string> = {
   "ui.3d.plots.surfaces.parametric.surfaces.space.curves.scatter": "กราฟ 3 มิติ: พื้นผิว เส้นโค้ง กราฟกระจาย",
   "ui.3d.figures.solid.regions.solids.of.revolution.basic.solids": "รูปทรง 3 มิติ: ทรงตันและบริเวณ",
   "ui.text.math.enter.to.finish.shift.enter.newline": "ข้อความ, $สูตร$ · Enter: เสร็จ · Shift+Enter: ขึ้นบรรทัดใหม่",
-  "ui.text.and.maths.editor": "ตัวแก้ไขข้อความและสูตร",
   "ui.grid.spacing.in.cm.type.a.value.and.press.enter": "ระยะกริด (ซม.): พิมพ์แล้วกด Enter",
   "ui.zoom.out.ctrl": "ซูมออก (Ctrl+-)",
   "ui.zoom.in.ctrl": "ซูมเข้า (Ctrl+=)",
@@ -449,4 +443,4 @@ const core: Record<string, string> = {
   "vars.exprHint": "ใช้ตัวแปรเหล่านี้และวัตถุที่ตั้งชื่อในเลเยอร์ในช่องเรขาคณิตได้: {examples}",
   "vars.exportValues": "การส่งออกจะเขียนเป็นค่าตัวเลข"
 };
-export const thai: Record<string, string> = { ...core, ...app, ...views, ...editorsA, ...editorsB, ...circuit };
+export const thai: Record<string, string> = { ...kitCatalog('th'), ...core, ...app, ...views, ...editorsA, ...editorsB, ...circuit };

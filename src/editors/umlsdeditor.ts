@@ -5,7 +5,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import UmlsdeditorFrame from '../ui/editors/UmlsdeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette } from './editor-palette.svelte';
@@ -491,7 +491,7 @@ import { keepComments } from './keep-comments';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && E.hover) { E.hover = null; draw(); } });
 
   // right-click: the element's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { rename: 'edit', up: 'moveUp', down: 'moveDown', block: 'block', del: 'delete' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: act === 'del' });
   const closeMenu = closeEditorMenu;

@@ -5,8 +5,7 @@ import { section, row, switchRow } from '../ui/forms';
 import { field, numField, segments, note } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import FteditorFrame from '../ui/editors/FteditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
-import { TREE_CHILD, TREE_SIBLING } from '../ui/kit/icons';
+import { mountFrame, TREE_CHILD, TREE_SIBLING } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -104,7 +103,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   root.className = 'modal';
   root.hidden = true;
   const FI: Record<string, any> = {
-    child: TREE_CHILD, // src/ui/kit/icons.ts: the head's Add Child button draws the same
+    child: TREE_CHILD, // packages/kit/src/icons.ts: the head's Add Child button draws the same
     // the filled box is the new node: after puts it right of the selected (outlined) one, before puts it left
     sib: TREE_SIBLING,
     sibBefore: '<path class="qo" d="M10 1.5v3M5.5 4.5h9M5.5 4.5v3M14.5 4.5v3"/><rect class="qf" x="1.5" y="7" width="8" height="6"/><rect class="qo" x="11" y="7.5" width="7" height="5"/>',

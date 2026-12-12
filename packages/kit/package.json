@@ -1,0 +1,31 @@
+{
+  "name": "@diagramtex/kit",
+  "version": "0.1.0",
+  "description": "DiagramTeX's interface kit: Svelte 5 components, the services behind them and the design tokens. A calm, dense, keyboard-first desktop interface in warm paper and ink, with light, dark and Increase Contrast themes and English and Thai captions.",
+  "keywords": ["svelte", "svelte5", "components", "ui-kit", "design-system", "diagramtex"],
+  "license": "MIT",
+  "author": "Vivatsathorn Thitasirivit",
+  "repository": { "type": "git", "url": "https://github.com/vtneil/diagramtex.git", "directory": "packages/kit" },
+  "type": "module",
+  "svelte": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "diagramtex-source": "./src/index.ts", "types": "./dist/index.d.ts", "svelte": "./dist/index.js", "default": "./dist/index.js" },
+    "./i18n": { "diagramtex-source": "./src/i18n.ts", "types": "./dist/i18n.d.ts", "default": "./dist/i18n.js" },
+    "./styles.css": { "diagramtex-source": "./src/styles/index.css", "types": "./dist/styles/index.css.d.ts", "default": "./dist/styles/index.css" },
+    "./styles/*": { "diagramtex-source": "./src/styles/*", "types": "./dist/styles/*.d.ts", "default": "./dist/styles/*" },
+    "./fonts/*": { "diagramtex-source": "./src/fonts/*", "default": "./dist/fonts/*" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "README.md", "LICENSE", "LICENSING.md"],
+  "sideEffects": ["**/*.css"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "svelte-package --input src --output dist && node scripts/verify-dist.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "catalog": "node scripts/catalog.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": { "svelte": "^5.29.0" },
+  "devDependencies": { "@sveltejs/package": "^3.0.3" }
+}

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../i18n';
-  import Button from './kit/Button.svelte';
-  import Icon from './kit/Icon.svelte';
+  import { Button, Icon } from '@diagramtex/kit';
   // the grid styles: segments of the top bar's (and the chemistry editor's) flags track, one chosen (role radio)
   // `oblique`: the main canvas's grid on two axes at any angle (its axes are chosen in the status line)
   let { id, oblique = false }: { id: string; oblique?: boolean } = $props();

@@ -1,7 +1,7 @@
 import { flushSync, unmount } from 'svelte';
 import { runtime as TD } from '../../runtime';
 import { t } from '../../i18n';
-import { mountFrame } from '../mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import Tour, { type TourModel, type TourStep } from '../Tour.svelte';
 import { escapeHtml } from '../../core/html';
 // The welcome tour: a few cards, opened from the command search (Welcome Tour); never on its own. Each card

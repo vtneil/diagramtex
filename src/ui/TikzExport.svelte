@@ -19,7 +19,7 @@
 <script lang="ts">
   // The right-click menu's dialog: its title and actions over the figure panel (TikzFigure.svelte, which the LaTeX
   // dialog shows too). application/app.ts opens it (openTikzExport).
-  import { Button, IconButton, Spacer } from './kit';
+  import { Button, IconButton, Spacer } from '@diagramtex/kit';
   import { t, locale } from '../i18n';
   import { figureTex } from '../domain/tikz-figure';
   import TikzFigure from './TikzFigure.svelte';

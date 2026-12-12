@@ -347,8 +347,6 @@ export const thai: Record<string, string> = {
   "hint.escCancels": "{hint} · Esc เพื่อยกเลิก",
   "ed.label": "ป้ายกำกับ เช่น $r$ — Enter เพื่อเสร็จสิ้น",
   "ed.code": "โค้ด quantikz — Enter: ขึ้นบรรทัดใหม่ · {mod}Enter หรือ Esc: เสร็จ",
-  "ed.para": "ย่อหน้า, $สูตร$ — Enter: ขึ้นบรรทัดใหม่ · {mod}Enter หรือ Esc: เสร็จ",
-  "ed.loadingMathLive": "กำลังโหลด MathLive…",
   "hint.mathliveFailed": "โหลด MathLive ไม่ได้: แก้ไขเป็น LaTeX",
   "prop.text": "ข้อความ",
   "prop.mixed": "ต่างกัน",

@@ -1,5 +1,7 @@
 import { message as msg, type Message } from '../i18n';
-import type { IconName } from './kit/icons';
+import { TX_PLACEHOLDER, TX_TITLE, txPlaceholder, txCaption, type IconName } from '@diagramtex/kit';
+// TeX fields' placeholders are the kit's (TextField with `tx`); panels built from these helpers use the same
+export { txPlaceholder, txPlaceholderCaption } from '@diagramtex/kit';
 /** Declarative form contracts shared by the scientific property panels. */
 export type Attributes = Record<string, string | number | boolean | null | undefined>;
 export type Inline = string | Message | { code: string } | { bold: string } | { kbd: string } | { br: true };
@@ -47,25 +49,12 @@ export interface FormSection {
   rows: FormRow[];
 }
 export interface FormPanelModel { sections: FormSection[] }
-const TX_PLACEHOLDER: Record<string, string> = { math: 'Maths, without $', text: 'Text, $math$' };
-const TX_TITLE: Record<string, Message> = { math: msg('form.tx.math', 'Maths, without $'), text: msg('form.tx.textTitle', 'Use $\u2026$ for maths') };
 const NONE_PH = new Set(['none', 'empty', 'add a label', '(none)']);
-// where leaving the field empty means no label: short enough for the narrowest panel field (about 110px)
-const TX_NONE: Record<string, string> = { math: 'none \u00b7 maths', text: 'none \u00b7 $math$' };
-/** The placeholder of a TeX field: what it takes, or with `none`, that empty means no label. */
-export const txPlaceholder = (tx: string, none = false) => (none ? TX_NONE : TX_PLACEHOLDER)[tx];
-// the TeX placeholders above, as captions: the English stays in the field's attributes, the shown text follows the language
-const TX_CAPTIONS: Record<string, Message> = {
-  'Maths, without $': TX_TITLE.math, 'Text, $math$': msg('form.tx.text', 'Text, $math$'),
-  'none \u00b7 maths': msg('form.tx.noneMath', 'none \u00b7 maths'), 'none \u00b7 $math$': msg('form.tx.noneText', 'none \u00b7 $math$'),
-};
-/** The placeholder of a TeX field as a caption, for fields drawn by the kit's TextField. */
-export const txPlaceholderCaption = (tx: string, none = false): Message => TX_CAPTIONS[txPlaceholder(tx, none)];
 /** The captions of a control's attributes: its own, over the TeX placeholders (for translatedAttrs). */
 export const controlCaptions = (c: Control): Record<string, Message> | undefined => 'attrs' in c ? { ...txCaptions(c.attrs), ...c.captionAttrs } : c.captionAttrs;
 /** Captions for a field's placeholder when it is one of the TeX placeholders (for Control's translatedAttrs). */
 export const txCaptions = (attrs: Attributes): Record<string, Message> => {
-  const m = typeof attrs.placeholder === 'string' ? TX_CAPTIONS[attrs.placeholder] : undefined;
+  const m = txCaption(attrs.placeholder);
   return m ? { placeholder: m } : {};
 };
 /** A control whose title, aria-label or placeholder is a caption (the attribute keeps the English). */

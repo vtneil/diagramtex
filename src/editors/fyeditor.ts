@@ -3,7 +3,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, actionRow } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import FyeditorFrame from '../ui/editors/FyeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { t as uiText, message, caption, onLocale } from '../i18n';
 import { patchSvg } from '../ui/svg-patch';
@@ -445,7 +445,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && (E.hover || E.knobAt)) { E.hover = null; E.knobAt = null; draw(); } });
 
   // right-click: the vertex's or line's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', del: 'delete', rev: 'reverse', left: 'bendLeft', right: 'bendRight', straight: 'straight' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /^(vdel|edel)$/.test(act) });
   const closeMenu = closeEditorMenu;

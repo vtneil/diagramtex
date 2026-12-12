@@ -4,7 +4,7 @@
 // away, or close()) calls onDone once; Cancel calls onCancel instead. It rises in, and sinks out and goes.
 import { flushSync, mount, unmount } from 'svelte';
 import TextDock, { type TextDockLook } from './TextDock.svelte';
-import type { TextPopupHandle } from './kit';
+import type { TextPopupHandle } from '@diagramtex/kit';
 
 export interface TextDockOptions {
   text?: string; title: string; placeholder?: string; label?: string;

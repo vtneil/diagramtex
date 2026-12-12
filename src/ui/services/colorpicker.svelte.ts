@@ -1,10 +1,8 @@
 import { mount, unmount, flushSync } from 'svelte';
 import { runtime as TD } from '../../runtime';
 import { t } from '../../i18n';
-import { openPopover, type PopoverHandle } from '../kit/open-popover';
-import { paintColourButton } from '../kit/paint-colour';
+import { openPopover, type PopoverHandle, paintColourButton, hsv2rgb, hexOf, setHsvaFromRgb, applyColourField } from '@diagramtex/kit';
 import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../ColorPicker.svelte';
-import { hsv2rgb, rgb2hsv } from './colour-math';
 // The colour picker (src/ui/ColorPicker.svelte) in the kit's Popover: TD.openColorPicker(anchor, opts) opens it under
 // its control, TD.closeColorPicker() closes it; it closes on Esc and on a press outside it, fading as every popover
 // does. Its state is `cur` (the colour as hue, saturation, value and alpha, and what the caller asked for) and the
@@ -20,26 +18,23 @@ import { hsv2rgb, rgb2hsv } from './colour-math';
     'magenta', 'pink', 'brown', 'olive', 'black', 'darkgray', 'gray', 'white'];
   const savePresets = () => { try { localStorage.setItem(LS, JSON.stringify(presets)); } catch { /* ignore */ } };
 
-  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-  const hex2 = (n: number) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0');
   function parse(c: any) {
     const p = TD.parseColor(c || '#000000');
     const n = parseInt(p.hex.slice(1), 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: p.a };
   }
-  const toStr = (r: number, g: number, b: number, a: number) => '#' + hex2(r) + hex2(g) + hex2(b) + (a < 0.999 ? hex2(a * 255) : '');
 
   // cur: the caller's options (onInput, onChange, onClose, tex …), the anchor, and the colour being picked
   let cur: any = null, pop: PopoverHandle | null = null, view: ReturnType<typeof mount> | null = null;
   const model: ColorPickerModel = $state({ tabs: false, tab: 'basic', nullable: false, noneLabel: '', h: 0, s: 0, v: 0, a: 1, none: false, presets: [], canEdit: true, editing: false, grad: null, pat: null });
 
-  function setRGB(r: number, g: number, b: number, a: number) { const [h, s, v] = rgb2hsv(r, g, b); if (s > 0 && v > 0) cur.h = h; cur.s = s; cur.v = v; cur.a = a; }
+  const setRGB = (r: number, g: number, b: number, a: number) => setHsvaFromRgb(cur, r, g, b, a);
   function value() {
     if (cur.tab === 'grad') return JSON.parse(JSON.stringify(cur.grad));
     if (cur.tab === 'pat') return { ...cur.pat };
     if (cur.none) return null;
     const [r, g, b] = hsv2rgb(cur.h, cur.s, cur.v);
-    return toStr(r, g, b, cur.a);
+    return hexOf(r, g, b, cur.a);
   }
   // the swatches: the user's presets, or (tex) xcolor's named colours, which a block editor writes by name
   const shown = () => (cur && cur.tex ? TEX_PRESETS.map((n) => TD.tikzColor(n) || '#000000') : presets);
@@ -63,16 +58,7 @@ import { hsv2rgb, rgb2hsv } from './colour-math';
     alpha(a, final) { cur.a = a; cur.none = false; emit(final); },
     field(f, raw) {
       if (!cur) return;
-      const rgb = hsv2rgb(cur.h, cur.s, cur.v);
-      let v = raw.trim();
-      if (f === 'hex') {
-        v = v.replace('#', '');
-        if (/^[0-9a-f]{3}$/i.test(v)) v = v.split('').map((c) => c + c).join('');
-        if (!/^([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) { sync(); return; }
-        const p = parse('#' + v);
-        setRGB(p.r, p.g, p.b, p.a);
-      } else if (f === 'a') cur.a = clamp(+v || 0, 0, 100) / 100;
-      else { rgb[{ r: 0, g: 1, b: 2 }[f]] = clamp(+v || 0, 0, 255); setRGB(rgb[0], rgb[1], rgb[2], cur.a); }
+      if (!applyColourField(cur, f, raw)) { sync(); return; }
       cur.none = false;
       emit(true);
     },

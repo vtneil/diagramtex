@@ -40,24 +40,13 @@ import { conformShape } from '../core/conform';
 import { createDocumentHistory, stamp } from '../core/history';
 import MainProperties from '../ui/MainProperties.svelte';
 import type { Model as StyleModel } from '../ui/StyleField.svelte';
-import { hintToast, type HintKind } from '../ui/services/hint-toast';
-import { paintColourButton } from '../ui/kit/paint-colour';
+import { hintToast, type HintKind, paintColourButton, mountFrame, keyLabel, iconSvg, setIcon, type IconName, emptyStateHtml, openPopover, type PopoverHandle, openTextPopup, type TextPopupHandle, closeFlyouts, flyoutOpen, holdFlyout, releaseFlyout, onFlyoutClose, openContextMenu, closeContextMenu, contextMenuOpen, tidyMenu, type MenuEntry, type MenuItemSpec, fitToolbar, openModal as showModalEl, closeModal as hideModalEl, closeDialogElement, fadeOutDialog } from '@diagramtex/kit';
 import type { Model as PageModel } from '../ui/PageProperties.svelte';
 import { row, section } from '../ui/forms';
 import type { FormRow, FormSection } from '../ui/forms';
-import { mountFrame } from '../ui/mount-frame';
-import { keyLabel } from '../ui/kit/keys';
-import { iconSvg, setIcon, type IconName } from '../ui/kit/icons';
 import { unmount } from 'svelte';
 import { runtime as TD } from '../runtime';
-import { emptyStateHtml } from '../ui/kit/markup';
-import { openPopover, type PopoverHandle } from '../ui/kit/open-popover';
-import { openTextPopup, type TextPopupHandle } from '../ui/kit/text-popup.svelte';
 import { openTextDock } from '../ui/text-dock.svelte';
-import { closeFlyouts, flyoutOpen, holdFlyout, releaseFlyout, onFlyoutClose } from '../ui/kit/Flyout.svelte';
-import { openContextMenu, closeContextMenu, contextMenuOpen } from '../ui/kit/context-menu';
-import { tidy as tidyMenu, type MenuEntry, type MenuItemSpec } from '../ui/kit/menu';
-import { fitToolbar } from '../ui/kit/toolbar';
 import { renderView as renderSvelteView } from '../ui/render-view.svelte';
 import BinDialog, { type BinDialogModel } from '../ui/BinDialog.svelte';
 import RecoveryDialog, { type RecoveryDialogModel } from '../ui/RecoveryDialog.svelte';
@@ -69,7 +58,6 @@ import ExportPanel, { type ExportPanelModel, type ExportRow, type ExportAction }
 import LintList, { type LintItem, type LintListModel } from '../ui/LintList.svelte';
 import ImportReport, { type ImportReportModel } from '../ui/ImportReport.svelte';
 import DiagramGallery, { type DiagramGalleryModel } from '../ui/DiagramGallery.svelte';
-import { openModal as showModalEl, closeModal as hideModalEl, closeDialogElement, fadeOutDialog } from '../ui/kit/modal';
 import FileList, { type FileRow, type FileListModel } from '../ui/FileList.svelte';
 import LayerList, { type LayerRow, type LayerListModel } from '../ui/LayerList.svelte';
 import { escapeHtml } from '../core/html';
@@ -3450,7 +3438,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   { let raf = 0; new ResizeObserver(() => { cancelAnimationFrame(raf); if (!inTool() && state.mode !== 'document') raf = requestAnimationFrame(render); }).observe(svg); }
 
   // ---------------- inline text editor ----------------
-  // The kit's TextPopup (src/ui/kit/TextPopup.svelte) in its roomy form, in #stage under what is edited: a LaTeX
+  // The kit's TextPopup (packages/kit/src/TextPopup.svelte) in its roomy form, in #stage under what is edited: a LaTeX
   // field or MathLive, as the Text input setting says (quantikz code is always LaTeX).
   let textPop: TextPopupHandle | null = null;
   function editAnchor() {
@@ -5256,11 +5244,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
 
   // ---------- context menu ----------
   // The right-click menus of the canvas, the Layers rows, the guides and the file list, and the menus other parts of
-  // the app ask for (openMenu): the kit's menu (src/ui/kit/context-menu.ts), open as #ctxMenu. A row's act says what
+  // the app ask for (openMenu): the kit's menu (packages/kit/src/context-menu.ts), open as #ctxMenu. A row's act says what
   // it does; ctxFor holds what it acts on (the file, folder, Layers row or guide it was opened on).
   const CTX_ID = 'ctxMenu';
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-  // shortcuts are written the Windows way and shown as glyphs on a Mac (src/ui/kit/keys.ts)
+  // shortcuts are written the Windows way and shown as glyphs on a Mac (packages/kit/src/keys.ts)
   const kb = (k: string) => keyLabel(k);
   let ctxFor: { doc?: string; folder?: string; layer?: string; guideId?: string; pick?: (act: string) => void; at?: { x: number; y: number } } = {};
   let ctxShown = false;

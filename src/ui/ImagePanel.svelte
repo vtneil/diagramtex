@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../i18n';
-  import { Button, FormRow, Help, PanelSection, TextField } from './kit';
+  import { Button, FormRow, Help, PanelSection, TextField } from '@diagramtex/kit';
   let { model }: { model: { file: string } } = $props();
   let exportUses = $derived(t('image.exportUses', 'Save it next to your .tex · uses {cmd}', {}, $locale).split('{cmd}'));
 </script>

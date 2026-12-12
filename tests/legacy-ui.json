@@ -8,7 +8,7 @@
   },
   "css-colour-literal": {
     "public/css/kit.css": 26,
-    "public/css/style.css": 42,
+    "public/css/style.css": 26,
     "public/css/table.css": 6
   },
   "style-assignment": {
@@ -33,17 +33,11 @@
     "src/editors/zxeditor.ts": 4,
     "src/platform/svgpdf.ts": 1,
     "src/ui/canvas-magnifier.ts": 4,
-    "src/ui/menu-position.ts": 2,
     "src/ui/services/quick.ts": 5,
-    "src/ui/services/segthumb.ts": 1,
-    "src/ui/services/sliders.ts": 3,
     "src/ui/services/table.ts": 18,
     "src/ui/services/texhighlight.ts": 1
   },
   "switch-markup": {
-    "src/ui/services/segthumb.ts": 2
-  },
-  "range-input": {
-    "src/ui/services/sliders.ts": 1
+    "src/ui/services/segthumb.ts": 1
   }
 }

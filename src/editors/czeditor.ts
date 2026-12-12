@@ -7,11 +7,10 @@ import { section, row, switchRow } from '../ui/forms';
 import FormPanel from '../ui/FormPanel.svelte';
 import CircuitProperties from '../ui/editors/CircuitProperties.svelte';
 import CzeditorFrame from '../ui/editors/CzeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame, iconSvg } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette } from './editor-palette.svelte';
-import { iconSvg } from '../ui/kit/icons';
 import { marquee, marqueeSvg, marqueeTakes, boxPoly, ring } from './marquee';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
@@ -569,7 +568,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   // ---------------------------------------------------------------- right-click menu
   // The same .ctx menu as the quantum and tree editors: it acts on the selection when the click is inside it,
   // otherwise selects the item under the pointer first.
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', rotate: 'rotate', mirrory: 'mirrorH', mirrorx: 'mirrorV', dup: 'duplicate', del: 'delete' };
   const mItem = (act: string, label: string, icon: string, key: string, off?: boolean, danger?: boolean) => menuRow(act, label, MI[icon], key, { disabled: !!off, danger: !!danger });
   const closeMenu = closeEditorMenu;

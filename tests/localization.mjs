@@ -7,7 +7,9 @@ const defaults = new Map();
 const errors = [];
 const tags = s => [...s.matchAll(/<\/?(kbd|b|strong)>/g)].map(m => m[0]).sort().join('');
 const placeholders = s => [...new Set([...s.matchAll(/\{([A-Za-z][A-Za-z0-9_]*)\}/g)].map(m => m[1]))].sort().join(',');
-for (const file of walk(path.join(root, 'src')).filter(f => /\.(ts|svelte)$/.test(f) && !f.endsWith('/th.ts') && !f.includes('/i18n/th/'))) {
+// the app's sources and the interface kit's (packages/kit: its components, and the catalog page)
+const sources = [path.join(root, 'src'), path.join(root, 'packages/kit/src'), path.join(root, 'packages/kit/catalog')].flatMap(walk);
+for (const file of sources.filter(f => /\.(ts|svelte)$/.test(f) && !f.endsWith('/th.ts') && !f.includes('/i18n/th/'))) {
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   // Svelte expressions are scanned separately because markup isn't TypeScript.
   const text = source.text;
@@ -19,7 +21,8 @@ for (const file of walk(path.join(root, 'src')).filter(f => /\.(ts|svelte)$/.tes
     defaults.set(id, fallback);
   }
 }
-const catalogs = [path.join(root, 'src/i18n/th.ts'), ...fs.readdirSync(path.join(root, 'src/i18n/th')).map((f) => path.join(root, 'src/i18n/th', f))];
+// the app's Thai, and the kit's (packages/kit/src/i18n/th.ts: its own captions and the ones the app shares, merged first)
+const catalogs = [path.join(root, 'src/i18n/th.ts'), ...fs.readdirSync(path.join(root, 'src/i18n/th')).map((f) => path.join(root, 'src/i18n/th', f)), path.join(root, 'packages/kit/src/i18n/th.ts')];
 const seenThai = new Set();
 // shape.<type> ids name a TYPES key (src/i18n/shapes.ts typeName); collect the keys the domain registers
 const shapeTypes = new Set(), blockTypes = new Set();
@@ -51,7 +54,7 @@ console.log(`Localization catalog: ${defaults.size} message ids checked`);
 
 // Exercise the public contract independently of DOM/controller setup.
 const { build } = await import('esbuild');
-const bundle = await build({ entryPoints: [path.join(root, 'src/i18n/index.ts')], bundle: true, platform: 'node', format: 'esm', write: false });
+const bundle = await build({ entryPoints: [path.join(root, 'src/i18n/index.ts')], bundle: true, platform: 'node', format: 'esm', write: false, conditions: ['diagramtex-source'] });
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 api.locale.set('th');

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../i18n';
-  import { Button, Help, IconButton, PanelSection, TextField } from './kit';
+  import { Button, Help, IconButton, PanelSection, TextField } from '@diagramtex/kit';
   export interface Variable { name: string; expression: string; error?: string; title?: string }
   let { variables }: { variables: Variable[] } = $props();
   let exprHint = $derived(t('vars.exprHint', 'Use these and objects named in Layers in any Geometry field: {examples}', {}, $locale).split('{examples}'));

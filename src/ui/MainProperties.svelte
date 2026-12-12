@@ -9,7 +9,7 @@
   import Variables, { type Variable } from './Variables.svelte';
   import FormPanel from './FormPanel.svelte';
   import type { FormSection } from './forms';
-  import { Kbd, PanelSection } from './kit';
+  import { Kbd, PanelSection } from '@diagramtex/kit';
   export interface Model {
     defaults: boolean; defaultsHint?: boolean; /** what its fields set: the selection, Default style, or the fill bucket */ target?: 'bucket'; title: string; fields: StyleModel[]; page?: PageModel; /** a whiteboard's own settings */ board?: { family?: string; mathFont?: string }; variables?: Variable[];
     before: FormSection[]; after: FormSection[]; panel?: string; geometry: boolean;

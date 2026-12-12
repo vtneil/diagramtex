@@ -1,7 +1,8 @@
 # Interface kit map
 
 The app's components, which of them the kit shares, and where each kit component will replace hand-written
-code. The current phases build the kit (`src/ui/kit`, reviewed at `/kit.html` in `npm run dev`); replacing code
+code. The current phases build the kit (`packages/kit`, the `@diagramtex/kit` package, reviewed at `/kit.html` in `npm run dev`
+or on its own with `npm run catalog -w @diagramtex/kit`); replacing code
 in the app comes afterwards, one entry of this map at a time. When an entry is replaced, tick it here and lower
 the ratchet (`node tests/legacy-ui.mjs --update`).
 
@@ -49,6 +50,8 @@ Flyout (built), then the rest (all built), then EditorFrame (built). Every kit p
 | `SearchField` | replaced | a search input whose placeholder is also its name (`type="search"`, liveValue) | done: the block editors' palettes (the kit Palette's). Not a copy: the "/" search (`#cmdkIn`, ui/CommandSearch.svelte) is a combobox inside a dialog, with its own icon and list (a TextField) |
 | `Palette`, `filterPalette()` | replaced | the block editors' left column: search (every word of the query in the shown name, the English one, keywords or the category's title; Esc clears, then leaves; Enter picks the first match), categories (foldable with a count, `open`/`ontoggle` kept by the editor; all open while searching; `browse` ones only while not searching; a faint `note`), items as `rows` (`.cz-part`), a `grid` of tiles (`.qe-item`) or `icons` (`.sym-grid`, a category's own `layout`), the armed one and any `on` in marker yellow, `attrs`/`class` hooks, an EmptyState for no match (`emptyText`), a `notice` in place of the list; `onitemdown` starts a drag | done: all 16 block editors draw theirs from data with `editorPalette()` (src/editors/editor-palette.svelte.ts: mounts the Palette into the frame's empty `.cz-pal`, `itemclick: false` so the editor keeps its own clicks and drags, found by `data-item` or the hooks in `attrs`; Esc and Enter heard on the window before the editor's own keys) and `fitMini()` (one scale for a palette's drawings, in the markup); the per-editor `sizeMinis` palette copies, search listeners and empty messages are gone |
 | `Swatches` | replaced | a grid of colour chips to pick from, `columns` across, outlined in blue pen dashes while being edited | done: the colour picker's presets (ui/ColorPicker.svelte), the Gradient pane's presets (`.fp-presets`, 6 across) and both panes' preset colours (`.fp-sw`) |
+| `ColourPicker`, `openColourPicker()` | replaced | the colour picker's body: a saturation and value square, hue and alpha strips, a preview, Hex and RGBA fields, the presets (editable or fixed), No Colour; `openColourPicker` shows it in the kit Popover with a controller of its own (for other apps); its colours are the `--cp-*` tokens | done: the app's picker (ui/ColorPicker.svelte) is the kit's plus the Gradient and Pattern tabs, kept by `TD.openColorPicker` (its field reading is the kit's `applyColourField`) |
+| `CommandPalette`, `openCommandPalette()` | replaced | the ⌘K box: a field over grouped results (icon, name, detail, group, key; red when it deletes) and a line of keys; `openCommandPalette` finds, ranks (`scoreCommand`), moves and runs on its own (for other apps) | done: the app's search (ui/CommandSearch.svelte draws the kit's, `idBase="cmdk"`; ui/services/palette.svelte.ts keeps its own finding and ranks with `scoreCommand`) |
 | `CodePane` | built | the editors' code column: package name, a count, Copy, a note, the code (mono, no wrap, liveValue), the message line | the 16 editor frames (`.cz-code`), filled by the 16 controllers |
 | `EmptyState` | replaced | a quiet centred message where a list or view has nothing yet, with an optional title; announced (`role=status`). `emptyStateHtml()` (kit/markup.ts) gives the same markup to code that builds lists as strings | done: the 16 editors' `.cz-empty`, the "/" search's `.cmdk-empty`, the Layers list's `.ly-empty`. Kept: `#emptyHint` (the canvas's first-run card, a raised card with keys, not a list message); the Bin's and Saved copies' `.bin-none` (a list item styled with its list); `.qe-empty` (SVG text inside a grid editor's drawing) |
 | `Badge` (count) and `soon` | Badge replaced; soon built | a small count beside a title (`Badge`, `faint` for palette categories; `badgeHtml()` for string-built lists); `soon` on Button, IconButton and Tile marks a feature not built yet (dashed, 45%, `aria-disabled`, out of the Tab order, clicks swallowed) | Badge done: the 16 frames' `.cz-count`, the palette category counts and notes (the kit Palette's). soon: application/app.ts (the global `.soon` click guard), ui/AppShell.svelte (the Blocks flyout's coming-soon tiles, `#kindSeg` soon segments) |
@@ -61,12 +64,12 @@ Flyout (built), then the rest (all built), then EditorFrame (built). Every kit p
 ## Stays as it is
 
 - Drawing, not chrome: the canvas, the editors' stages (`patchSvg`), the Document page, rulers, handles.
-- One place only, each a Svelte view of its own (not kit pieces): the colour picker (ui/ColorPicker.svelte, in the kit
-  Popover; its presets are the kit's `Swatches`), the LaTeX autocomplete (ui/TexComplete.svelte), the "/" search
-  (ui/CommandSearch.svelte), the welcome tour (ui/Tour.svelte), the select menu (ui/SelectMenu.svelte); the phone
+- One place only, each a Svelte view of its own (not kit pieces): the colour picker's fill tabs (ui/ColorPicker.svelte:
+  the kit's `ColourPicker` with Gradient and Pattern panes, in the kit Popover), the LaTeX autocomplete (ui/TexComplete.svelte), the welcome tour (ui/Tour.svelte), the select menu (ui/SelectMenu.svelte); the phone
   page, the language picker, the K-map group list (`.km-groups`), the Table grid.
-- Behaviour services that the kit components rely on: `segthumb.ts`, `selectmenu.svelte.ts` (opens SelectMenu and
-  keeps the keys on the select), `sliders.ts`, `menu-position.ts`.
+- Behaviour services that the kit components rely on, in the kit (`packages/kit/src/services/`): `segthumb.ts`,
+  `selectmenu.svelte.ts` (opens SelectMenu and keeps the keys on the select), `sliders.ts`, `tooltip.ts`, `dialog.ts`,
+  `hint-toast.ts`; each starts when a component mounts or the app calls it (`src/ui/services/*.ts`, at boot).
 
 ## Plan: what is not Svelte yet (surveyed 2026-11-19)
 

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { SelectOption } from './kit/Select.svelte';
+  import { type SelectOption, Toolbar, ToolbarGroup, IconButton, SplitButton, Segmented, Select, Button, ALIGN_ICON } from '@diagramtex/kit';
   /** The Document view's frame: the text bar over the page, and the zoom bar. */
   export interface DocumentViewModel {
     bar: {
@@ -20,14 +20,6 @@
   // and the zoom bar. The page itself is drawn into .doc-sheet by the controller, which handles every click here by
   // its hook (data-fmt, data-fal, data-fapply, data-fpick, data-zoom).
   import { t, locale } from '../i18n';
-  import Toolbar from './kit/Toolbar.svelte';
-  import ToolbarGroup from './kit/ToolbarGroup.svelte';
-  import IconButton from './kit/IconButton.svelte';
-  import SplitButton from './kit/SplitButton.svelte';
-  import Segmented from './kit/Segmented.svelte';
-  import Select from './kit/Select.svelte';
-  import Button from './kit/Button.svelte';
-  import { ALIGN_ICON } from './kit/icons';
   let { model: m }: { model: DocumentViewModel } = $props();
   const b = $derived(m.bar);
   const heads = $derived<SelectOption[]>([

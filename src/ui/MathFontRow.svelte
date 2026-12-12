@@ -3,7 +3,7 @@
   // whiteboard's (Computer Modern unless chosen). `attrs` names the control to the panel's owner.
   import { t, locale } from '../i18n';
   import { MATH_FONTS, matchingMathFont, mathFontOf } from '../core/doc-fonts';
-  import { FormRow, Help, Select } from './kit';
+  import { FormRow, Help, Select } from '@diagramtex/kit';
   let { value, family, matches = false, attrs }: {
     /** the file's own (page.mathFont); none: the text font's */ value?: string; /** the text font (page.family) */ family?: string;
     /** whether it can match a text font */ matches?: boolean; attrs: Record<string, string>;

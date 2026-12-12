@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { thai } from './th';
 import { escapeHtml } from '../core/html';
+import { useTranslator } from '@diagramtex/kit/i18n';
 
 export type Locale = 'en' | 'th';
 export const LANGUAGE_KEY = 'diagramtex.language';
@@ -61,3 +62,6 @@ export function translatedAttrs<T extends Record<string, unknown>>(attrs: T, lan
   }
   return result;
 }
+// The interface kit's own captions (Cancel, Done, its placeholders…) go through this translator too, and follow the
+// language (their Thai is the kit's, merged into ./th.ts).
+useTranslator((id, fallback, params) => t(id, fallback, params), locale, setLocale);

@@ -2,7 +2,7 @@
   import { t, caption, message as msg, locale } from '../i18n';
   import MathFontRow from './MathFontRow.svelte';
   import { docFontOption } from '../core/doc-fonts';
-  import { Button, Checkbox, FormRow, Help, NumberField, PanelSection, Segmented, Select, TextField } from './kit';
+  import { Button, Checkbox, FormRow, Help, NumberField, PanelSection, Segmented, Select, TextField } from '@diagramtex/kit';
   export interface Model {
     page: { paper: string; orient: string; w: number; h: number; W: number; H: number; mt: number; mb: number; ml: number; mr: number; textW: number; textH: number; boundary?: boolean; font: number; family?: string; mathFont?: string; title: boolean; author?: string; spread: number; numbered: boolean };
     papers: { key: string; name: string }[];

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../i18n';
-  import { Button, FormRow, Help, PanelSection } from './kit';
+  import { Button, FormRow, Help, PanelSection } from '@diagramtex/kit';
   export interface Model { parts: number; wires: number; raw: number }
   let { model }: { model: Model } = $props();
   let exportedWith = $derived(t('export.with', 'Exported with {pkg}.', {}, $locale).split('{pkg}'));

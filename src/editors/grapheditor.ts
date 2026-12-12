@@ -4,7 +4,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import GrapheditorFrame from '../ui/editors/GrapheditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -737,7 +737,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && (E.hover || E.knobAt)) { E.hover = null; E.knobAt = null; draw(); } });
 
   // right-click: the node's, edge's or canvas's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', note: 'note', loop: 'loop', circle: 'nodeCircle', box: 'nodeBox', rounded: 'nodeRounded', ellipse: 'nodeEllipse', text: 'nodeText', copy: 'copy', dup: 'duplicate', del: 'delete', swap: 'swapLabel', rev: 'reverse', line: 'straight', arrow: 'arrow', both: 'arrowBoth', left: 'bendLeft', right: 'bendRight', straight: 'straight', add: 'addNode', paste: 'paste', all: 'selectAll', import: 'importText' };
   // `on`: the current choice of a pick-one group, ticked
   const mItem = (act: string, label: string, icon: string, key?: string, on?: boolean) => menuRow(act, label, MI[icon], key, { danger: /^(ndel|edel)$/.test(act), checked: on });

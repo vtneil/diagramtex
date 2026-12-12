@@ -6,7 +6,7 @@ import { row, switchRow, section, txPlaceholder } from '../ui/forms';
 import type { FormRow, FormSection, Control } from '../ui/forms';
 import { note } from '../ui/editor-fields';
 import PhyeditorFrame from '../ui/editors/PhyeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette } from './editor-palette.svelte';
@@ -564,7 +564,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   svg.addEventListener('dblclick', (e: any) => e.preventDefault());
 
   // right-click: the object's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { dup: 'duplicate', up: 'moveUp', down: 'moveDown', del: 'delete' };
   const mItem = (a: string, label: string, icon: string, key: string, off?: boolean) => menuRow(a, label, MI[icon], key, { disabled: !!off, danger: a === 'delete' });
   const closeMenu = closeEditorMenu;

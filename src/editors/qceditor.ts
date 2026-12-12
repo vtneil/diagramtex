@@ -6,7 +6,7 @@ import { row, switchRow, section } from '../ui/forms';
 import type { FormRow, FormSection, Attributes } from '../ui/forms';
 import { field, numField, note, texColour } from '../ui/editor-fields';
 import QceditorFrame from '../ui/editors/QceditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -870,7 +870,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   svg.addEventListener('pointerup', up);
   svg.addEventListener('pointercancel', (e: any) => { if (E?.drag?.mode === 'move') { E.drag = null; E.hover = null; draw(); } else up(e); }); // a cancelled drag ends as a release, with no move to where it was let go
   // right-click: wires and steps, around the cell (or range) under the pointer
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { above: 'rowAbove', below: 'rowBelow', before: 'colBefore', after: 'colAfter', rowdel: 'rowDelete', coldel: 'colDelete', clear: 'clear', left: 'moveLeft', right: 'moveRight', group: 'group', glabel: 'labelAbove', glabelbelow: 'labelBelow', gdel: 'groupDelete' };
   // the groups whose box covers a cell: [{ r, c, i, it }]
   function groupsAt(r: any, c: any) {

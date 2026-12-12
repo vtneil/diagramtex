@@ -20,8 +20,7 @@
   // LaTeX would put the figure, and (with model.code) the LaTeX on the right. src/domain/tikz-figure.ts writes the
   // LaTeX and works out the page. Used by Export as TikZ Code (TikzExport.svelte, the right-click menu) and by the
   // LaTeX dialog for a classic diagram's TikZ picture (application/app.ts, genTikz).
-  import { Segmented, Select, Checkbox, TextField, TexField, NumberField, FormRow, PanelSection, Help } from './kit';
-  import { ALIGN_ICON } from './kit/icons';
+  import { Segmented, Select, Checkbox, TextField, TexField, NumberField, FormRow, PanelSection, Help, ALIGN_ICON } from '@diagramtex/kit';
   import { t, locale } from '../i18n';
   import { figureTex, figurePreview, PAGE, type FigurePlacement, type WidthUnit, type HeightUnit } from '../domain/tikz-figure';
   import { bracketMarks, bracketHtml } from './tex-brackets';

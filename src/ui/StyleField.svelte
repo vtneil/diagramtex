@@ -1,9 +1,8 @@
 <script lang="ts">
   import { t, caption, locale } from '../i18n';
   import { runtime as TD } from '../runtime';
-  import { liveValue } from './live-value';
+  import { liveValue, Checkbox, ColourButton, NumberField, Segmented, Select, Slider, TexField, type IconName, type SelectOption, type SelectCustom } from '@diagramtex/kit';
   import { docFont, docFontOption } from '../core/doc-fonts';
-  import { Checkbox, ColourButton, NumberField, Segmented, Select, Slider, TexField, type IconName, type SelectOption, type SelectCustom } from './kit';
   export interface Model {
     type: string; key: string; id: string; label: string; value: string | number; hint?: string;
     sliderDefault?: number; unit?: string; min: string | number; max: string | number; step: string | number;

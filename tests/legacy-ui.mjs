@@ -1,4 +1,4 @@
-// Ratchet for the move to the interface kit (src/ui/kit). Counts hand-written markup for controls the kit now
+// Ratchet for the move to the interface kit (packages/kit, @diagramtex/kit). Counts hand-written markup for controls the kit now
 // provides, and colours and type sizes written into the stylesheets instead of taken from tokens, per file, and fails when any count grows past tests/legacy-ui.json: new code uses the kit, old code
 // only shrinks. When a count falls, the baseline is lowered (run with --update) in the same change, so the
 // ground gained can't be lost again.
@@ -12,25 +12,26 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE = path.join(ROOT, 'tests/legacy-ui.json');
 // pattern → the kit piece that replaces it
 const PATTERNS = {
-  'button-element': { re: /createElement\(\s*['"]button['"]\s*\)/g, use: 'Button / IconButton (src/ui/kit)' },
-  'icon-flat-markup': { re: /class="icon flat/g, use: 'IconButton (src/ui/kit)' },
-  'primary-markup': { re: /<button class="primary/g, use: 'Button variant="primary" (src/ui/kit)' },
-  'inline-svg-icon': { re: /<svg viewBox="0 0 20 20"/g, use: 'Icon / iconSvg() (src/ui/kit/icons.ts)' },
+  'button-element': { re: /createElement\(\s*['"]button['"]\s*\)/g, use: 'Button / IconButton (@diagramtex/kit)' },
+  'icon-flat-markup': { re: /class="icon flat/g, use: 'IconButton (@diagramtex/kit)' },
+  'primary-markup': { re: /<button class="primary/g, use: 'Button variant="primary" (@diagramtex/kit)' },
+  'inline-svg-icon': { re: /<svg viewBox="0 0 20 20"/g, use: 'Icon / iconSvg() (packages/kit/src/icons.ts)' },
   'ctx-item-markup': { re: /class="ctx-item/g, use: 'the shared context menu (coming in the kit)' },
-  'switch-markup': { re: /class="seg[\s"]|seg-ctl/g, use: 'Segmented (src/ui/kit)' },
-  'select-element': { re: /<select[\s>]/g, use: 'Select (src/ui/kit)' },
-  'text-input': { re: /<input type="text"/g, use: 'TextField / TexField (src/ui/kit)' },
-  'number-input': { re: /type="number"/g, use: 'NumberField (src/ui/kit)' },
-  'checkbox-input': { re: /type="checkbox"/g, use: 'Checkbox / Switch (src/ui/kit)' },
-  'range-input': { re: /type="range"/g, use: 'Slider (src/ui/kit)' },
-  'colour-button': { re: /class=["']cbtn/g, use: 'ColourButton (src/ui/kit)' },
-  'toolbar-separator': { re: /class="cz-sep/g, use: 'Separator (src/ui/kit)' },
+  'switch-markup': { re: /class="seg[\s"]|seg-ctl/g, use: 'Segmented (@diagramtex/kit)' },
+  'select-element': { re: /<select[\s>]/g, use: 'Select (@diagramtex/kit)' },
+  'text-input': { re: /<input type="text"/g, use: 'TextField / TexField (@diagramtex/kit)' },
+  'number-input': { re: /type="number"/g, use: 'NumberField (@diagramtex/kit)' },
+  'checkbox-input': { re: /type="checkbox"/g, use: 'Checkbox / Switch (@diagramtex/kit)' },
+  'range-input': { re: /type="range"/g, use: 'Slider (@diagramtex/kit)' },
+  'colour-button': { re: /class=["']cbtn/g, use: 'ColourButton (@diagramtex/kit)' },
+  'toolbar-separator': { re: /class="cz-sep/g, use: 'Separator (@diagramtex/kit)' },
   'style-assignment': { re: /\.style\.[a-zA-Z]+\s*=(?!=)/g, use: 'a class, or style: in Svelte' },
   // the stylesheets (public/css, all but tokens.css, which holds the values): colours and type sizes come from tokens
   'css-colour-literal': { css: true, re: /#[0-9a-fA-F]{3,8}\b|rgba?\(/g, use: 'a colour token (css/tokens.css; --canvas-* for what is drawn on the light canvas)' },
   'css-font-px': { css: true, re: /font(?:-size)?:[^;}]*?\d(?:\.\d+)?px/g, use: 'the type scale (--fs-caption, -small, -label, -body, -title)' },
 };
-const SKIP = new Set(['src/ui/kit']);
+// the kit itself is outside src/ (packages/kit), so only its stylesheets are counted, through public/css
+const SKIP = new Set([]);
 
 function files(dir) {
   const out = [];

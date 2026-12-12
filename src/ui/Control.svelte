@@ -2,8 +2,7 @@
   // One control of a form panel (src/ui/forms.ts), drawn with the interface kit.
   import { caption, locale, translatedAttrs } from '../i18n';
   import { controlCaptions, type Control } from './forms';
-  import { Button, Checkbox, ColourButton, Icon, Select, Slider, Spacer, TextField } from './kit';
-  import { liveValue } from './live-value';
+  import { Button, Checkbox, ColourButton, Icon, Select, Slider, Spacer, TextField, liveValue } from '@diagramtex/kit';
   let { control, labelledby }: { control: Control; labelledby?: string } = $props();
   // a field without its own name is named by its row's caption
   const named = (attrs: Record<string, unknown> | undefined) => !!attrs && (attrs['aria-label'] != null || attrs['aria-labelledby'] != null);

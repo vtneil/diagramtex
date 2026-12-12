@@ -82,7 +82,7 @@ import './domain/components.ts';
 import './domain/scale';
 import './ui/services/tooltip.ts';
 import './ui/services/segthumb.ts';
-import './ui/services/selectmenu.svelte.ts';
+import './ui/services/selectmenu.ts';
 import './ui/services/dialog.ts';
 import './ui/services/tour.svelte.ts';
 import './ui/services/mathinput.ts';

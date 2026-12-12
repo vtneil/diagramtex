@@ -1,7 +1,7 @@
 // Every block editor's palette shows each item whole: no drawing reaches past its own box (set glyphs, strokes),
 // no name is cut (an ellipsis, a line clamp, a squeezed line that loses its descenders), no word breaks in the middle,
 // and no category title is cut. English and Thai, three palette widths (3 columns, 2 with stacked rows, 1), every
-// engine. The fixes are src/ui/kit/fit-item.ts (drawings and long words) and the .qe-item / .cz-part CSS (wrapping).
+// engine. The fixes are packages/kit/src/fit-item.ts (drawings and long words) and the .qe-item / .cz-part CSS (wrapping).
 import assert from 'node:assert/strict';
 import { prepare, APP_DIR } from './args.mjs';
 import { serve } from './chrome.mjs';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, caption, locale, type Message } from '../i18n';
-  import { Button, FormRow, Help, PanelSection, TextArea } from './kit';
+  import { Button, FormRow, Help, PanelSection, TextArea } from '@diagramtex/kit';
   import LintReport, { type Diagnostic } from './LintReport.svelte';
   import type { KeptStatus } from '../application/kept-preview';
   export interface Model { count: number; code: string; lint: Diagnostic[]; issues: string[]; description: string | Message; scopes: string[]; convert: boolean; drawn: KeptStatus }

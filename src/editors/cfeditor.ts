@@ -5,7 +5,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, actionRow, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import CfeditorFrame from '../ui/editors/CfeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -1409,7 +1409,7 @@ import { keepComments } from './keep-comments';
   function cycleBond(b: any) { const next = ({ '-': '=', '=': '~', '~': '-' } as Record<string, any>)[b.item.sym] || '-'; edit(() => { if (hidden(b.item)) setHidden(b.item, false); else b.item.sym = next; b.item.dirty = true; touch(b.mol); }); }
 
   // right-click: the atom's, bond's or arrow's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', del: 'delete', one: 'straight', two: 'bondDouble', three: 'bondTriple', wedge: 'bondWedge', hash: 'bondHash', flip: 'reverse', show: 'show', hide: 'hide' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /del/.test(act) });
   const closeMenu = closeEditorMenu;

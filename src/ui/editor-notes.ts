@@ -1,4 +1,4 @@
-// The block editors' two notes (the frame's .cz-msg under the code and .cz-tip over the drawing, src/ui/kit/EditorFrame.svelte),
+// The block editors' two notes (the frame's .cz-msg under the code and .cz-tip over the drawing, packages/kit/src/EditorFrame.svelte),
 // drawn as ui/EditorNote.svelte. Editors hand over plain text; an empty message or tip is hidden by its CSS (:empty).
 import { renderView } from './render-view.svelte';
 import EditorNote from './EditorNote.svelte';

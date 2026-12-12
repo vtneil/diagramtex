@@ -5,7 +5,7 @@ import { field, numField, segments, note, actionRow, texColour } from '../ui/edi
 import FormPanel from '../ui/FormPanel.svelte';
 import NetworkeditorFrame from '../ui/editors/NetworkeditorFrame.svelte';
 import NetworkLayers from '../ui/editors/NetworkLayers.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { patchSvg } from '../ui/svg-patch';
 import { runtime as TD } from '../runtime';
 import { editorPalette, fitMini } from './editor-palette.svelte';

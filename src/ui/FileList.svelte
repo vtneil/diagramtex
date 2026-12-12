@@ -23,8 +23,7 @@
   // A click opens a file or folds a folder, a double-click renames in place (the app tells the two apart, so a
   // folder's fold survives a rename), × deletes. Dragging and the right-click menu stay with app.ts, which finds
   // rows by data-doc / data-folder.
-  import ListRow from './kit/ListRow.svelte';
-  import Button from './kit/Button.svelte';
+  import { ListRow, Button } from '@diagramtex/kit';
   let { model }: { model: FileListModel } = $props();
 </script>
 {#each model.rows as row (row.key)}

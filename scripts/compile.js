@@ -24,7 +24,9 @@ function options({ minify = false, write = true } = {}) {
     // Use the selected SVG font as the default too; omit the unused NewCM tables.
     alias: { '#default-font/svg/default.js': path.resolve(__dirname, '../node_modules/@mathjax/mathjax-tex-font/mjs/svg/default.js') },
     // Without a `development` / `production` condition, esm-env (Svelte's DEV flag) falls back to false everywhere.
-    conditions: [minify ? 'production' : 'development'],
+    // `diagramtex-source`: the interface kit (packages/kit, @diagramtex/kit) is compiled from its sources, as the app's
+    // own files are, rather than from the package's built dist/.
+    conditions: [minify ? 'production' : 'development', 'diagramtex-source'],
     minify, write, sourcemap: maps, legalComments: 'inline',
     plugins: [{ name: 'esm-env', setup(build) {
       // esm-env re-exports `export default false` files, which esbuild does not inline across modules, so Svelte's
@@ -116,10 +118,11 @@ async function compileApp(settings) {
   if (application.outputFiles) application.outputFiles.push(...others.flatMap(o => o.outputFiles));
   return application;
 }
-// The interface kit catalog (public/kit.html): the app's compile settings with its own entry, no prerender.
+// The interface kit catalog (public/kit.html): the kit's catalog (packages/kit/catalog) with the app's services
+// behind it, built with the app's compile settings and its own entry, no prerender.
 function catalogOptions() {
   const base = options();
-  return { ...base, entryPoints: [path.resolve(__dirname, '../src/ui/kit/catalog/main.ts')],
+  return { ...base, entryPoints: [path.resolve(__dirname, '../src/ui/kit-catalog.ts')],
     outfile: path.resolve(__dirname, '../public/js/kit.bundle.js'), plugins: base.plugins.filter(p => p.name !== 'prerender') };
 }
 module.exports = { compileApp, options, workerOptions, texWorkerOptions, mathFontOptions, cmDesignsOptions, katexFontOptions, KATEX_FONTS, MATH_FONTS, catalogOptions, renderIndex };

@@ -2,7 +2,7 @@
   import { t, caption, locale } from '../i18n';
   import type { FormPanelModel } from './forms';
   import FormRows from './FormRows.svelte';
-  import { Button, IconButton, PanelSection } from './kit';
+  import { Button, IconButton, PanelSection } from '@diagramtex/kit';
   // PanelSection draws the section itself: the model's class without its "sec"
   const extra = (cls: string) => cls.split(/\s+/).filter((c) => c && c !== 'sec').join(' ') || undefined;
   let { model }: { model: FormPanelModel } = $props();

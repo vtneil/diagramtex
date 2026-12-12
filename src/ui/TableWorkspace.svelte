@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { SelectOption } from './kit/Select.svelte';
+  import { type SelectOption, Toolbar, ToolbarGroup, Button, IconButton, ALIGN_ICON, type IconName, Icon, SplitButton, Segmented, Select, TextField, Spacer } from '@diagramtex/kit';
   /** The Table workspace's frame: what its toolbar, cell-text bar, output bar and start screen show. */
   export interface TableWorkspaceModel {
     /** editing a Table block from the diagram: the bar with Cancel and Done shows */
@@ -29,17 +29,6 @@
   // the output bar and the start screen. The controller draws the grid, the preview and the LaTeX into the empty
   // panes here, and handles clicks by their hooks (data-t, data-o, data-tab, data-ses).
   import { t, locale } from '../i18n';
-  import Toolbar from './kit/Toolbar.svelte';
-  import ToolbarGroup from './kit/ToolbarGroup.svelte';
-  import Button from './kit/Button.svelte';
-  import IconButton from './kit/IconButton.svelte';
-  import { ALIGN_ICON, type IconName } from './kit/icons';
-  import Icon from './kit/Icon.svelte';
-  import SplitButton from './kit/SplitButton.svelte';
-  import Segmented from './kit/Segmented.svelte';
-  import Select from './kit/Select.svelte';
-  import TextField from './kit/TextField.svelte';
-  import Spacer from './kit/Spacer.svelte';
   let { model: m }: { model: TableWorkspaceModel } = $props();
   const ALIGN = ['l', 'c', 'r', 'j'] as const;
   const alignTips = $derived<Record<string, string>>({ l: t('table.alignLeft', 'Align left', {}, $locale), c: t('ui.centre', 'Centre', {}, $locale), r: t('table.alignRight', 'Align right', {}, $locale), j: t('table.justify', 'Justify (wrapping columns)', {}, $locale) });

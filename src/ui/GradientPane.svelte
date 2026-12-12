@@ -6,11 +6,7 @@
   import { onDestroy } from 'svelte';
   import { runtime as TD } from '../runtime';
   import { t, locale } from '../i18n';
-  import Segmented from './kit/Segmented.svelte';
-  import Swatches from './kit/Swatches.svelte';
-  import TextField from './kit/TextField.svelte';
-  import NumberField from './kit/NumberField.svelte';
-  import IconButton from './kit/IconButton.svelte';
+  import { Segmented, Swatches, TextField, NumberField, IconButton } from '@diagramtex/kit';
   let { value, onset }: { value: any; onset: (v: any, final: boolean) => void } = $props();
   const F = TD.fillPanes, r2 = TD.util.r2;
   const presets = TD.colorPresets().map((c: string) => ({ css: TD.css(c), title: c }));

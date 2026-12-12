@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../i18n';
-  import { EditorFrame, IconButton, Separator } from '../kit';
+  import { EditorFrame, IconButton, Separator } from '@diagramtex/kit';
 </script>
 <EditorFrame name="qc" act="qe" title={t("editor.qc.title", "Quantum circuit", {}, $locale)} icon={`<svg viewBox="0 0 32 24"><path d="M2 7h28M2 17h28M14 7v10"/><rect x="5" y="3" width="7" height="8" class="a1"/><circle cx="14" cy="7" r="1.6" style="fill:var(--graphite)"/><circle cx="14" cy="17" r="3.2" fill="none"/><path d="M14 14v6M11 17h6"/><rect x="21" y="13" width="8" height="8" class="a1"/><path d="M22.5 19.5a2.5 2.5 0 015 0M25 19.5l1.8-3"/></svg>`} drawingClass="qe-svg" drawingLabel={t("editor.qc.title", "Quantum circuit", {}, $locale)}
   codeTitle={t("editor.qc.lang", "quantikz", {}, $locale)} codeLabel={t("editor.qc.code", "quantikz code", {}, $locale)} copyTitle={t("editor.qc.copyCode", "Copy the quantikz code", {}, $locale)}>

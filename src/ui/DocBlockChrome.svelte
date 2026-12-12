@@ -15,12 +15,7 @@
   // left empty, then mounts this into each). The controller handles their clicks and changes by their hooks
   // (data-add, data-mv, data-edit, data-rm, data-tb, data-im).
   import { t, locale } from '../i18n';
-  import Button from './kit/Button.svelte';
-  import IconButton from './kit/IconButton.svelte';
-  import Select from './kit/Select.svelte';
-  import TextField from './kit/TextField.svelte';
-  import Slider from './kit/Slider.svelte';
-  import { ALIGN_ICON } from './kit/icons';
+  import { Button, IconButton, Select, TextField, Slider, ALIGN_ICON } from '@diagramtex/kit';
   let { model: m }: { model: DocBlockChromeModel } = $props();
 </script>
 {#snippet step(k: string, n: number, name: string, less: string, fewer: string, add: string, more: string)}

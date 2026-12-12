@@ -16,8 +16,7 @@
   // there are many, and under it, always in place, "no focus". Choosing a layer focuses it: the editor fades the
   // other layers, leaves only its items to click, and places new items on it. The controller
   // (src/editors/networkeditor.ts) handles the clicks by data-nl (the layer, or '' for no focus).
-  import Button from '../kit/Button.svelte';
-  import IconButton from '../kit/IconButton.svelte';
+  import { Button, IconButton } from '@diagramtex/kit';
   let { model }: { model: NetworkLayersModel } = $props();
 </script>
 <div class="nw-layers" hidden={model.hidden} role="group" aria-label={model.label}>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, rich, caption, locale, type Message } from '../i18n';
-  import { Button, FormRow, Help, PanelSection, TextArea } from './kit';
+  import { Button, FormRow, Help, PanelSection, TextArea } from '@diagramtex/kit';
   import PhysicsResults, { type Result } from './PhysicsResults.svelte';
   export interface Model { domain: string | Message; results: Result[]; warnings: string[]; src: string }
   let { model }: { model: Model } = $props();

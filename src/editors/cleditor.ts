@@ -5,7 +5,7 @@ import { row, switchRow, section, txPlaceholder } from '../ui/forms';
 import type { FormRow, FormSection, Control } from '../ui/forms';
 import { note } from '../ui/editor-fields';
 import CleditorFrame from '../ui/editors/CleditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';

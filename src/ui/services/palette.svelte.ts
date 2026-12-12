@@ -1,7 +1,7 @@
 import { flushSync } from 'svelte';
 import { runtime as TD } from '../../runtime';
 import { t, message as msg, caption, type Message } from '../../i18n';
-import { mountFrame } from '../mount-frame';
+import { mountFrame, normaliseSearch, scoreCommand } from '@diagramtex/kit';
 import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte';
 // Search (⌘K, Ctrl+K): one field that finds tools and shapes, commands (Save, Export, Add Page…), modes and files,
 // and runs the one picked (drawn by src/ui/CommandSearch.svelte). Tools and shapes are read from the toolbar and its menus as they are, so
@@ -16,7 +16,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
   // result groups: an English key (ordering) and the caption shown
   const GROUP: Record<string, Message> = { 'Tools & Shapes': msg('pal.group.tools', 'Tools & Shapes'), Operations: msg('pal.group.ops', 'Operations'), Modes: msg('pal.group.modes', 'Modes'), Files: msg('pal.group.files', 'Files') };
   const groupName = (g: string) => caption(GROUP[g] || g);
-  // the commands' icons (src/ui/kit/icons.ts)
+  // the commands' icons (packages/kit/src/icons.ts)
   const IC = {
     newdoc: 'newFile', open: 'open', save: 'download', exp: 'export', tex: 'source', imp: 'importFile', print: 'print', link: 'link', page: 'addPage',
     undo: 'undo', redo: 'redo', grid: 'grid', snap: 'snap', fit: 'fit', zoom: 'search', rename: 'rename', dup: 'duplicate', folder: 'folder', del: 'delete',
@@ -141,24 +141,11 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
   }
 
   // ---------- matching ----------
-  const norm = (s: any) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const norm = normaliseSearch;
   // every word typed must be found; a hit at the start of the name counts most, then at the start of a
-  // word in it, anywhere in it, in the details, and last as letters in order (so "bzc" finds "Bézier curve")
-  function score(it: any, words: any) {
-    const name = norm(it.label), more = norm(it.detail + ' ' + it.words + ' ' + it.group + ' ' + groupName(it.group));
-    let total = 0;
-    for (const w of words) {
-      let s = 0;
-      if (name.startsWith(w)) s = 100;
-      else if (new RegExp('(^|[\\s/(:·-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(name)) s = 80;
-      else if (name.includes(w)) s = 60;
-      else if (more.includes(w)) s = 35;
-      else { let i = 0; for (const ch of name) if (ch === w[i]) i++; if (i === w.length && w.length > 1) s = 15; }
-      if (!s) return 0;
-      total += s;
-    }
-    return total + (it.key ? 5 : 0) - name.length * 0.05; // a tool with its own key, then shorter names, first among equals
-  }
+  // word in it, anywhere in it, in the details, and last as letters in order (so "bzc" finds "Bézier curve"): the kit's
+  // ranking (scoreCommand), with a tool's own key first among equals
+  const score = (it: any, words: string[]) => scoreCommand(norm(it.label), norm(it.detail + ' ' + it.words + ' ' + it.group + ' ' + groupName(it.group)), words, !!it.key);
   const ORDER = ['Tools & Shapes', 'Operations', 'Modes', 'Files'];
 
   // ---------- the search box ----------

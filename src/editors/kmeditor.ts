@@ -5,7 +5,7 @@ import { section, row, switchRow } from '../ui/forms';
 import { field, segments, codeRow, note, actionRow } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import KmeditorFrame from '../ui/editors/KmeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -395,7 +395,7 @@ import { keepComments } from './keep-comments';
   }
 
   // right-click: the cell's values, and the group's delete
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { del: 'delete' };
   const mItem = (act: string, label: string, icon: string | null, key: string, danger?: boolean, on?: boolean) => menuRow(act, label, icon ? MI[icon] : null, key, { danger: !!danger, checked: on });
   const closeMenu = closeEditorMenu;

@@ -5,14 +5,13 @@ import { section, row, switchRow } from '../ui/forms';
 import { field, numField, segments, codeRow, note, actionRow, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import BfeditorFrame from '../ui/editors/BfeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame, keyLabel } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { paletteDrag } from './palette-drag';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
-import { keyLabel } from '../ui/kit/keys';
 import { wireCode, copyCode } from './editor-code';
 import { showCodeNotes, stageTip } from '../ui/editor-notes';
 import { editorStage, fitView } from './editor-stage';
@@ -1111,7 +1110,7 @@ import { keepComments } from './keep-comments';
   }
 
   // ---------------------------------------------------------------- context menu
-  // the menu rows' icons: inserting and deleting rows and fields are the grids' three-bar icons (src/ui/kit/icons.ts)
+  // the menu rows' icons: inserting and deleting rows and fields are the grids' three-bar icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { del: 'delete', above: 'rowAbove', below: 'rowBelow', rowdel: 'rowDelete', before: 'colBefore', after: 'colAfter', cut: 'cut', copy: 'copy', paste: 'paste', dup: 'duplicate' };
   const clipRows = (sel: boolean): MenuEntry[] => [
     ...(sel ? [mItem('cut', t('ui.cut', 'Cut'), 'cut', keyLabel('Ctrl+X')), mItem('ccopy', t('ui.copy', 'Copy'), 'copy', keyLabel('Ctrl+C'))] : []),

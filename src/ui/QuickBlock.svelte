@@ -13,7 +13,7 @@
   // src/ui/services/quick.ts docks the block's editor into .qk-dock (TD.blocks.dock) and moves the bar into the
   // editor's head, beside its tools; clicks are handled there by their data attributes (data-place, data-qexp, data-q,
   // data-new-draft).
-  import Button from './kit/Button.svelte';
+  import { Button } from '@diagramtex/kit';
   let { model }: { model: QuickBlockModel } = $props();
   const said = (q: string, label: string) => (model.copied === q ? model.copiedLabel : label);
 </script>

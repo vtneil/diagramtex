@@ -18,6 +18,7 @@ const PRECACHE = [
     'math-render-worker.js',
     'manifest.webmanifest',
     'guide/',
+    'css/fonts.css',
     'css/tokens.css',
     'css/kit.css',
     'css/style.css',

@@ -1,6 +1,5 @@
 <script lang="ts" module>
-  import type { SelectOption } from './kit/Select.svelte';
-  import type { IconName } from './kit/icons';
+  import { type SelectOption, type IconName, Segmented, Switch, Checkbox, Select, NumberField, TextField, Button, IconButton, Icon, Help } from '@diagramtex/kit';
   /** A line of the Export panel, in order: a setting, a line of facts, a note, or where the files go. */
   export type ExportRow =
     | { kind: 'switch'; label: string; title?: string; checked: boolean; id?: string; onchange(on: boolean): void }
@@ -28,16 +27,6 @@
   // The Export panels' contents (the app's, under the top bar's Export, and Quick's, for one drawing), in the kit's
   // popover: a small title, the format switch, the settings for that format, and the button that exports.
   // src/application/app.ts and src/ui/services/quick.ts build the model; every control calls back into it.
-  import Segmented from './kit/Segmented.svelte';
-  import Switch from './kit/Switch.svelte';
-  import Checkbox from './kit/Checkbox.svelte';
-  import Select from './kit/Select.svelte';
-  import NumberField from './kit/NumberField.svelte';
-  import TextField from './kit/TextField.svelte';
-  import Button from './kit/Button.svelte';
-  import IconButton from './kit/IconButton.svelte';
-  import Icon from './kit/Icon.svelte';
-  import Help from './kit/Help.svelte';
   let { model }: { model: ExportPanelModel } = $props();
   const dpiOf = (v: string, set: (n: number) => void) => { const n = Math.round(+v); if (n >= 24 && n <= 2400) set(n); };
 </script>

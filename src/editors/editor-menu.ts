@@ -1,8 +1,8 @@
-// A block editor's right-click menu: the kit's context menu (src/ui/kit, Menu), at the pointer and above the editor
+// A block editor's right-click menu: the kit's context menu (@diagramtex/kit, Menu), at the pointer and above the editor
 // (`qe-ctx`). Each editor builds its rows as data and handles the act it gets back; the kit places it, keeps it on
 // screen, moves through it with the arrow keys, fades it and closes it on Esc, a press or a wheel elsewhere.
 import { runtime as TD } from '../runtime';
-import { openContextMenu, closeContextMenu, contextMenuOpen, type MenuEntry, type MenuItemSpec, type IconName } from '../ui/kit';
+import { openContextMenu, closeContextMenu, contextMenuOpen, type MenuEntry, type MenuItemSpec, type IconName } from '@diagramtex/kit';
 
 export type { MenuEntry, IconName };
 export { closeContextMenu as closeEditorMenu, contextMenuOpen as editorMenuOpen };

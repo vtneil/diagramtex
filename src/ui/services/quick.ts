@@ -5,7 +5,7 @@ import { t, onLocale, locale } from '../../i18n';
 import { blockCaption } from '../../i18n/shapes';
 import { get } from 'svelte/store';
 import type { EditorMemo } from '../../core/editor-session';
-import { openPopover, type PopoverHandle } from '../kit/open-popover';
+import { openPopover, type PopoverHandle } from '@diagramtex/kit';
 import { renderView, destroyView } from '../render-view.svelte';
 import ExportPanel, { type ExportPanelModel } from '../ExportPanel.svelte';
 import QuickList, { type QuickListModel } from '../QuickList.svelte';

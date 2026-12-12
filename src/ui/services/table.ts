@@ -1,9 +1,7 @@
 import { previewFadeFinished } from '../../platform/preview-fade';
 import { runtime as TD } from '../../runtime';
 import { renderView, destroyView } from '../render-view.svelte';
-import { openContextMenu, closeContextMenu } from '../kit/context-menu';
-import type { MenuEntry, MenuItemSpec } from '../kit/menu';
-import { iconSvg, type IconName } from '../kit/icons';
+import { openContextMenu, closeContextMenu, type MenuEntry, type MenuItemSpec, iconSvg, type IconName, type HintKind } from '@diagramtex/kit';
 import TableWorkspace, { type TableWorkspaceModel } from '../TableWorkspace.svelte';
 import TablePanel, { type TablePanelModel } from '../TablePanel.svelte';
 import { t, message as msg, caption, onLocale, type Message } from '../../i18n';
@@ -11,7 +9,6 @@ import type { TableModel, TCell, Range, HAlign, BorderWhere, Rule } from '../../
 import { patchSvg } from '../svg-patch';
 import { labelBudget, laterPicture } from '../../domain/label-image';
 import { escapeHtml } from '../../core/html';
-import type { HintKind } from './hint-toast';
 // milliseconds of new cell pictures the preview makes a frame
 const PICTURE_MS = 10;
 // Table: a quick tool for one table, beside the files like Quick. Import (paste or drop CSV, TSV, Excel,
@@ -133,7 +130,7 @@ const PICTURE_MS = 10;
   function hint(text: string, ms = 1600, kind?: HintKind) { if (TD.app && TD.app.showHint) TD.app.showHint(text, ms, kind); }
 
   // ---------------------------------------------------------------- icons
-  // the toolbar's text glyphs (its drawn icons are the kit's: src/ui/kit/icons.ts)
+  // the toolbar's text glyphs (its drawn icons are the kit's: packages/kit/src/icons.ts)
   const I = {
     b: '<b class="tb-glyph">B</b>', i: '<i class="tb-glyph" style="font-family:Georgia,serif">I</i>', u: '<span class="tb-glyph" style="text-decoration:underline">U</span>', tt: '<span class="tb-glyph tb-mono">T</span>',
     num: '<span class="tb-glyph tb-mono" style="font-size:12px">.00</span>',

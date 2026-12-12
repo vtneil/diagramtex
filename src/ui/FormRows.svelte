@@ -5,7 +5,7 @@
   import Inline from './Inline.svelte';
   import FormRows from './FormRows.svelte';
   import PhysicsResults from './PhysicsResults.svelte';
-  import { Button, Help, Icon, Segmented, TextArea, type SegmentOption } from './kit';
+  import { Button, Help, Icon, Segmented, TextArea, type SegmentOption } from '@diagramtex/kit';
   let { rows }: { rows: FormRow[] } = $props();
   const uid = $props.id();
   // A switch row (forms.ts switchRow, editor-fields' segments()) is the kit's switch in the panel's track; with

@@ -15,10 +15,7 @@
   // and the ways out (copy, download), and a line under them. src/ui/services/quick.ts fills the field (.qk-edit:
   // a textarea, or one MathLive field), the preview (.qk-prev) and the message line, and handles the clicks and
   // changes by their data attributes (data-input, data-size, data-q, .qk-dpi, data-clear).
-  import Segmented from './kit/Segmented.svelte';
-  import Select from './kit/Select.svelte';
-  import Checkbox from './kit/Checkbox.svelte';
-  import Button from './kit/Button.svelte';
+  import { Segmented, Select, Checkbox, Button } from '@diagramtex/kit';
   let { model }: { model: QuickFormulaModel } = $props();
   const said = (q: string, label: string) => (model.copied === q ? model.copiedLabel : label);
 </script>

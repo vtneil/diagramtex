@@ -632,8 +632,6 @@ export const thai: Record<string, string> = {
   "editor.qc.help.range": "Wire {r1}–{r2}, step {c1}–{c2}",
   "editor.qc.help.rightClick": "คลิกขวา: wire และ step",
   "editor.qc.help.spacing": "ช่องว่าง: ระยะระหว่างแถว ขยายตามเนื้อหา · Wire ถึง wire: ระยะเท่ากันทุกเส้น",
-  "slider.value": "ค่าตัวเลื่อน",
-  "slider.editValue": "แก้ไขค่าตัวเลื่อน",
   "editor.qc.offsetX": "ระยะเลื่อน X",
   "editor.qc.offsetY": "ระยะเลื่อน Y",
   "editor.qc.labelAt": "ตำแหน่งป้าย",

@@ -1,11 +1,10 @@
-// A block editor's palette: the kit's Palette (src/ui/kit/Palette.svelte) drawn into the frame's empty `.cz-pal`.
+// A block editor's palette: the kit's Palette (packages/kit/src/Palette.svelte) drawn into the frame's empty `.cz-pal`.
 // The editor gives its categories as data each time they change (render), with the item waiting to be placed
 // (`armed`); the search, Esc, Enter (the first match, through onpick) and the empty result are the kit's. Item
 // clicks stay the editor's own (itemclick: false), since most place an item by pressing and dragging it: they
 // listen on `list`, as before, and find an item by its data-item (or the hooks in its `attrs`).
 import { mount, flushSync } from 'svelte';
-import Palette from '../ui/kit/Palette.svelte';
-import { filterPalette, type PaletteCategory } from '../ui/kit/palette';
+import { Palette, filterPalette, type PaletteCategory } from '@diagramtex/kit';
 import { caption, type Message } from '../i18n';
 
 export interface EditorPaletteOptions {
@@ -89,7 +88,7 @@ export function fitMini(svg: string, maxW: number, maxH: number, top: number): s
   const k = Math.min(top, maxW / vw, maxH / vh), r = (v: number) => Math.round(v * 100) / 100;
   const size = `width:${r(vw * k)}px;height:${r(vh * k)}px;`, fit = `data-fit="${maxW} ${maxH} ${top}"`;
   // the size joins a style the drawing already has (a second style attribute would be dropped, and its own with it);
-  // data-fit lets the palette fit it again once it has measured what it draws (src/ui/kit/fit-item.ts)
+  // data-fit lets the palette fit it again once it has measured what it draws (packages/kit/src/fit-item.ts)
   return svg.replace(/<svg\b[^>]*>/, (open) => (/\sstyle="/.test(open)
     ? open.replace(/\sstyle="/, ` ${fit} style="${size}`)
     : open.replace(/^<svg\b/, `<svg ${fit} style="${size}"`)));

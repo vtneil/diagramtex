@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { RestoreRowsModel } from './RestoreRows.svelte';
-  import type { SelectOption } from './kit';
+  import { type SelectOption, Button, Select, Spacer } from '@diagramtex/kit';
   /** One file's version history (saved versions and automatic copies), and how often and how many copies are kept. */
   export interface RecoveryChoice { label: string; aria: string; value: number; options: SelectOption[] }
   export interface RecoveryDialogModel { title: string; sub: string; list: RestoreRowsModel; every: RecoveryChoice; keep: RecoveryChoice; doneLabel: string;
@@ -12,7 +12,6 @@
   // that application/app.ts opens; its buttons are handled there by class (.bin-restore, .rec-name, .rec-open, .rec-del,
   // .rec-save, .rec-done), the two choices by name (every, keep).
   import RestoreRows from './RestoreRows.svelte';
-  import { Button, Select, Spacer } from './kit';
   let { model }: { model: RecoveryDialogModel } = $props();
 </script>
 <div class="tdd-box bin-box rec-box" role="dialog" aria-modal="true" aria-labelledby="recTitle">

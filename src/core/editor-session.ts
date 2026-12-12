@@ -1,7 +1,7 @@
 // Common code-editor history and save/discard lifecycle. Domain gestures and rendering stay local.
 import type { SourceSession } from './contracts';
 import { t } from '../i18n';
-import { openModal, closeModal } from '../ui/kit/modal';
+import { openModal, closeModal } from '@diagramtex/kit';
 interface HistoryHooks {
   state(): SourceSession;
   snapshot(): string;

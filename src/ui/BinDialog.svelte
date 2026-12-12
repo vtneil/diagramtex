@@ -8,7 +8,7 @@
   // the .td-dialog that application/app.ts opens; its buttons are handled there by class (.bin-restore, .bin-erase,
   // .bin-empty, .bin-done).
   import RestoreRows from './RestoreRows.svelte';
-  import { Button, Spacer } from './kit';
+  import { Button, Spacer } from '@diagramtex/kit';
   let { model }: { model: BinDialogModel } = $props();
 </script>
 <div class="tdd-box bin-box" role="dialog" aria-modal="true" aria-labelledby="binTitle">

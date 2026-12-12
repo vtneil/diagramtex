@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../i18n';
-  import { EditorFrame, IconButton, Separator } from '../kit';
+  import { EditorFrame, IconButton, Separator } from '@diagramtex/kit';
 </script>
 <EditorFrame name="km" act="ke" title={t("editor.km.title", "Karnaugh map", {}, $locale)} icon={`<svg viewBox="0 0 32 24"><path d="M6 4h20v16H6zM11 4v16M16 4v16M21 4v16M6 12h20"/><rect x="12.5" y="5.5" width="7" height="13" rx="2.5"/></svg>`} drawingClass="km-svg" drawingLabel={t("editor.km.title", "Karnaugh map", {}, $locale)}
   codeTitle={t("editor.km.lang", "karnaugh-map", {}, $locale)} codeLabel={t("editor.km.code", "karnaugh-map code", {}, $locale)} copyTitle={t("editor.km.copyCode", "Copy the Karnaugh map code", {}, $locale)}>

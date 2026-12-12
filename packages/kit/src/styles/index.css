@@ -1,0 +1,6 @@
+/* @diagramtex/kit's whole stylesheet: import it once, before the app's own CSS (import '@diagramtex/kit/styles.css').
+   Or take the parts: styles/fonts.css (the type, optional), styles/tokens.css (colours, sizes, radii, motion; light,
+   dark and Increase Contrast) and styles/kit.css (the components), in that order. */
+@import './fonts.css';
+@import './tokens.css';
+@import './kit.css';

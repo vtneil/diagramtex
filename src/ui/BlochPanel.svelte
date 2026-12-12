@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t, caption, message as msg, locale } from '../i18n';
-  import { liveValue } from './live-value';
-  import { Button, ColourButton, FormRow, Help, IconButton, NumberField, PanelSection, Segmented, Slider, TextArea, TexField } from './kit';
+  import { liveValue, Button, ColourButton, FormRow, Help, IconButton, NumberField, PanelSection, Segmented, Slider, TextArea, TexField } from '@diagramtex/kit';
   import type { BlochPanelModel } from './contracts';
   let { model }: { model: BlochPanelModel } = $props();
   const ballOptions = [['3d', msg('f3.shaded', 'Shaded')], ['circle', msg('bloch.outline', 'Outline')], ['none', msg('ui.none', 'None')]] as const;

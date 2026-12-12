@@ -1,6 +1,6 @@
 import { runtime as TD } from '../../runtime';
 import { t, message as msg } from '../../i18n';
-import { openTextPopup } from '../kit/text-popup.svelte';
+import { openTextPopup, configureKit } from '@diagramtex/kit';
 import { themeField, liftSuggestions } from './mathlive-theme';
 // Text input mode for the on-canvas editor: "LaTeX" (a plain text field, maths typed as $…$) or
 // "MathLive" (an interactive maths editor: fractions, roots, matrices are edited as they look).
@@ -195,7 +195,7 @@ import { themeField, liftSuggestions } from './mathlive-theme';
   }
 
   // ---------- label popup (the block editors' labels, Document maths, Table cells in MathLive) ----------
-  // The kit's TextPopup (src/ui/kit/TextPopup.svelte), floating in `host` (a positioned element): a LaTeX field or
+  // The kit's TextPopup (packages/kit/src/TextPopup.svelte), floating in `host` (a positioned element): a LaTeX field or
   // MathLive, whichever the Text input setting picks. Enter, Esc or clicking away finishes; it fades out.
   // opts: { text, math: the content is maths without $ (a quantikz gate), bare: a lone command such as
   //   \ket{0} is maths, placeholder and label (the empty field's hint, its name), at(): [x, y] in host pixels for the box's top centre, onInput(text), onDone() }
@@ -224,3 +224,5 @@ import { themeField, liftSuggestions } from './mathlive-theme';
     onChange(fn: any) { listeners.push(fn); },
   };
 })();
+// the kit's in-place text editor (TextPopup) uses MathLive through TD.input when it is the person's Text input setting
+configureKit({ mathInput: () => TD.input });

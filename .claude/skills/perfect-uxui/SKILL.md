@@ -137,7 +137,7 @@ small, but its hit area is at least 28px (Linear, Apple).
 - **Anything destructive turns red pen on hover**, everywhere: menus, block editors, the bin icon. The bin is
   one drawing everywhere (`M4 5.5h12M8 5.5V3.5h4v2M5.5 5.5l1 12h7l1-12`, 20-unit box).
 - Maths inside LaTeX source fields is `--mathpen` green (`src/ui/services/texhighlight.ts`).
-- Icons are monotone line icons (graphite, about 1.2–1.5px), one drawing per meaning from `src/ui/kit/icons.ts`. Show
+- Icons are monotone line icons (graphite, about 1.2–1.5px), one drawing per meaning from `packages/kit/src/icons.ts`. Show
   emphasis with filled vs outlined, never with colour. Add an icon only where it carries state or speeds up a scan
   (Linear: an icon beside every label is noise).
 - Selection is red pen (a 1px dashed box, 7.5px white squares as handles, a red-wash marquee).
@@ -208,7 +208,7 @@ small, but its hit area is at least 28px (Linear, Apple).
 Before writing a control, look for it here and in `references/building.md`. Build a new shared piece only when two
 places need it, and then replace the copies. Consistency comes from reuse (Apple: familiarity).
 
-- **Buttons and icons:** `Button`, `IconButton` and `Icon` from `src/ui/kit`. Shortcuts in a
+- **Buttons and icons:** `Button`, `IconButton` and `Icon` from `@diagramtex/kit` (`packages/kit`). Shortcuts in a
   title are written the Windows way (`Ctrl+Enter`); never build them from `isMac`. In Svelte, a key on its own
   is `<Kbd key="Ctrl+D" />`; in strings, `keyLabel()`.
 - **Panel forms:** build `FormPanelModel` sections with the helpers in `src/ui/forms.ts` (`section`, `row`,
@@ -223,15 +223,15 @@ places need it, and then replace the copies. Consistency comes from reuse (Apple
   field, which gets its text once and is never written again. Every input needs a name: `aria-label` or a
   linked `<label>`.
 - **Dropdowns:** `Select` from the kit in Svelte, for plain and drawn lists alike (dash, width presets, tips, shafts: built by
-  `drawnPicker` in app.ts); never a button that opens its own picker. Any `<select>` gets the custom menu from `src/ui/services/selectmenu.svelte.ts`; give
+  `drawnPicker` in app.ts); never a button that opens its own picker. Any `<select>` gets the custom menu from the kit's `services/selectmenu.svelte.ts` (started by `src/ui/services/selectmenu.ts`); give
   `Select` `pictures` (options' `svg` and `short`; a form row's `pictures`) for a grid of picture tiles, the kit's Tile as options. Don't build another, and never
   let a native menu show.
-- **Switches:** `Segmented` in Svelte (`.seg`, or `.seg-ctl` with `panel`), plus `src/ui/services/segthumb.ts` for the sliding knob (220ms, `--ease`, it slides under
+- **Switches:** `Segmented` in Svelte (`.seg`, or `.seg-ctl` with `panel`), plus the kit's `services/segthumb.ts` for the sliding knob (the app's own tracks named in `src/ui/services/segthumb.ts`) (220ms, `--ease`, it slides under
   reduced motion too). On/off flags that belong together share one `.seg.ze-flags` track (`many`) with no knob; the
   toggled one fades instead (200ms, from the same service). `Segmented` starts the service itself. A single
-  on/off setting is `Switch` (a checkbox with `role="switch"`). Alignment is `Segmented` with `class="seg-align"` and the registry's align icons (`ALIGN_ICON` in `src/ui/kit/icons.ts`).
-- **Colours:** always `ColourButton` (the `.cbtn` swatch + `.cval` name) + `TD.openColorPicker` (src/ui/ColorPicker.svelte in the kit
-  Popover; a grid of colour chips is the kit's `Swatches`); in LaTeX blocks,
+  on/off setting is `Switch` (a checkbox with `role="switch"`). Alignment is `Segmented` with `class="seg-align"` and the registry's align icons (`ALIGN_ICON` in `packages/kit/src/icons.ts`).
+- **Colours:** always `ColourButton` (the `.cbtn` swatch + `.cval` name) + `TD.openColorPicker` (src/ui/ColorPicker.svelte: the kit's `ColourPicker` plus the fill tabs, in the kit
+  Popover; another app calls the kit's `openColourPicker`; a grid of colour chips is the kit's `Swatches`); in LaTeX blocks,
   `TD.texColor` / `texColour()` so presets are written as xcolor names. Toolbar colour buttons are a
   `SplitButton` with `toolbar`, `icon="textColour"` or `"fillColour"` and `swatch` (the colour, which tints the icon's `.sw` bar). Never `<input type="color">` or a swatch dropdown.
 - **Sliders:** `Slider`: a native range with `accent-color: var(--ink)` and a `.slider-value` readout
@@ -249,7 +249,7 @@ places need it, and then replace the copies. Consistency comes from reuse (Apple
   `src/ui/services/table.ts`, `class: 'tb-ctx'`). The block editors' right-click
   menus are the kit's, through `src/editors/editor-menu.ts` (`openEditorMenu`, `menuRow`, and `inEditorMenu` as the
   first line of an editor's window keydown handler, so keys reach the menu); menu icons are kit names in
-  `src/ui/kit/icons.ts`. The main app's menus are the kit's too: the canvas, Layers, guide, file and folder menus
+  `packages/kit/src/icons.ts`. The main app's menus are the kit's too: the canvas, Layers, guide, file and folder menus
   build rows with `item()` and open with `placeCtx()` as `#ctxMenu` (`ctxAct` does a row's act); Quick asks for one
   with `TD.app.cmd.openMenu`. A menu that opens on hover passes `focus: false` and keeps itself open from the element
   `openContextMenu` returns (the draw-mode and sort menus). Don't build a `.ctx` by hand.
@@ -263,7 +263,7 @@ places need it, and then replace the copies. Consistency comes from reuse (Apple
   (`src/core/editor-session.ts`). Label editing in place uses `TD.input.popup` (a wrapper round the kit's `openTextPopup`, which is also the canvas's
   text editor), which follows the user's
   LaTeX or MathLive setting. Grid editors share the delete gutters (`TD.gridDel`) and the insert/delete
-  icons (`rowAbove` … `colDelete` in `src/ui/kit/icons.ts`).
+  icons (`rowAbove` … `colDelete` in `packages/kit/src/icons.ts`).
 - **Cursors:** standard CSS cursors (`*-resize`, `move`, `grab`). The hand (`pointer`) is for buttons and
   links only, never canvas handles.
 - **Block editor palettes** are the kit Palette, drawn from data: `editorPalette(root, …)` and `pal.render(categories)`
@@ -277,7 +277,7 @@ places need it, and then replace the copies. Consistency comes from reuse (Apple
 
 - **Esc closes the top layer and gives focus back to whatever opened it.** Nothing under it hears the Esc.
 - Menu rows use title-style capitals and show their shortcut. Rules separate groups. A submenu has a safe triangle
-  (`src/ui/kit/menu-aim.ts`), so moving the pointer diagonally doesn't close it (Linear).
+  (`packages/kit/src/menu-aim.ts`), so moving the pointer diagonally doesn't close it (Linear).
 - Popovers open 6px from their control, stay 8px inside the window, and use 4, 8 or 12px padding with a corner 8px
   larger. A press outside closes them.
 - Don't use a modal for a job a popover can do (Linear). Show one dialog at a time. A modal has an obvious way out and

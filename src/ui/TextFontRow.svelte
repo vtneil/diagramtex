@@ -4,7 +4,7 @@
   // panel's owner.
   import { t, locale } from '../i18n';
   import { DOC_FONTS, docFont, docFontOption } from '../core/doc-fonts';
-  import { FormRow, Help, Select } from './kit';
+  import { FormRow, Help, Select } from '@diagramtex/kit';
   let { value, attrs }: { /** the file's own (page.family); none: Computer Modern */ value?: string; attrs: Record<string, string> } = $props();
   let font = $derived(docFont(value));
   // Latin Modern is Computer Modern's design with each accented letter a glyph of its own (pdfLaTeX: T1, lmodern)

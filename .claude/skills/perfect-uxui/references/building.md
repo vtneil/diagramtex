@@ -11,7 +11,8 @@ build are in `../SKILL.md`; this file says where things live and how they fit to
   `src/register-blocks.ts`. Styles load in this order: `public/css/tokens.css` (every token, light, dark and
   Increase Contrast), `kit.css` (the kit's controls), `style.css` (areas), then one file for each large area
   (`table.css`, `kmap.css`, `bytefield.css`, `language-menu.css`).
-- **The interface kit** (`src/ui/kit`, imported from `'../kit'`) holds the app's controls as Svelte components:
+- **The interface kit** (`packages/kit/src`, the `@diagramtex/kit` package, imported from `'@diagramtex/kit'`) holds the app's controls as Svelte components
+  (and, for other apps too, its own styles, Thai captions and a README listing every piece; the app builds it from source):
   `Icon` (a named icon from `icons.ts`; `iconSvg(name)` gives the same markup to string-building code),
   `Button` (`variant` default / `primary` / `flat`, `size` `sm`, `danger`, optional leading `icon`), `IconButton`
   (icon only, `title` required, `flat` by default), `Segmented` (a switch: `options`, `many` for toggles, `panel`
@@ -61,7 +62,7 @@ build are in `../SKILL.md`; this file says where things live and how they fit to
     summary, code, warnings and actions); scientific objects use `FormPanel`; a block that needs more gets
     its own `*Panel.svelte`.
   - `src/editors/<x>editor.ts` with `src/ui/editors/<X>editorFrame.svelte`: the overlay editor. The frame
-    is one `<EditorFrame …>` (`src/ui/kit/EditorFrame.svelte`) mounted once with `mountFrame`
+    is one `<EditorFrame …>` (`packages/kit/src/EditorFrame.svelte`) mounted once with `mountFrame`
     (`src/ui/mount-frame.ts`): its name, `data-<act>` prefix, title, icon, captions (`t(…, $locale)`) and a
     `tools` snippet of `IconButton`s and `Separator`s. The controller fills it, finding its parts by class.
 - **Every block editor has the same layout,** EditorFrame's: `.modal-box.cz-box` with a `.modal-head` (icon,

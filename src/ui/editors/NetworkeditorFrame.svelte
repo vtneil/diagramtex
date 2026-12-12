@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../i18n';
-  import { EditorFrame, IconButton, Separator } from '../kit';
+  import { EditorFrame, IconButton, Separator } from '@diagramtex/kit';
 </script>
 <EditorFrame name="network" act="ne" title={t("ui.network", "Network", {}, $locale)} icon={`<svg viewBox="0 0 32 24"><path d="M8 7l14-2M8 7l4 11M22 5l-10 13M22 5l5 12M12 18l15-1"/><circle cx="8" cy="7" r="2.6" class="a1"/><circle cx="22" cy="5" r="2.6" class="a1"/><circle cx="12" cy="18" r="2.6" class="a1"/><circle cx="27" cy="17" r="2.6" class="a1"/></svg>`} drawingClass="network-svg" drawingLabel={t("ui.network", "Network", {}, $locale)}
   codeTitle={t("ui.tikz.network", "tikz-network", {}, $locale)} codeLabel={t("ui.tikz.network.code", "tikz-network code", {}, $locale)} copyTitle={t("ui.copy.the.tikz.code", "Copy the TikZ code", {}, $locale)}>

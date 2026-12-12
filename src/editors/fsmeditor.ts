@@ -5,7 +5,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, actionRow, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import FsmeditorFrame from '../ui/editors/FsmeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { patchSvg } from '../ui/svg-patch';
 import { runtime as TD } from '../runtime';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -519,7 +519,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && (E.hover || E.knobAt)) { E.hover = null; E.knobAt = null; draw(); } });
 
   // right-click: the state's or transition's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { label: 'edit', del: 'delete', straight: 'straight', rev: 'reverse', left: 'bendLeft', right: 'bendRight', initial: 'stateInitial', accepting: 'stateAccepting', loop: 'loop', swap: 'swapLabel' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /^(sdel|edel)$/.test(act) });
   const closeMenu = closeEditorMenu;

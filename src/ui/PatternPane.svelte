@@ -3,10 +3,7 @@
   // the preset colours. `value` is the pattern (src/domain/fills.ts); `onset(v)` gives a new one.
   import { runtime as TD } from '../runtime';
   import { t, locale } from '../i18n';
-  import Button from './kit/Button.svelte';
-  import Swatches from './kit/Swatches.svelte';
-  import TextField from './kit/TextField.svelte';
-  import NumberField from './kit/NumberField.svelte';
+  import { Button, Swatches, TextField, NumberField } from '@diagramtex/kit';
   import { patternName } from '../domain/fill-names';
   let { value, onset }: { value: any; onset: (v: any, final: boolean) => void } = $props();
   const F = TD.fillPanes, r2 = TD.util.r2;

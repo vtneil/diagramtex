@@ -15,10 +15,17 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "customConditions": [
+      "diagramtex-source"
+    ]
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.svelte"
+    "src/**/*.svelte",
+    "packages/kit/src/**/*.ts",
+    "packages/kit/src/**/*.svelte",
+    "packages/kit/catalog/**/*.ts",
+    "packages/kit/catalog/**/*.svelte"
   ]
 }

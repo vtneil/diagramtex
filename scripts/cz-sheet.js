@@ -18,7 +18,7 @@ vm.createContext(sandbox);
 const esbuild = require('esbuild');
 const imports = [path.join(__dirname, '../src/domain/czcore.ts'), ...files.map(f => path.resolve(f))];
 const compiled = esbuild.buildSync({ stdin: { contents: imports.map(f => 'import ' + JSON.stringify(f) + ';').join('\n'), resolveDir: __dirname },
-  bundle: true, write: false, format: 'iife', platform: 'browser' });
+  bundle: true, write: false, format: 'iife', platform: 'browser', conditions: ['diagramtex-source'] });
 vm.runInContext(compiled.outputFiles[0].text, sandbox);
 const CZ = window.TD.CZ;
 const keys = CZ.order.filter((k) => !cat || CZ.parts[k].cat === cat);

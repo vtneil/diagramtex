@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../i18n';
-  import { EditorFrame, IconButton, Separator } from '../kit';
+  import { EditorFrame, IconButton, Separator } from '@diagramtex/kit';
 </script>
 <EditorFrame name="phy" act="pe" title={t("ui.physics.figure", "Physics figure", {}, $locale)} icon={`<svg viewBox="0 0 32 24"><path d="M3 12h26"/><path d="M14 3c2.2 3 2.2 15 0 18M14 3c-2.2 3-2.2 15 0 18"/><path d="M4 6l10 6 12 6" class="c1"/></svg>`} drawingClass="phy-svg" drawingLabel={t("ui.physics.figure", "Physics figure", {}, $locale)}
   codeTitle={t("ui.source", "Source", {}, $locale)} codeLabel={t("ui.physics.source", "Physics source", {}, $locale)} copyTitle={t("ui.copy.this.source.diagramtex.s.own.syntax.not.latex", "Copy source (DiagramTeX syntax, not LaTeX)", {}, $locale)} codeNote={t("ui.diagramtex.s.own.syntax.not.latex.it.won.t.compile.on.its.own.the.latex.comes.fr", "DiagramTeX syntax, not LaTeX · For LaTeX, use Export or Copy TikZ Code", {}, $locale)}>

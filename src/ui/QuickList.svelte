@@ -21,9 +21,7 @@
   // Quick's list, a list box like the file list: the open view is the selected row. The drafts are ListRows (a dot,
   // the name, delete on hover, renamed in place); the other rows switch the view. Clicks, keys, double-clicks and the right-click menu stay with quick.ts, which finds
   // rows by data-view / data-new / data-hist.
-  import ListRow from './kit/ListRow.svelte';
-  import Icon from './kit/Icon.svelte';
-  import IconButton from './kit/IconButton.svelte';
+  import { ListRow, Icon, IconButton } from '@diagramtex/kit';
   let { model }: { model: QuickListModel } = $props();
 </script>
 <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role (a row that switches the view: quick.ts takes its Enter and Space) -->

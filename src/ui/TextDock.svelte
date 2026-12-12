@@ -14,8 +14,7 @@
   import { cubicOut } from 'svelte/easing';
   import { runtime as TD } from '../runtime';
   import { locale, t } from '../i18n';
-  import { Button, IconButton, Separator, Spacer, keyLabel, openContextMenu, type MenuEntry } from './kit';
-  import { texFormatKey, applyTexFormat } from './tex-format';
+  import { Button, IconButton, Separator, Spacer, keyLabel, openContextMenu, type MenuEntry, texFormatKey, applyTexFormat } from '@diagramtex/kit';
   import { TEX_GLYPHS } from './tex-glyphs';
   import { envLayout, logicalLinesAt, unendedEnv, ONE_LINE_ENV } from '../core/tex-envs';
 

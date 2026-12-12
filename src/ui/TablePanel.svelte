@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { SelectOption } from './kit/Select.svelte';
+  import { type SelectOption, type IconName, PanelSection, FormRow, Select, NumberField, TextField, Checkbox, Segmented, ColourButton, Help, Kbd } from '@diagramtex/kit';
   /** A column's siunitx settings (Align decimals on). */
   export interface TableNumModel {
     round: 'none' | 'sig' | 'dp'; prec: number | null;
@@ -33,17 +33,6 @@
   // fields by their hooks: data-p on a field (change and input), data-seg and data-v on a switch, data-color on a
   // colour. Re-drawn in place after every change, so a field being typed in keeps its text and caret.
   import { t, locale } from '../i18n';
-  import type { IconName } from './kit/icons';
-  import PanelSection from './kit/PanelSection.svelte';
-  import FormRow from './kit/FormRow.svelte';
-  import Select from './kit/Select.svelte';
-  import NumberField from './kit/NumberField.svelte';
-  import TextField from './kit/TextField.svelte';
-  import Checkbox from './kit/Checkbox.svelte';
-  import Segmented from './kit/Segmented.svelte';
-  import ColourButton from './kit/ColourButton.svelte';
-  import Help from './kit/Help.svelte';
-  import Kbd from './kit/Kbd.svelte';
   let { model: m }: { model: TablePanelModel } = $props();
   /** a switch's options: [value, label, tooltip?, drawing?] */
   const opts = (cur: string, list: [string, string, string?, IconName?][]) => list.map(([v, label, title, icon]) => ({ label: icon ? undefined : label, icon, name: icon ? title : undefined, title, on: v === cur, attrs: { 'data-v': v } }));

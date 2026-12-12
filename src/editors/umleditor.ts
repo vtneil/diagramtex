@@ -4,7 +4,7 @@ import { section, row } from '../ui/forms';
 import { field, numField, segments, note, texColour } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import UmleditorFrame from '../ui/editors/UmleditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -610,7 +610,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   svg.addEventListener('pointerleave', () => { if (E && !E.drag && (E.hover || E.knobAt != null)) { E.hover = null; E.knobAt = null; draw(); } });
 
   // right-click: the element's actions
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { rename: 'edit', attr: 'umlAttributes', op: 'umlOperations', fit: 'fitWidth', del: 'delete', rev: 'reverse', line: 'straight', tri: 'arrowTriangle', dia: 'arrowDiamond' };
   // `on`: the current choice of a pick-one group, ticked
   const mItem = (act: string, label: string, icon: string, key?: string, on?: boolean) => menuRow(act, label, MI[icon], key, { danger: /^(ndel|ldel)$/.test(act), checked: on });

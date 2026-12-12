@@ -10,7 +10,7 @@
   // I'm All Good, Previous and Next. The card keeps one size and its buttons keep their places from step to step
   // (a button that isn't shown keeps its room).
   import { t, locale } from '../i18n';
-  import Button from './kit/Button.svelte';
+  import { Button } from '@diagramtex/kit';
   let { model: m }: { model: TourModel } = $props();
   const s = $derived(m.steps[m.i]);
   const last = $derived(m.i === m.steps.length - 1);

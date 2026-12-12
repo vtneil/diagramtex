@@ -1,19 +1,7 @@
 <script lang="ts">
   import GridStyleButtons from './GridStyleButtons.svelte';
-  import Flyout from './kit/Flyout.svelte';
-  import SplitButton from './kit/SplitButton.svelte';
-  import Tile from './kit/Tile.svelte';
-  import TileGrid from './kit/TileGrid.svelte';
-  import Button from './kit/Button.svelte';
-  import IconButton from './kit/IconButton.svelte';
-  import Select from './kit/Select.svelte';
-  import Checkbox from './kit/Checkbox.svelte';
-  import Segmented from './kit/Segmented.svelte';
-  import Spacer from './kit/Spacer.svelte';
-  import Icon from './kit/Icon.svelte';
-  import EmptyState from './kit/EmptyState.svelte';
+  import { Flyout, SplitButton, Tile, TileGrid, Button, IconButton, Select, Checkbox, Segmented, Spacer, Icon, EmptyState, isMac } from '@diagramtex/kit';
   import { onMount } from 'svelte';
-  import { isMac } from './kit/keys';
   import { t, caption, message, locale, setLocale, rich, type Message } from '../i18n';
 
   let modeSelectorsExpanded = $state(false);

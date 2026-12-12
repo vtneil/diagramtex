@@ -2,7 +2,7 @@
   import { t, caption, locale, type Message } from '../i18n';
   import MathFontRow from './MathFontRow.svelte';
   import TextFontRow from './TextFontRow.svelte';
-  import { Button, FormRow, Help, IconButton, NumberField, PanelSection, Segmented, Select, type IconName } from './kit';
+  import { Button, FormRow, Help, IconButton, NumberField, PanelSection, Segmented, Select, type IconName } from '@diagramtex/kit';
   export interface Model {
     paper: string; paperName: string; widthCm: number; heightCm: number; width: number; height: number; rawWidthCm: number; rawHeightCm: number; orient: string;
     mt: number; ml: number; family?: string; mathFont?: string; current: number; papers: { key: string; name: string | Message }[];

@@ -36,7 +36,7 @@ T.test('menus: heading for an open submenu across the next row keeps it open; le
     T.ok(!b.classList.contains('open'), 'the row crossed on the way opens nothing');
     ptr('pointermove', document, (x + edge) / 2, y + 2);
     T.ok(a.classList.contains('open'), 'still on the way: still open');
-    // away from the submenu as src/ui/kit/menu-aim.ts sees it (the side it opens on, from where the pointer left the row):
+    // away from the submenu as packages/kit/src/menu-aim.ts sees it (the side it opens on, from where the pointer left the row):
     // where the window is cramped the submenu may overlap the menu, and the row's own edges would say the other side
     const sr = a.querySelector(':scope > .sub').getBoundingClientRect(), away = sr.left >= x ? x - 40 : x + 40;
     ptr('pointermove', document, away, y + 30);

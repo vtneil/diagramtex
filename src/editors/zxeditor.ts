@@ -6,7 +6,7 @@ import { section, row, switchRow } from '../ui/forms';
 import { field, numField, segments, note, actionRow } from '../ui/editor-fields';
 import FormPanel from '../ui/FormPanel.svelte';
 import ZxeditorFrame from '../ui/editors/ZxeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
 import { editorPalette, fitMini } from './editor-palette.svelte';
@@ -561,7 +561,7 @@ import { keepComments } from './keep-comments';
   }
 
   // right-click: rows and columns around the cell (or range) under the pointer; on a wire, the wire
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { above: 'rowAbove', below: 'rowBelow', before: 'colBefore', after: 'colAfter', rowdel: 'rowDelete', coldel: 'colDelete', edit: 'edit', duplicate: 'duplicate', clear: 'clear', del: 'delete', loop: 'loop' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /^(rowdel|coldel|delete|wiredel)$/.test(act) });
   const closeMenu = closeEditorMenu;

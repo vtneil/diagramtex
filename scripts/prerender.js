@@ -7,7 +7,8 @@ const { compile } = require('svelte/compiler');
 async function renderIndex() {
   const filename = path.resolve(__dirname, '../src/ui/AppShell.svelte');
   const source = compile(fs.readFileSync(filename, 'utf8'), { filename, generate: 'server', preserveWhitespace: true }).js.code;
-  const result = await esbuild.build({ stdin: { contents: source, resolveDir: path.dirname(filename) }, bundle: true, platform: 'node', format: 'cjs', write: false,
+  // the interface kit (@diagramtex/kit) from its sources, as scripts/compile.js takes it
+  const result = await esbuild.build({ stdin: { contents: source, resolveDir: path.dirname(filename) }, bundle: true, platform: 'node', format: 'cjs', write: false, conditions: ['diagramtex-source'],
     plugins: [{ name: 'svelte-server', setup(build) {
       build.onLoad({ filter: /\.svelte$/ }, ({ path: filename }) => ({
         contents: compile(fs.readFileSync(filename, 'utf8'), { filename, generate: 'server', preserveWhitespace: true }).js.code,

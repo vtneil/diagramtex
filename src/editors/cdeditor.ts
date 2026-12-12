@@ -6,10 +6,9 @@ import { row, switchRow, section } from '../ui/forms';
 import type { FormRow, FormSection } from '../ui/forms';
 import { field, numField, note } from '../ui/editor-fields';
 import CdeditorFrame from '../ui/editors/CdeditorFrame.svelte';
-import { mountFrame } from '../ui/mount-frame';
+import { mountFrame, paintColourButton } from '@diagramtex/kit';
 import { runtime as TD } from '../runtime';
 import { patchSvg } from '../ui/svg-patch';
-import { paintColourButton } from '../ui/kit/paint-colour';
 import { editorPalette, fitMini } from './editor-palette.svelte';
 import { openEditorMenu, closeEditorMenu, menuRow, type MenuEntry, type IconName } from './editor-menu';
 import { editorKeys } from './editor-keys';
@@ -608,7 +607,7 @@ import { keepComments } from './keep-comments';
   }
 
   // right-click: rows and columns around the cell (or range) under the pointer; on an arrow, the arrow
-  // the menu rows' icons (src/ui/kit/icons.ts)
+  // the menu rows' icons (packages/kit/src/icons.ts)
   const MI: Record<string, IconName> = { above: 'rowAbove', below: 'rowBelow', before: 'colBefore', after: 'colAfter', rowdel: 'rowDelete', coldel: 'colDelete', clear: 'clear', del: 'delete', rev: 'reverse', edit: 'edit' };
   const mItem = (act: string, label: string, icon: string, key?: string) => menuRow(act, label, MI[icon], key, { danger: /^(rowdel|coldel|delete|arrowdel)$/.test(act) });
   const closeMenu = closeEditorMenu;

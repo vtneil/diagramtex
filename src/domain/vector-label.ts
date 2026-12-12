@@ -13,7 +13,7 @@ let fontMetrics: CanvasRenderingContext2D | null | undefined;
 // text began a line after a space, and the text was drawn there, over that line. Should the marker move a break, the
 // first character moves with it, and the baseline is taken back by how far that character moved.
 const NO_WRAP = typeof CSS !== 'undefined' && CSS.supports('text-wrap-mode', 'nowrap');
-// Intl.Segmenter is newer than this project's TypeScript library (as in src/ui/kit/fit-item.ts)
+// Intl.Segmenter is newer than this project's TypeScript library (as in packages/kit/src/fit-item.ts)
 type Graphemes = { segment(text: string): Iterable<{ segment: string }> };
 const Segmenter = typeof Intl !== 'undefined' ? (Intl as unknown as { Segmenter?: new (lang?: string, o?: { granularity: 'grapheme' }) => Graphemes }).Segmenter : undefined;
 const graphemes = Segmenter ? new Segmenter(undefined, { granularity: 'grapheme' }) : null;

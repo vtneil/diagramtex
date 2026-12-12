@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, locale } from '../../i18n';
-  import { EditorFrame, IconButton, Separator } from '../kit';
+  import { EditorFrame, IconButton, Separator } from '@diagramtex/kit';
 </script>
 <EditorFrame name="ft" act="fe" title={t("ui.tree", "Tree", {}, $locale)} icon={`<svg viewBox="0 0 32 24"><rect x="12" y="2" width="8" height="6" class="a1"/><path d="M16 8v3M7 11h18M7 11v3M25 11v3M16 11v3"/><rect x="4" y="14" width="6" height="6"/><rect x="13" y="14" width="6" height="6"/><rect x="22" y="14" width="6" height="6"/></svg>`} drawingClass="fe-svg" drawingLabel={t("ui.tree", "Tree", {}, $locale)}
   codeTitle={t("ui.forest", "forest", {}, $locale)} codeLabel={t("ui.forest.code", "forest code", {}, $locale)} copyTitle={t("ui.copy.the.forest.code", "Copy the forest code", {}, $locale)}>
