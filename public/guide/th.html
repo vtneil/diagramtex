@@ -282,8 +282,8 @@
         <div class="shots">
           <figure><img src="img/th/fly-lines.webp" width="677" height="528" alt="แถบเครื่องมือที่เปิดเมนูเส้น มีเส้นตรง ลูกศร เส้นเชื่อม เส้นเบซิเยร์ และเครื่องมือเส้นอิสระ" loading="lazy"><figcaption><b>1.</b> วางเมาส์บนปุ่มที่มีสามเหลี่ยมตรงมุมเพื่อเปิดเมนู</figcaption></figure>
           <figure><img src="img/th/maths-dock.webp" width="1520" height="808" alt="ตัวแก้ไข LaTeX ใต้พื้นที่วาด มีต้นฉบับของอินทิกรัลทางซ้ายและผลที่แสดงทางขวา" loading="lazy"><figcaption><b>2.</b> ดับเบิลคลิกข้อความเพื่อแก้ LaTeX</figcaption></figure>
-          <figure><img src="img/th/latex.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX บนพื้นที่วาด มีรูป TikZ และบรรทัดแรกระบุแพ็กเกจ" loading="lazy"><figcaption><b>3.</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>: โค้ด พร้อมแพ็กเกจในบรรทัดแรก</figcaption></figure>
-          <figure><img src="img/th/compile.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX มีโค้ดทางซ้ายและ PDF ของแผนภาพลูกตุ้มทางขวา" loading="lazy"><figcaption><b>4.</b> <b>คอมไพล์</b> ตรวจด้วย pdfLaTeX ในเบราว์เซอร์</figcaption></figure>
+          <figure><img src="img/th/latex.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX ที่ภาพ TikZ: ตัวเลือก figure ทางซ้าย หน้า A4 แสดงตำแหน่งของลูกตุ้ม และโค้ดที่บรรทัดแรกระบุแพ็กเกจ" loading="lazy"><figcaption><b>3.</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>: โค้ด พร้อมแพ็กเกจในบรรทัดแรก</figcaption></figure>
+          <figure><img src="img/th/compile.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX หลังคอมไพล์: ตัวเลือก figure หน้า A4 และโค้ดที่มี PDF ของแผนภาพลูกตุ้มอยู่ด้านล่าง" loading="lazy"><figcaption><b>4.</b> <b>คอมไพล์</b> ตรวจด้วย pdfLaTeX ในเบราว์เซอร์</figcaption></figure>
         </div>
         <ul class="how">
           <li><b>เรียนจากตัวอย่าง:</b> เปิดไฟล์ต้อนรับแล้วดับเบิลคลิกวัตถุใดก็ได้เพื่อดูวิธีสร้าง</li>
@@ -514,7 +514,7 @@
           <li><b>เพิ่มโหนด:</b> ดับเบิลคลิกกริด หรือลากจากแถบซ้าย</li>
           <li><b>เพิ่มเส้นเชื่อม:</b> ลากจุดจับสีน้ำเงินของโหนดไปยังอีกโหนด (ลากกลับมาที่ตัวเองเพื่อทำวง)</li>
           <li><b>วางกราฟจากข้อความ:</b> วางเมทริกซ์ประชิด รายการเส้นเชื่อม DOT, Mermaid หรือ JSON หรือเริ่มจาก K₅ ปีเตอร์เซน ต้นไม้ หรือกริด</li>
-          <li><b>จัดให้เรียบร้อย:</b> <b>กระจายออก</b> <b>เป็นวงกลม</b> <b>เป็นชั้น</b> หรือ <b>บนกริด</b> ในแผง</li>
+          <li><b>จัดให้เรียบร้อย:</b> <b>กระจายออก</b> (โหนดที่เชื่อมกันห่างกันหนึ่งช่วง เส้นตัดกันน้อย ส่วนที่แยกกันวางเคียงกัน) <b>เป็นวงกลม</b> <b>เป็นชั้น</b> หรือ <b>บนกริด</b> ในแผง</li>
         </ul>
         </div></details>
 
@@ -703,18 +703,19 @@
       <section id="export">
         <h2>การส่งออก LaTeX</h2>
         <div class="shots">
-          <figure><img src="img/th/compile.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX หลังคอมไพล์: โค้ดทางซ้ายและ PDF ทางขวา" loading="lazy"><figcaption><b>คอมไพล์</b> แสดง PDF ข้างโค้ด</figcaption></figure>
+          <figure><img src="img/th/compile.webp" width="1520" height="950" alt="หน้าต่างโค้ด LaTeX หลังคอมไพล์: ตัวเลือก figure หน้า A4 และโค้ดที่มี PDF อยู่ด้านล่าง" loading="lazy"><figcaption><b>คอมไพล์</b> แสดง PDF คู่กับโค้ด</figcaption></figure>
           <figure><img src="img/th/export.webp" width="1520" height="1013" alt="หน้าต่างส่งออกเหนือกราฟที่เลือก: PNG, SVG, PDF และหน้าเว็บ ความละเอียด พื้นหลังโปร่งใส และปุ่มดาวน์โหลด" loading="lazy"><figcaption><b>ส่งออก</b>: PNG, SVG, PDF หรือหน้าเว็บ</figcaption></figure>
         </div>
         <ul class="how">
-          <li><b>คัดลอก TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd> แล้ว <b>คัดลอก</b> เลือกเป็นส่วนของโค้ดหรือเอกสาร <code>standalone</code> ทั้งหมดหรือเฉพาะที่เลือก</li>
-          <li><b>คัดลอกเฉพาะบางวัตถุ:</b> เลือก คลิกขวา แล้ว <b>คัดลอกโค้ด TikZ</b></li>
+          <li><b>คัดลอก TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd> แล้ว <b>คัดลอก</b> เลือกเป็นภาพ TikZ หรือเอกสาร <code>standalone</code> ทั้งหมดหรือเฉพาะที่เลือก สำหรับแผนภาพ <b>ภาพ TikZ</b> มีตัวเลือกและหน้า A4 เดียวกับ <b>ส่งออกเป็นโค้ด TikZ…</b> (ด้านล่าง)</li>
+          <li><b>ใส่บางวัตถุลงในบทความ:</b> เลือก คลิกขวา แล้ว <b>ส่งออกเป็นโค้ด TikZ…</b> เลือก TikZ ล้วนหรือ figure ขนาด (ตามที่วาด ย่อขยาย หรือกำหนดความกว้างหรือความสูง เช่น 80% ของ <code>\textwidth</code>) ตำแหน่งที่ลอย คำบรรยาย และ label หน้า A4 แสดงตำแหน่งที่ LaTeX จะวางและเตือนเมื่อกว้างเกินไป <kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> เพื่อคัดลอก</li>
           <li><b>ตรวจว่าคอมไพล์ได้:</b> ในหน้าต่าง LaTeX คลิก <b>คอมไพล์</b> (เลือก pdfLaTeX หรือ XeLaTeX) ข้อผิดพลาดจะแสดงที่บรรทัด</li>
           <li><b>บันทึกเป็นรูป:</b> <b>ส่งออก</b>: PNG ทุก DPI (พื้นหลังโปร่งใสได้) SVG หรือ PDF</li>
           <li><b>พิมพ์หรือทำ PDF:</b> <kbd class="mod">Ctrl</kbd><kbd>P</kbd> แล้วเลือกบันทึกเป็น PDF</li>
           <li><b>ได้ไฟล์สำหรับ Overleaf:</b> ในหน้าต่าง LaTeX คลิก <b>ดาวน์โหลด .zip</b> (ไฟล์ <code>.tex</code> และรูปที่ใช้)</li>
           <li><b>ส่งออกไปโฟลเดอร์บทความทุกครั้ง:</b> <b>บันทึกไปที่</b> ในหน้าต่างส่งออก (Chrome, Edge) เลือกโฟลเดอร์ครั้งเดียว</li>
         </ul>
+        <figure><img src="img/th/tikz-export.webp" width="1520" height="950" alt="ส่งออกเป็นโค้ด TikZ ของลูกตุ้ม: ตัวเลือกทางซ้ายตั้งเป็น Figure กว้าง 100% ของ textwidth บนสุดของหน้า และมีคำบรรยาย ตรงกลางเป็นหน้า A4 ที่มี figure อยู่บนสุดเหนือบรรทัดข้อความ ทางขวาเป็นโค้ด LaTeX ที่จบด้วยคำบรรยายและ label" loading="lazy"><figcaption><b>ส่งออกเป็นโค้ด TikZ…</b>: หน้ากระดาษแสดงตำแหน่งของ figure</figcaption></figure>
         <p>บรรทัดแรกของโค้ดระบุแพ็กเกจที่ต้องโหลด เช่น</p>
 <pre><code>% Requires: \usepackage{tikz} \usetikzlibrary{arrows.meta}
 \begin{tikzpicture}[x=1cm, y=1cm]

@@ -1,5 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { layoutCache, srcKey } from './layout-cache';
+import { spread } from './spread';
 import { halfH, lift, close, split, skip, stripComments, shown, lines, kv, unbrace, num, polyline, bezAt, bezTan, ptsD } from './automata';
 // Networks written with the tikz-network package (tikz-network.sty, J. Hackl). The source is the object: a
 // tikzpicture of \Vertex, \Edge, \Text and \Plane commands, the \Set… commands that restyle them, Layer
@@ -973,8 +974,8 @@ TD.TYPES.network = {
 };
 
 // ---------------------------------------------------------------- automatic layout
-// On a circle (in the order the vertices come), or spring-embedded (Fruchterman–Reingold from the circle: joined
-// vertices pull together, all push apart). Vertices from data files and those on layers keep their places.
+// On a circle (in the order the vertices come), or spread out by the edges (stress majorization, src/domain/spread.ts:
+// joined vertices a step apart, the rest as far as their paths say). Vertices from data files and those on layers keep their places.
 function autoLayout(M: any, mode = 'circle', step = 2) {
   const V = M.items.filter((it: any) => it.k === 'v' && !getOpt(it.o, 'layer'));
   const n = V.length;
@@ -984,25 +985,11 @@ function autoLayout(M: any, mode = 'circle', step = 2) {
   for (const it of M.items) if (it.k === 'e' && it.a !== it.b && idx.has(it.a) && idx.has(it.b)) E.push([idx.get(it.a) as number, idx.get(it.b) as number]);
   const R = n === 1 ? 0 : Math.max(step * 0.75, (step * n) / (2 * Math.PI));
   let P = V.map((_: any, i: number) => [R * Math.cos(Math.PI / 2 - (2 * Math.PI * i) / n), R * Math.sin(Math.PI / 2 - (2 * Math.PI * i) / n)]);
-  if (mode === 'spring' && n > 2) {
-    const kk = step, iters = 300;
-    for (let it = 0; it < iters; it++) {
-      const T = (step * (1 - it / iters)) / 2, D = P.map(() => [0, 0]);
-      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-        let dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], d = Math.hypot(dx, dy);
-        if (d < 1e-6) { dx = 0.01 * (i - j); dy = 0.01; d = Math.hypot(dx, dy); }
-        const f = (kk * kk) / d;
-        D[i][0] += (dx / d) * f; D[i][1] += (dy / d) * f; D[j][0] -= (dx / d) * f; D[j][1] -= (dy / d) * f;
-      }
-      for (const [a, b] of E) {
-        const dx = P[a][0] - P[b][0], dy = P[a][1] - P[b][1], d = Math.hypot(dx, dy) || 1e-6, f = (d * d) / kk;
-        D[a][0] -= (dx / d) * f; D[a][1] -= (dy / d) * f; D[b][0] += (dx / d) * f; D[b][1] += (dy / d) * f;
-      }
-      P = P.map((p: number[], i: number) => { const d = Math.hypot(D[i][0], D[i][1]) || 1, m = Math.min(d, T); return [p[0] + (D[i][0] / d) * m, p[1] + (D[i][1] / d) * m]; });
-    }
-    // centred on the origin
-    const cx = P.reduce((a: number, p: number[]) => a + p[0], 0) / n, cy = P.reduce((a: number, p: number[]) => a + p[1], 0) / n;
-    P = P.map((p: number[]) => [p[0] - cx, p[1] - cy]);
+  // spread out by the edges (src/domain/spread.ts), directed edges running rightwards and down
+  if (mode === 'spring' && n > 1) {
+    const dir = M.items.filter((it: any) => it.k === 'e' && it.a !== it.b && idx.has(it.a) && idx.has(it.b) && flag(it.o, 'Direct'))
+      .map((it: any) => [idx.get(it.a), idx.get(it.b)] as [number, number]);
+    P = spread(n, E, { step, directed: dir, size: () => [0.6 + step * 0.2, 0.6 + step * 0.2] });
   }
   const q = (v: number) => Math.round(v * 20) / 20;
   V.forEach((v: any, i: number) => { v.o = setOpt(setOpt(v.o, 'x', num(q(P[i][0]))), 'y', num(q(P[i][1]))); });

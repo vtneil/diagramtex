@@ -449,7 +449,7 @@
         <Button id="tikzCopy" variant="primary">{t("ui.copy", "Copy", {}, $locale)}</Button>
         <IconButton id="modalClose" icon="close" title={t("ui.close", "Close", {}, $locale)} />
       </div>
-      <div id="tikzBody"><div id="tikzOut" class="codeview" tabindex="0" role="textbox" aria-readonly="true" aria-multiline="true" aria-label={t("ui.latex.code", "LaTeX code", {}, $locale)}></div>
+      <div id="tikzBody"><div id="tikzFig" hidden></div><div id="tikzOut" class="codeview" tabindex="0" role="textbox" aria-readonly="true" aria-multiline="true" aria-label={t("ui.latex.code", "LaTeX code", {}, $locale)}></div>
         <div id="tikzPdfPane" hidden><iframe id="tikzPdf" title={t("ui.compiled.pdf", "The compiled PDF", {}, $locale)}></iframe>
           <div id="tikzPdfNone" hidden><EmptyState title={t("ui.pdf.not.here", "This browser doesn’t show PDFs in a page", {}, $locale)}><div class="pdf-none-acts"><Button id="tikzPdfOpen">{t("ui.open.pdf", "Open PDF", {}, $locale)}</Button><Button id="tikzPdfSave">{t("ui.download.pdf", "Download .pdf", {}, $locale)}</Button></div></EmptyState></div></div></div>
       <div id="tikzLint" class="modal-foot report"></div>

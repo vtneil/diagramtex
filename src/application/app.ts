@@ -61,6 +61,9 @@ import { fitToolbar } from '../ui/kit/toolbar';
 import { renderView as renderSvelteView } from '../ui/render-view.svelte';
 import BinDialog, { type BinDialogModel } from '../ui/BinDialog.svelte';
 import RecoveryDialog, { type RecoveryDialogModel } from '../ui/RecoveryDialog.svelte';
+import TikzExport, { type TikzExportModel } from '../ui/TikzExport.svelte';
+import TikzFigure, { type TikzFigureModel } from '../ui/TikzFigure.svelte';
+import { FIGURE_DEFAULTS, figureTex, labelFor as figureLabelFor, type FigureOpts } from '../domain/tikz-figure';
 import ToolPanel, { type ToolPanelModel, type ToolSection, type ToolSymbol, type ToolTileSpec } from '../ui/ToolPanel.svelte';
 import ExportPanel, { type ExportPanelModel, type ExportRow, type ExportAction } from '../ui/ExportPanel.svelte';
 import LintList, { type LintItem, type LintListModel } from '../ui/LintList.svelte';
@@ -5134,7 +5137,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const ctx = ctxShown && document.getElementById(CTX_ID);
     if (ctx) {
       // the kit's rows (data-act), set in place: the menu's items don't change while it is open
-      const objectButtons = ctx.querySelectorAll<HTMLButtonElement>('[data-act^="img:"], [data-act="copytikz"]');
+      const objectButtons = ctx.querySelectorAll<HTMLButtonElement>('[data-act^="img:"], [data-act="tikzexport"]');
       if (objectButtons.length) {
         const ready = outputReady(selected());
         objectButtons.forEach(b => { if (b.disabled === ready) b.disabled = !ready; });
@@ -5142,12 +5145,78 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       ctx.querySelectorAll<HTMLButtonElement>('[data-act="doc:print"], [data-act="doc:html"], [data-act="doc:latex"], [data-act="doc:tikz"], [data-act="doc:image"]').forEach(b => { if (b.disabled !== busy) b.disabled = busy; });
     }
   }
-  async function copyTikz() {
-    if (!state.sel.size || !outputAllowed(selected())) return;
-    copySel();
-    const code = TD.toTikz(selected());
-    try { await navigator.clipboard.writeText(code); showHint(uiText('hint.tikzCopied', 'TikZ code copied'), 1200, 'ok'); }
-    catch (e: any) { openTikz(); }
+  // ---- The figure panel (src/ui/TikzFigure.svelte, src/domain/tikz-figure.ts): a TikZ picture's LaTeX, plain or set in
+  // a figure, sized, with an A4 page showing where LaTeX puts it. Export as TikZ Code (the right-click menu) shows it in
+  // a dialog of its own; the LaTeX dialog shows it for a classic diagram's TikZ picture (genTikz). Both keep the options
+  // for next time in this browser, but not the caption, and the label starts from the file's name.
+  const TIKZX_KEY = 'td.tikzExport';
+  function figureInitial(): FigureOpts {
+    let last: Partial<FigureOpts> = {};
+    try { const o = JSON.parse(localStorage.getItem(TIKZX_KEY) || '{}'); if (o && typeof o === 'object') last = o; } catch { /* the defaults */ }
+    const keep: Partial<FigureOpts> = {};
+    for (const k of Object.keys(FIGURE_DEFAULTS) as (keyof FigureOpts)[]) {
+      if (k === 'caption' || k === 'label' || !(k in last)) continue;
+      const v = last[k], size = k === 'width' || k === 'height';
+      if (size ? v === null || (typeof v === 'number' && v > 0) : typeof v === typeof FIGURE_DEFAULTS[k]) (keep as any)[k] = v;
+    }
+    return { ...FIGURE_DEFAULTS, ...keep, caption: '', label: figureLabelFor(slug()) };
+  }
+  function keepFigureOpts(o: FigureOpts) {
+    const { caption: _c, label: _l, ...rest } = o;
+    try { localStorage.setItem(TIKZX_KEY, JSON.stringify(rest)); } catch { /* not kept: the defaults next time */ }
+  }
+  /** The shapes drawn for the page preview, and their size as TeX lays them out (pt). */
+  function figurePicture(list: Shape[]) {
+    const svg = shapesSvg(list, 0, false), m = /\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"/.exec(svg);
+    const ptPerPx = 72.27 / 2.54 / TD.PX_PER_CM;
+    return { svg, nat: { w: Math.max(1, (m ? +m[1] : 40) * ptPerPx), h: Math.max(1, (m ? +m[2] : 40) * ptPerPx) } };
+  }
+  function openTikzExport() {
+    if (!state.sel.size || document.getElementById('tikzxDlg')) return;
+    const list = selected();
+    if (!outputAllowed(list)) return;
+    finishEdit(); finishPoly(); commit();
+    const snippet = TD.toTikz(list, { engine: engineFor(state.doc) });
+    const { svg, nat } = figurePicture(list), initial = figureInitial();
+    const prev = document.activeElement as HTMLElement | null;
+    const root = document.createElement('div');
+    root.className = 'modal fades'; root.id = 'tikzxDlg'; root.hidden = true;
+    document.body.appendChild(root);
+    let gone = false;
+    const close = () => {
+      if (gone) return;
+      gone = true; root.id = '';
+      hideModalEl(root);
+      if (prev?.isConnected) prev.focus({ preventScroll: true });
+      setTimeout(() => { destroyView(root); root.remove(); }, 200);
+    };
+    const copy = async (text: string) => {
+      copySel(); // ⌘V pastes the shapes too
+      try { await navigator.clipboard.writeText(text); }
+      catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+      close();
+      showHint(uiText('hint.tikzCopied', 'TikZ code copied'), 1200, 'ok');
+    };
+    renderSvelteView(root, TikzExport, { snippet, svg, nat, initial,
+      oncopy: (t: string) => { void copy(t); },
+      ondownload: (t: string) => { out(slug() + '.tex', t, 'text/x-tex'); },
+      onclose: close,
+      onchange: keepFigureOpts,
+    } satisfies TikzExportModel);
+    showModalEl(root);
+    root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } });
+    root.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // the canvas behind hears none of it
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); root.querySelector<HTMLButtonElement>('.tzx-copy')?.click(); }
+      else if (e.key === 'Tab') {
+        const f = [...root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]')].filter((x) => x.getClientRects().length);
+        const i = f.indexOf(document.activeElement as HTMLElement), n = f.length;
+        if (!n) return;
+        e.preventDefault(); f[i < 0 ? (e.shiftKey ? n - 1 : 0) : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+      }
+    });
+    requestAnimationFrame(() => root.querySelector<HTMLElement>('.tzx-copy')?.focus({ preventScroll: true }));
   }
 
   // The selection as a picture, from the right-click menu: copied (PNG, or SVG as image and text) or saved
@@ -5228,7 +5297,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const image = (verb: string) => [item(uiText('ctx.pngBg', 'PNG (Background)'), `img:${verb}-png`), item(uiText('ctx.pngClear', 'PNG (Transparent)'), `img:${verb}-png-t`), item('SVG', `img:${verb}-svg`)];
       if (one && (one.type === 'text' || one.label !== undefined)) h.push(item(one.type === 'text' ? uiText('ctx.editText', 'Edit Text') : uiText('ctx.editLabel', 'Edit Label'), 'edit', { ic: 'edit', key: 'Enter' }), hr);
       h.push(item(captions["ui.copy"], 'copy', { ic: 'copy', key: 'Ctrl+C' }),
-        item(captions["ui.copy.tikz.code"], 'copytikz', { ic: 'code' }),
+        item(uiText('ctx.exportTikz', 'Export as TikZ Code…'), 'tikzexport', { ic: 'code' }),
         item(uiText('ctx.copyImage', 'Copy as Image'), '', { ic: 'toolImage', sub: image('copy') }),
         item(uiText('ctx.saveImage', 'Save as Image'), '', { ic: 'download', sub: image('save') }),
         sel.some((s: any) => (s.text || s.label || '').trim()) && item(uiText('ctx.copyText', 'Copy Text'), 'copytext', { ic: 'copy' }),
@@ -5614,7 +5683,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (a === 'menu') { const pick = ctxFor.pick; ctxFor = {}; pick?.(arg); return; }
     if (a === 'edit') { const s = selected()[0]; if (!openBlock(s.id)) startEdit(s.id, s.type === 'text' ? 'text' : 'label'); }
     if (a === 'copy') copySel();
-    if (a === 'copytikz') copyTikz();
+    if (a === 'tikzexport') openTikzExport();
     if (a === 'img') selImage(arg);
     if (a === 'copytext') {
       const t = selected().map((s: any) => (s.text || s.label || '').trim()).filter(Boolean).join('\n');
@@ -6912,6 +6981,27 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   /** A file in a Thai document font or with Thai text: XeLaTeX sets it best (pdfLaTeX can, with the TLWG Type 1 fonts). */
   // (a document's blocks, a page's sheet, a whiteboard's shapes: every content a file kind keeps, not its name)
   function thaiFile(doc: any) { return !!docFont(doc?.page?.family).thai || hasThai(JSON.stringify([doc?.blocks, doc?.sheet, doc?.shapes])); }
+  // A classic diagram's TikZ picture comes with the figure panel beside its code (as Export as TikZ Code has it):
+  // the code shown is the picture as the panel sets it, plain or in a figure. snip is the picture's own code, its
+  // objects' lines and its lint; applyCode moves those onto the lines of the code shown.
+  let snip: { text: string; spans: any[]; lint: LintItem[] } = { text: '', spans: [], lint: [] };
+  let figOn = false, figQueued = false, figOpts: FigureOpts = FIGURE_DEFAULTS;
+  function applyCode() {
+    if (!figOn) ({ text: tikzText, spans: tikzSpans, lint: tikzLint } = snip);
+    else {
+      tikzText = figureTex(snip.text, figOpts);
+      const lead = (t: string) => { const ls = t.split('\n'); let k = 0; while (k < ls.length && /^\s*%/.test(ls[k])) k++; return k; };
+      const begin = (t: string) => t.split('\n').findIndex((l) => l.trimStart().startsWith('\\begin{tikzpicture}'));
+      const k0 = lead(snip.text), dHead = lead(tikzText) - k0, dPic = begin(tikzText) - begin(snip.text);
+      const at = (n: number) => n + (n <= k0 ? dHead : dPic); // (lines count from 1)
+      tikzSpans = snip.spans.map((sp) => ({ ...sp, a: at(sp.a), b: at(sp.b) }));
+      tikzLint = snip.lint.map((d) => ({ ...d, line: at(d.line) }));
+    }
+    tikzErr = new Map();
+    for (const d of tikzLint) tikzErr.set(d.line, [...(tikzErr.get(d.line) || []), d.msg]);
+    showTikzLint();
+    paintTikz();
+  }
   function genTikz() {
     const scope = state.mode === 'page' ? 'page' : $('#tikzScope').value, engine = tikzEngine();
     $('#tikzSelWrap').style.display = state.sel.size && scope !== 'doc' ? '' : 'none';
@@ -6935,18 +7025,25 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       $('#tikzZip').title = svgs ? uiText('tikz.zip.svg', '{files} · SVGs need Inkscape and shell escape (Overleaf has both)', { files: what }) : what;
     }
     const m = TD.srcMap(raw);
-    tikzText = m.text; tikzSpans = m.spans;
     // what would stop pdflatex: mostly TikZ code kept as written (imported or typed in a code object)
-    const L = TD.lint ? TD.lint(tikzText, { preview: false, engine }).filter((d: any) => d.sev !== 'info') : [];
-    tikzErr = new Map();
-    for (const d of L) tikzErr.set(d.line, [...(tikzErr.get(d.line) || []), d.msg]);
-    tikzLint = L;
-    showTikzLint();
+    snip = { text: m.text, spans: m.spans, lint: TD.lint ? TD.lint(m.text, { preview: false, engine }).filter((d: any) => d.sev !== 'info') : [] };
+    figOn = state.mode === 'diagram' && scope === 'pic';
+    const fig = $('#tikzFig');
+    fig.hidden = !figOn;
+    $('#modal .modal-box').classList.toggle('with-fig', figOn);
+    if (figOn) renderSvelteView(fig, TikzFigure, { snippet: m.text, ...figurePicture(list), initial: figOpts,
+      onchange: (o: FigureOpts) => {
+        if (JSON.stringify(o) === JSON.stringify(figOpts)) return;
+        figOpts = o; keepFigureOpts(o);
+        if (tikzStatus?.kind === 'error') tikzStatus = undefined; // its line numbers were the last code's (the PDF stays: it is the picture's)
+        // (said from the panel's effect: the code and its lint list are drawn once that has run, not inside it)
+        if (!figQueued) { figQueued = true; queueMicrotask(() => { figQueued = false; if (figOn) applyCode(); }); }
+      } } satisfies TikzFigureModel);
     clearCompiled(); // the code has changed: a PDF made from the last would mislead
-    paintTikz();
+    applyCode();
   }
   let tikzLint: LintItem[] = [], tikzStatus: LintListModel['status'];
-  function showTikzLint() { renderSvelteView($('#tikzLint'), LintList, { note: restorable(tikzText) ? '' : noRestore(), items: tikzLint, ...(tikzStatus ? { status: tikzStatus } : {}) } satisfies LintListModel); }
+  function showTikzLint() { renderSvelteView($('#tikzLint'), LintList, { note: restorable(snip.text) ? '' : noRestore(), items: tikzLint, ...(tikzStatus ? { status: tikzStatus } : {}) } satisfies LintListModel); }
   // a click on a line selects what it draws (⇧ adds); dragging across lines selects text as usual
   view.addEventListener('click', (e: any) => {
     const el = e.target.closest('.cl');
@@ -6992,6 +7089,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const ttl = $('#modal .modal-head strong'); if (ttl) ttl.textContent = caption(state.mode === 'page' ? captions["ui.latex.for.this.page"] : captions["ui.latex.code.variant1"]);
     $('#tikzSelOnly').checked = false;
     $('#tikzEngine').value = engineFor(state.doc);
+    destroyView($('#tikzFig')); figOpts = figureInitial(); // each opening starts without a caption, labelled for the file
     genTikz();
     void offerCompile();
     showModalEl($('#modal'));
@@ -7053,7 +7151,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (scope === 'pic') {
       const list = $('#tikzSelOnly').checked && state.sel.size ? selected() : shapes();
       src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine })).result;
-      const at = (t: string) => t.split('\n').findIndex((l) => l.startsWith('\\begin{tikzpicture}'));
+      const at = (t: string) => t.split('\n').findIndex((l) => l.trimStart().startsWith('\\begin{tikzpicture}')); // (indented in a figure)
       shift = at(src) - at(tikzText);
     }
     try {

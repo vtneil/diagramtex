@@ -741,6 +741,14 @@ body.drop-over #stage, body.drop-over #docview { box-shadow: inset 0 0 0 2px var
 /* the code beside the PDF a compile made (the dialog widens for it) */
 #tikzBody { flex: 1 0 96px; min-height: 96px; display: flex; min-width: 0; }
 #tikzBody > #tikzOut { flex: 1 1 0; }
+/* a classic diagram's TikZ picture: the figure panel (src/ui/TikzFigure.svelte) beside the code, the dialog grown for it */
+#modal .modal-box.with-fig { width: min(1360px, 96vw); height: min(840px, 92vh); }
+#modal .with-fig #tikzBody { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#modal .with-fig.with-pdf #tikzBody { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } /* a compiled PDF goes under the code: the page keeps its size */
+#modal .with-fig #tikzPdfPane { border-left: 0; border-top: 1px solid var(--rule); }
+#tikzFig { grid-row: 1 / -1; min-width: 0; min-height: 0; display: flex; border-right: 1px solid var(--rule); }
+#tikzFig[hidden] { display: none; }
+#tikzFig > .tzx-body { flex: 1 1 0; min-width: 0; }
 #tikzPdfPane { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--rule); background: var(--wash); }
 #tikzPdfPane[hidden], #tikzCompile[hidden] { display: none; }
 #tikzPdf { display: block; width: 100%; height: 100%; border: 0; }
@@ -765,6 +773,42 @@ iframe.tex-print { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px
 #tikzOut .cl.chg::after { background: var(--bluepen); }
 #tikzOut .cl.err { text-decoration: underline wavy var(--redpen); text-decoration-skip-ink: none; text-underline-offset: 3px; }
 #tikzOut .cl.err::before { color: var(--redpen); font-weight: 600; }
+/* Export as TikZ Code (src/ui/TikzExport.svelte): options | the A4 page showing where the figure goes | the LaTeX */
+.modal-box.tzx-box { width: min(1360px, 96vw); height: min(840px, 92vh); overflow: hidden; }
+.tzx-body { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 336px minmax(240px, 1fr) minmax(280px, 1.1fr); }
+.tzx-body.tzx-nocode { grid-template-columns: 336px minmax(200px, 1fr); }
+.tzx-nocode .tzx-sheet { border-right: 0; }
+.tzx-opts.cz-props { max-height: none; min-height: 0; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--rule); }
+.tzx-opts.cz-props .sec-title { font-size: var(--fs-small); color: var(--pencil); }
+.tzx-opts.cz-props .row > .seg-ctl:only-child { flex: 1; }
+.tzx-opts.cz-props .ctl.unit > input { flex: 0 0 72px; width: 72px; }
+.tzx-opts.cz-props .ctl.unit > select.tzx-unit { flex: 1 1 0; width: auto; min-width: 0; }
+.tzx-opts.cz-props .sec.tzx-off .row > label, .tzx-opts.cz-props .sec.tzx-off .sec-title { color: var(--faint); }
+.tzx-sheet { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; background: var(--paper); border-right: 1px solid var(--rule); }
+.tzx-paper-cap { flex: none; font-size: var(--fs-small); color: var(--pencil); text-align: center; }
+.tzx-fit { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+.tzx-page { position: relative; width: min(100cqw, calc(100cqh * 597.5 / 845)); aspect-ratio: 597.5 / 845; background: var(--canvas); box-shadow: var(--shadow-page); overflow: hidden; container-type: inline-size; }
+/* the text area: a construction line, in blue pen */
+.tzx-textarea { position: absolute; border: 1px dashed color-mix(in srgb, var(--bluepen) 35%, transparent); pointer-events: none; }
+.tzx-line { position: absolute; height: calc(5 / 597.5 * 100cqw); border-radius: 1px; background: color-mix(in srgb, var(--canvas-pencil) 22%, var(--canvas)); }
+.tzx-pic { position: absolute; transition: left .2s var(--ease), top .2s var(--ease), width .2s var(--ease), height .2s var(--ease); }
+.tzx-pic > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tzx-pic.over { outline: 1px dashed var(--redpen); outline-offset: 1px; }
+.tzx-cap { position: absolute; overflow: hidden; font-family: var(--font-tex); color: var(--canvas-ink); font-size: calc(10 / 597.5 * 100cqw); line-height: 1.2; text-align: justify; overflow-wrap: anywhere; transition: top .2s var(--ease); }
+.tzx-cap.one { text-align: center; white-space: nowrap; }
+.tzx-folio { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-tex); color: var(--canvas-pencil); font-size: calc(10 / 597.5 * 100cqw); }
+@media (prefers-reduced-motion: reduce) { .tzx-pic, .tzx-cap { transition: none; } }
+/* where it went, and what to know: room kept for three lines so the page above never jumps */
+.tzx-notes { flex: none; min-height: calc(3 * 1.45em); font-size: var(--fs-label); line-height: 1.45; color: var(--graphite); }
+.tzx-where { color: var(--ink); }
+.tzx-note.warn { color: var(--redpen); }
+.tzx-code { min-width: 0; min-height: 0; overflow: auto; padding: 12px 16px 12px 0; font: var(--fs-label)/1.6 var(--font-mono); color: var(--ink); background: var(--sheet); white-space: pre; user-select: text; cursor: text; outline: none; }
+.tzx-code:focus-visible { box-shadow: inset 0 0 0 2px var(--bluepen); }
+.tzx-code .cl { position: relative; min-height: 1.6em; padding-left: 48px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.tzx-code .cl::before { content: attr(data-n); position: absolute; left: 0; width: 36px; text-align: right; color: var(--faint); user-select: none; }
+@media (max-width: 1100px) { .tzx-body:not(.tzx-nocode) { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(160px, 38%); } .tzx-body:not(.tzx-nocode) > .tzx-opts.cz-props { grid-row: 1 / 3; } .tzx-sheet { border-right: 0; } .tzx-code { border-top: 1px solid var(--rule); } }
+@media (max-width: 1100px) { #modal .with-fig #tikzBody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); } #modal .with-fig.with-pdf #tikzBody { grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); } #tikzFig { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--rule); } }
+@media (max-width: 680px) { .tzx-body { display: flex; flex-direction: column; overflow-y: auto; } .tzx-opts.cz-props { overflow: visible; border-right: 0; border-bottom: 1px solid var(--rule); } .tzx-sheet { flex: none; height: 70vh; border-right: 0; } .tzx-code { flex: none; overflow: visible; } }
 .imp-how { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid var(--rule); font-size: var(--fs-label); color: var(--graphite); }
 .imp-note { flex: none; padding: 8px 16px; color: var(--redpen); background: var(--redpen-wash); font-size: var(--fs-label); border-bottom: 1px solid var(--rule); }
 .modal-foot { padding: 8px 16px; min-height: 32px; color: var(--redpen); font-size: var(--fs-label); border-top: 1px solid var(--rule); }

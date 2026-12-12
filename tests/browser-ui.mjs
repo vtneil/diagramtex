@@ -933,6 +933,55 @@ export async function runBrowserUI(page, filter = '') {
       await page.waitForTimeout(200);
     }
   });
+  await test('LaTeX window: a classic diagram\'s TikZ picture comes with the figure panel, whose options set the code', async () => {
+    await page.locator('#kindSeg button', { hasText: 'Classic' }).first().click();
+    await page.evaluate(() => {
+      localStorage.removeItem('td.tikzExport');
+      const s = { ...TD.TYPES.ellipse.create({ x: 0, y: 0 }, TD.state.defaults, 'ellipse'), id: 'one', w: 120, h: 80 };
+      const r = { ...TD.TYPES.rect.create({ x: 0, y: 0 }, TD.state.defaults, 'rect'), id: 'two', x: 200, y: 0, w: 80, h: 40 };
+      TD.app.newDoc('Figure panel', [s, r]);
+      TD.app.setMode('diagram');
+      TD.state.sel = new Set(['one']); TD.app.render();
+    });
+    await page.locator('#btnTikz').click();
+    await page.waitForTimeout(300);
+    const code = () => page.locator('#tikzOut').textContent();
+    assert.ok(await page.locator('#tikzFig .tzx-body.tzx-nocode').isVisible(), 'the panel shows beside the code');
+    assert.equal(await page.locator('#tikzFig .tzx-code').count(), 0, 'the code is the dialog\'s own, not a second copy');
+    assert.match(await code(), /\\begin\{figure\}\[htbp\][\s\S]*\\begin\{tikzpicture\}[\s\S]*\\label\{fig:figure-panel\}[\s\S]*\\end\{figure\}/, 'a figure, labelled for the file');
+    const sel = await page.evaluate(() => [...document.querySelectorAll('#tikzOut .cl.sel')].map((e) => e.textContent));
+    assert.ok(sel.length && sel.every((l) => /^ {4}\\draw.*(circle|ellipse)/.test(l)), `the selected ellipse's lines are marked in the figure (${sel.join(' | ')})`);
+    await page.locator('#tikzFig .seg-ctl button', { hasText: 'Plain TikZ' }).click();
+    assert.doesNotMatch(await code(), /\\begin\{figure\}/, 'Plain TikZ: the picture alone');
+    await page.locator('#tikzFig .seg-ctl button', { hasText: 'Figure' }).click();
+    await page.locator('#tzxCaption').fill('A shape');
+    await page.waitForTimeout(100);
+    assert.match(await code(), /\\caption\{A shape\}/, 'the caption is written');
+    assert.equal(await page.locator('#tikzFig .tzx-cap').textContent(), 'Figure 1: A shape', 'and set on the page');
+    await page.locator('#tikzScope').selectOption('standalone');
+    await page.waitForTimeout(100);
+    assert.ok(await page.locator('#tikzFig').isHidden(), 'a standalone document: no panel');
+    assert.match(await code(), /\\documentclass/);
+    await page.locator('#tikzScope').selectOption('pic');
+    await page.waitForTimeout(100);
+    assert.match(await code(), /\\caption\{A shape\}/, 'back on the picture, the options are as they were');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await page.locator('#btnTikz').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#tzxCaption').inputValue(), '', 'opened again, the caption starts empty');
+    assert.match(await code(), /\\begin\{figure\}/, 'and the rest is remembered');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { TD.app.newDoc('Board code', [{ ...TD.TYPES.rect.create({ x: 0, y: 0 }, TD.state.defaults, 'rect'), id: 'b', w: 80, h: 40 }], null, null, null, 'board'); });
+    await page.locator('#btnTikz').click();
+    await page.waitForTimeout(300);
+    assert.ok(await page.locator('#tikzFig').isHidden(), 'a whiteboard\'s LaTeX is the code alone');
+    assert.doesNotMatch(await code(), /\\begin\{figure\}/);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => localStorage.removeItem('td.tikzExport'));
+  });
   await test('Thai: option names, the version tip and the Circuit palette are translated, and no panel label is cut off', async () => {
     await language('th');
     try {

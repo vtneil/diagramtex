@@ -598,6 +598,7 @@ export const thai: Record<string, string> = {
   "ctx.editText": "แก้ไขข้อความ",
   "ctx.editLabel": "แก้ไขป้ายกำกับ",
   "ctx.copyImage": "คัดลอกเป็นรูปภาพ",
+  "ctx.exportTikz": "ส่งออกเป็นโค้ด TikZ…",
   "ctx.pngBg": "PNG (มีพื้นหลัง)",
   "ctx.pngClear": "PNG (โปร่งใส)",
   "ctx.saveImage": "บันทึกเป็นรูปภาพ",

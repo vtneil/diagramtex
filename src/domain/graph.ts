@@ -1,6 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { fan, lines, isMultiline, halfH, lift, besideAt, close, split, opts, kv, unbrace, stripComments, shown, skip, nextSemi, cm, coord, num, applyOpts, baseStyle, polyline, along, ptsD, unit, bezAt, bezTan, arrowed, DIRS, LOOPS, WIDTHS } from './automata.ts';
 import { layoutCache, srcKey } from './layout-cache';
+import { spread } from './spread';
 // Graphs written with TikZ's graphs library: a tikzpicture holding one \graph { … }; of node
 // declarations (name/text [at={(x,y)}, options]) and edges (a ->["label"', options] b). It is drawn here
 // as vectors at TikZ's sizes and exported unchanged, its tikzpicture turned into a scope shifted to where
@@ -738,8 +739,8 @@ function libsOf(src: any) {
 }
 
 // ---------------------------------------------------------------- automatic layout
-// Every node gets a place (cm, y up, on the quarter-centimetre grid): on a circle, by a spring
-// simulation (deterministic: it starts from the circle), in layers from the sources down, or on a grid.
+// Every node gets a place (cm, y up, on the quarter-centimetre grid): on a circle, spread out by its edges
+// (stress majorization, src/domain/spread.ts), in layers from the sources down, or on a grid.
 // Edges between the same two nodes both ways bend so they part.
 function placements(M: any, mode: string, step: number) {
   const N = M.nodes, n = N.length, idx = new Map(N.map((v: any, i: number) => [v.name, i]));
@@ -787,35 +788,24 @@ function placements(M: any, mode: string, step: number) {
     }
     return N.map((_: any, i: number) => [(colOf.get(i) as number) * step, -depth[i] * step]);
   }
-  // spring (Fruchterman–Reingold), from the circle
-  const P = circle().map((p: number[]) => [p[0] + 1e-3, p[1]]);
-  const k = step, area = Math.max(1, n) * k * k;
-  let temp = Math.sqrt(area) / 2;
-  for (let it = 0; it < 400; it++) {
-    const D = P.map(() => [0, 0]);
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-      let dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], d = Math.hypot(dx, dy);
-      if (d < 1e-6) { dx = 0.01 * (i - j); dy = 0.01; d = Math.hypot(dx, dy); }
-      const f = (k * k) / d;
-      D[i][0] += (dx / d) * f; D[i][1] += (dy / d) * f; D[j][0] -= (dx / d) * f; D[j][1] -= (dy / d) * f;
-    }
-    for (const [a, b] of pairs) {
-      const dx = P[a][0] - P[b][0], dy = P[a][1] - P[b][1], d = Math.hypot(dx, dy) || 1e-6, f = (d * d) / k;
-      D[a][0] -= (dx / d) * f; D[a][1] -= (dy / d) * f; D[b][0] += (dx / d) * f; D[b][1] += (dy / d) * f;
-    }
-    // a little gravity keeps parts that are not joined from drifting apart
-    for (let i = 0; i < n; i++) { D[i][0] -= P[i][0] * 0.05 * k; D[i][1] -= P[i][1] * 0.05 * k; }
-    for (let i = 0; i < n; i++) {
-      const d = Math.hypot(D[i][0], D[i][1]) || 1, m = Math.min(d, temp);
-      P[i][0] += (D[i][0] / d) * m; P[i][1] += (D[i][1] / d) * m;
-    }
-    temp = Math.max(temp * 0.985, 0.01 * k);
+  // spread out by the edges (src/domain/spread.ts), each node as wide as its label
+  const dir: [number, number][] = [];
+  for (const e of M.edges) {
+    const a = idx.get(e.a) as number, b = idx.get(e.b) as number;
+    if (a == null || b == null || a === b) continue;
+    if (e.op === '->') dir.push([a, b]); else if (e.op === '<-') dir.push([b, a]);
   }
-  // scale so the typical edge is one step long
-  const lens = pairs.map(([a, b]) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1])).sort((x, y) => x - y);
-  const med = lens.length ? lens[lens.length >> 1] : k, sc = med > 1e-6 ? step / med : 1;
-  const cx = P.reduce((s: number, p: number[]) => s + p[0], 0) / (n || 1), cy = P.reduce((s: number, p: number[]) => s + p[1], 0) / (n || 1);
-  return P.map((p: number[]) => [(p[0] - cx) * sc, (p[1] - cy) * sc]);
+  return spread(n, pairs, { step, directed: dir, size: (i) => nodeSize(N[i]) });
+}
+// about how big a node's label draws (cm): its visible characters, its lines, its minimum size
+function nodeSize(v: any): [number, number] {
+  const t = String(v.text ?? v.name ?? '');
+  const rows = t.split(/\\\\/).map((r) => r.replace(/\\[a-zA-Z]+\*?/g, 'x').replace(/[{}$^_\\]/g, '').trim());
+  const chars = Math.max(1, ...rows.map((r) => r.length));
+  const min = (v.o || []).map((it: string) => kv(it)).find((x: any) => x.k === 'minimum size')?.v;
+  const m = min ? cm(min) : 0;
+  const w = Math.max(0.7, chars * 0.2 + 0.3, m || 0), h = Math.max(0.7, rows.length * 0.45 + 0.25, m || 0);
+  return [w, h];
 }
 const isBendOpt = (it: string) => /^(bend left|bend right|out|in|looseness)$/.test(kv(it).k);
 function autoLayout(M: any, mode = 'spring', step = 1.5) {

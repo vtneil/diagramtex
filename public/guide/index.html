@@ -283,8 +283,8 @@
         <div class="shots">
           <figure><img src="img/fly-lines.webp" width="677" height="528" alt="The tool rail with the Lines flyout open: line, arrow, double arrow, elbow, curved connector, Bézier and curved arrow, then the freeform tools" loading="lazy"><figcaption><b>1.</b> Rest on a tool with a corner triangle to open its flyout.</figcaption></figure>
           <figure><img src="img/maths-dock.webp" width="1520" height="808" alt="The LaTeX editor docked under the canvas, with the source of an integral on the left and the typeset integral on the right" loading="lazy"><figcaption><b>2.</b> Double-click a text to edit its LaTeX.</figcaption></figure>
-          <figure><img src="img/latex.webp" width="1520" height="950" alt="The LaTeX Code dialog over the canvas, with a TikZ picture and its packages in the first line" loading="lazy"><figcaption><b>3.</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>: the code, packages first.</figcaption></figure>
-          <figure><img src="img/compile.webp" width="1520" height="950" alt="The LaTeX Code dialog with the code on the left and the compiled PDF of the pendulum diagram on the right" loading="lazy"><figcaption><b>4.</b> <b>Compile</b> checks it with pdfLaTeX in your browser.</figcaption></figure>
+          <figure><img src="img/latex.webp" width="1520" height="950" alt="The LaTeX Code dialog on TikZ picture: figure options on the left, an A4 page showing where the pendulum goes, and the code with its packages in the first line" loading="lazy"><figcaption><b>3.</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>: the code, packages first.</figcaption></figure>
+          <figure><img src="img/compile.webp" width="1520" height="950" alt="The LaTeX Code dialog after Compile: figure options, the A4 page, and the code with the compiled PDF of the pendulum diagram under it" loading="lazy"><figcaption><b>4.</b> <b>Compile</b> checks it with pdfLaTeX in your browser.</figcaption></figure>
         </div>
         <ul class="how">
           <li><b>Learn by example:</b> open the <b>Welcome</b> file and double-click any object to see how it was made.</li>
@@ -388,7 +388,7 @@
           <li><b>Cut one shape from another:</b> select both, right-click, <b>Combine</b> → <b>Subtract</b> (or Unite, Intersect, Exclude, Divide).</li>
           <li><b>Bring forward or back:</b> <kbd class="mod">Ctrl</kbd><kbd>]</kbd> / <kbd class="mod">Ctrl</kbd><kbd>[</kbd>, or drag in Layers.</li>
         </ul>
-        <figure><img src="img/context-menu.webp" width="1520" height="950" alt="Two circles of a Venn diagram selected, with the right-click menu open: Copy, Copy TikZ Code, Copy as Image, Save as Image, Cut, Paste, Duplicate, Delete, Group, Make Component, Combine, Arrange, Rotate, Align and Distribute" loading="lazy"></figure>
+        <figure><img src="img/context-menu.webp" width="1520" height="950" alt="Two circles of a Venn diagram selected, with the right-click menu open: Copy, Export as TikZ Code, Copy as Image, Save as Image, Cut, Paste, Duplicate, Delete, Group, Make Component, Combine, Arrange, Rotate, Align and Distribute" loading="lazy"></figure>
 
         <h3 id="style">Style</h3>
         <ul class="how">
@@ -515,7 +515,7 @@
           <li><b>Add a node:</b> double-click the grid, or drop one from the palette.</li>
           <li><b>Add an edge:</b> drag a node’s blue handle to another node (onto itself for a loop).</li>
           <li><b>Paste a graph:</b> paste an adjacency matrix, edge list, DOT, Mermaid or JSON; or start from K₅, Petersen, a tree or a grid.</li>
-          <li><b>Tidy it:</b> <b>Spread Out</b>, <b>On a Circle</b>, <b>In Layers</b> or <b>On a Grid</b> in the panel.</li>
+          <li><b>Tidy it:</b> <b>Spread Out</b> (joined nodes a step apart, few crossings, separate parts side by side), <b>On a Circle</b>, <b>In Layers</b> or <b>On a Grid</b> in the panel.</li>
         </ul>
         </div></details>
 
@@ -704,18 +704,19 @@
       <section id="export">
         <h2>Getting LaTeX out</h2>
         <div class="shots">
-          <figure><img src="img/compile.webp" width="1520" height="950" alt="The LaTeX Code dialog with Compile done: the TikZ code on the left and the PDF that pdfLaTeX made on the right" loading="lazy"><figcaption><b>Compile</b> shows the PDF beside the code.</figcaption></figure>
+          <figure><img src="img/compile.webp" width="1520" height="950" alt="The LaTeX Code dialog with Compile done: figure options, the A4 page, and the TikZ code with the PDF that pdfLaTeX made under it" loading="lazy"><figcaption><b>Compile</b> shows the PDF with the code.</figcaption></figure>
           <figure><img src="img/export.webp" width="1520" height="1013" alt="The Export popover over a selected plot: PNG, SVG, PDF and Web page, the resolution in DPI with the size it gives, a transparent background, Save to and Download PNG" loading="lazy"><figcaption><b>Export</b>: PNG, SVG, PDF or web page.</figcaption></figure>
         </div>
         <ul class="how">
-          <li><b>Copy the TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>, then <b>Copy</b>. Choose a snippet or a <code>standalone</code> document, all or only the selection.</li>
-          <li><b>Copy only some objects:</b> select them, right-click, <b>Copy TikZ Code</b>.</li>
+          <li><b>Copy the TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>, then <b>Copy</b>. Choose a TikZ picture or a <code>standalone</code> document, all or only the selection. For a diagram, <b>TikZ picture</b> has the same options and A4 page as <b>Export as TikZ Code…</b> (below).</li>
+          <li><b>Put some objects in your paper:</b> select them, right-click, <b>Export as TikZ Code…</b>. Choose plain TikZ or a figure, its size (as drawn, scaled, or a width or height such as 80% of <code>\textwidth</code>), where it floats, its caption and label. The A4 page shows where LaTeX will put it and warns when it is too wide. <kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> copies.</li>
           <li><b>Check it compiles:</b> in the LaTeX dialog, <b>Compile</b> (pick pdfLaTeX or XeLaTeX). Errors are marked on their lines.</li>
           <li><b>Save a picture:</b> <b>Export</b>: PNG at any DPI (transparent if you like), SVG, or PDF.</li>
           <li><b>Print or make a PDF:</b> <kbd class="mod">Ctrl</kbd><kbd>P</kbd>, then Save as PDF.</li>
           <li><b>Get files for Overleaf:</b> in the LaTeX dialog, <b>Download .zip</b> (the <code>.tex</code> and its pictures).</li>
           <li><b>Export to your paper’s folder each time:</b> <b>Save to</b> in Export (Chrome, Edge): pick the folder once.</li>
         </ul>
+        <figure><img src="img/tikz-export.webp" width="1520" height="950" alt="Export as TikZ Code for a pendulum: options on the left set to Figure, 100% of the text width, Top of a Page and a caption; in the middle an A4 page with the figure at its top over lines of text; on the right the LaTeX ending in the caption and label" loading="lazy"><figcaption><b>Export as TikZ Code…</b>: the page shows where the figure lands.</figcaption></figure>
         <p>The first line of the code lists the packages to load, for example:</p>
 <pre><code>% Requires: \usepackage{tikz} \usetikzlibrary{arrows.meta}
 \begin{tikzpicture}[x=1cm, y=1cm]
