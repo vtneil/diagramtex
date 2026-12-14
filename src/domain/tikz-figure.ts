@@ -5,6 +5,8 @@
 // gives), and LaTeX's float rules are its defaults (\topfraction .7, \bottomfraction .3, \textfraction .2), so
 // the sheet shows the usual case; the note under it says which.
 
+import { escapeSpecials } from '../core/tex-scan';
+
 export type FigureWrap = 'plain' | 'figure';
 export type FigureSize = 'natural' | 'scale' | 'fit';
 export type WidthUnit = 'pt' | 'cm' | 'mm' | 'in' | 'textwidth' | 'linewidth' | 'columnwidth';
@@ -74,7 +76,8 @@ function sizing(o: FigureOpts) {
 
 // text with $math$ as the caption field takes it: %, & and # outside maths escaped unless already
 export function captionTex(s: string) {
-  return s.split(/(\$[^$]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(^|[^\\])([%&#])/g, '$1\\$2').replace(/(^|[^\\])([%&#])/g, '$1\\$2'))).join('').trim();
+  // (\$ is a dollar sign, not where maths starts or ends)
+  return s.split(/((?<!\\)(?:\\\\)*\$(?:\\[^]|[^\\$])*\$)/).map((part, i) => (i % 2 ? part : escapeSpecials(part))).join('').trim();
 }
 /** A label as \label takes it: no braces, backslashes, commas or spaces at its ends. */
 export function labelTex(s: string) { return s.replace(/[{}\\%#,]/g, '').trim(); }
@@ -84,10 +87,14 @@ export function labelFor(name: string) {
   return 'fig:' + (slug || 'diagram');
 }
 
+/** Whether the picture has columns (a \matrix, tikz-cd, quantikz, ZX): its & must be TikZ's own, and \scalebox and
+ *  \resizebox read what they scale first, when & is still a plain table's, which stops LaTeX. \adjustbox sets it as
+ *  it reads it. */
+const hasColumns = (pic: string) => /(?:^|[^\\])(?:\\\\)*&/.test(pic);
 /** The packages the wrapping needs beyond the picture's own. */
-export function figurePackages(o: FigureOpts) {
+export function figurePackages(o: FigureOpts, snippet = '') {
   const k = sizing(o).kind, p: string[] = [];
-  if (k === 'both-ratio') p.push('adjustbox');
+  if (k === 'both-ratio' || (k !== 'none' && hasColumns(snippet))) p.push('adjustbox');
   else if (k !== 'none') p.push('graphicx');
   if (o.wrap === 'figure' && o.placement === 'H') p.push('float');
   return p;
@@ -102,7 +109,7 @@ export function figureTex(snippet: string, o: FigureOpts) {
   let k = 0;
   while (k < lines.length && /^\s*%/.test(lines[k])) k++;
   const head = lines.slice(0, k), pic = lines.slice(k);
-  const need = figurePackages(o).map((p) => `\\usepackage{${p}}`);
+  const need = figurePackages(o, pic.join('\n')).map((p) => `\\usepackage{${p}}`);
   if (need.length) {
     const r = head.findIndex((l) => l.startsWith('% Requires:'));
     if (r < 0) head.unshift('% Requires: ' + need.join(' '));
@@ -113,9 +120,11 @@ export function figureTex(snippet: string, o: FigureOpts) {
   }
   // the size: the picture inside a box that scales it (its lines end in % so no space slips in)
   const s = sizing(o), W = ok(o.width) ? lengthTex(o.width, o.widthUnit) : '!', H = ok(o.height) ? lengthTex(o.height, o.heightUnit) : '!';
-  const box = s.kind === 'scale' ? `\\scalebox{${trimNum(o.scale)}}{%`
+  const both = W !== '!' && H !== '!';
+  const box = s.kind === 'none' ? ''
     : s.kind === 'both-ratio' ? `\\adjustbox{width=${W}, height=${H}, keepaspectratio}{%`
-    : s.kind === 'none' ? '' : `\\resizebox{${W}}{${H}}{%`;
+    : hasColumns(pic.join('\n')) ? `\\adjustbox{${s.kind === 'scale' ? `scale=${trimNum(o.scale)}` : both ? `width=${W}, height=${H}` : s.kind === 'width' ? `width=${W}` : `height=${H}`}}{%`
+    : s.kind === 'scale' ? `\\scalebox{${trimNum(o.scale)}}{%` : `\\resizebox{${W}}{${H}}{%`;
   const pad = (ls: string[], by: string) => ls.map((l) => (l ? by + l : l));
   let body = pic;
   if (box) {
@@ -129,6 +138,16 @@ export function figureTex(snippet: string, o: FigureOpts) {
   const align = o.align === 'left' ? '\\raggedright' : o.align === 'right' ? '\\raggedleft' : '\\centering';
   const inner = [align, ...(o.captionAt === 'above' ? capLines : []), ...body, ...(o.captionAt === 'below' ? capLines : [])];
   return [...head, `\\begin{figure}${where}`, ...pad(inner, '  '), '\\end{figure}', ''].join('\n');
+}
+
+/** A standalone document's picture at the size `o` gives it, with the package that takes: what Compile compiles. */
+export function sizedPicture(doc: string, o: FigureOpts) {
+  const a = doc.indexOf('\\begin{tikzpicture}'), end = '\\end{tikzpicture}', z = doc.lastIndexOf(end) + end.length, start = doc.indexOf('\\begin{document}');
+  if (a < 0 || z < a || start < 0 || start > a) return doc;
+  const pic = doc.slice(a, z), plain: FigureOpts = { ...o, wrap: 'plain' }, packages = figurePackages(plain, pic);
+  if (!packages.length) return doc;
+  const sized = figureTex(pic, plain).split('\n').filter((l) => !l.startsWith('% Requires:')).join('\n').trimEnd();
+  return doc.slice(0, start) + packages.map((p) => `\\usepackage{${p}}\n`).join('') + doc.slice(start, a) + sized + doc.slice(z);
 }
 
 // ---------------------------------------------------------------- the preview

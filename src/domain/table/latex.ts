@@ -4,6 +4,7 @@
 import type { TableModel, TCell, HAlign, Rule, VAlign } from './model';
 import { nRows, nCols, owners, stripeOf, isBold, alignOf, thickPt } from './model';
 import { parseNum, format, siString, tableFormat, siOptions, type Formatted } from './numbers';
+import { guardStart } from '../../core/tex-scan';
 
 // ---------------------------------------------------------------- escaping
 // Typed text can't break the table: an unmatched brace (\{ \}), & (\&), % (\%), # (\#), _ and ^ outside maths
@@ -220,7 +221,7 @@ export function toLatex(m: TableModel, o: LatexOptions = {}): LatexResult {
       if (wrapCol) s = lines.join(' \\newline ');
       else {
         const al = alignOf(m, c, x), va = x.va === 'm' ? 'c' : x.va === 'b' ? 'b' : 't';
-        s = `\\begin{tabular}[${(x.rs || 1) > 1 ? 'c' : va}]{@{}${al === 'j' ? 'l' : al}@{}}${lines.join(' \\\\ ')}\\end{tabular}`;
+        s = `\\begin{tabular}[${(x.rs || 1) > 1 ? 'c' : va}]{@{}${al === 'j' ? 'l' : al}@{}}${lines.map((l, i) => (i ? guardStart(l) : l)).join(' \\\\ ')}\\end{tabular}`;
       }
     } else s = lines[0];
     if (x.tt) s = `\\texttt{${s}}`;
@@ -333,10 +334,11 @@ export function toLatex(m: TableModel, o: LatexOptions = {}): LatexResult {
       else cells.push(txt);
       c += cs;
     }
+    // trailing empty cells can go, except in a striped row: its colour covers only the cells it has
+    if (!stripe) while (cells.length > 1 && !cells[cells.length - 1].trim()) cells.pop();
     let line = cells.join(' & ');
     if (stripe && !rowcolors) { need.add('colortbl'); need.add('xcolor'); line = `\\rowcolor[HTML]{${hex(stripe)}}` + line; }
-    // trailing empty cells can go, except in a striped row: its colour covers only the cells it has
-    rowLines.push(stripe ? line : line.replace(/(\s*&\s*)+$/, ''));
+    rowLines.push(guardStart(line));
   }
 
   // ---- body

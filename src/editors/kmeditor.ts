@@ -115,7 +115,7 @@ import { keepComments } from './keep-comments';
     const M = E.M;
     if (M.X === x && M.Y === y && M.Z === z) return;
     edit(() => {
-      const old = { X: M.X, Y: M.Y, Z: M.Z }, cells = M.cells, groups = M.groups;
+      const old = { X: M.X, Y: M.Y, Z: M.Z }, cells = M.cells, groups = M.groups, perBit = !F.labelsOf(M).old;
       const keep = [], to = { X: x, Y: y, Z: z };
       for (const g of groups) {
         const R = F.rectOf(old, g), maps = g.maps.filter((m: any) => m < z);
@@ -129,8 +129,10 @@ import { keepComments } from './keep-comments';
         next[F.cellAt({ X: x, Y: y }, m, r, c)] = cells[F.cellAt(old, m, r, c)];
       }
       M.X = x; M.Y = y; M.Z = z; M.cells = next; M.groups = keep;
+      // labels by the bit stay with their bits, one for each of the new size
+      if (perBit && M.labels.some((x: any) => x != null)) { const n = F.varsOf(x, y, z); M.labels.length = Math.min(M.labels.length, n); while (M.labels.length < n) M.labels.push(null); }
       // the old API's two or three labels don't fit a size with another count
-      if (F.labelsOf({ ...M, labels: M.labels }).old !== F.labelsOf({ ...old, labels: M.labels }).old) M.labels = [];
+      else if (F.labelsOf({ ...M, labels: M.labels }).old !== F.labelsOf({ ...old, labels: M.labels }).old) M.labels = [];
     });
     E.sel = null; buildPalette(); fit();
   }
@@ -464,7 +466,7 @@ import { keepComments } from './keep-comments';
     if (!f) return;
     const M = E.M;
     let m = /^l(\d)$/.exec(f);
-    if (m) { const k = +m[1]; while (M.labels.length < k) M.labels.push(null); M.labels[k] = t.value.trim() ? wrapMath(t.value) : null; }
+    if (m) { const k = +m[1], n = F.varsOf(M.X, M.Y, M.Z); while (M.labels.length < n) M.labels.push(null); /* (all of them: two or three alone are the old API's) */ M.labels[k] = t.value.trim() ? wrapMath(t.value) : null; }
     else if ((m = /^lx(\d)$/.exec(f))) M.labels[+m[1]] = wrapMath(t.value) || ' ';
     else return;
     E.M.dirty = true; draw();

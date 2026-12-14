@@ -34,7 +34,7 @@
     if (below) positionMenuBelow(el!, below, { align, minWidth }); else positionMenu(el!, x, y, anchor);
     // submenus open to the left when the menu sits near the right edge
     el!.classList.toggle('flip', el!.getBoundingClientRect().right + 200 > innerWidth);
-    if (focus) tick().then(() => (el?.querySelector('[role="menu"]') as HTMLElement | null)?.focus({ preventScroll: true })); // gone already if closed at once
+    if (focus) tick().then(() => { if (!leaving) (el?.querySelector('[role="menu"]') as HTMLElement | null)?.focus({ preventScroll: true }); }); // gone, or fading out, if closed at once
     const outside = (e: Event) => { if (!leaving && !el!.contains(e.target as Node) && !owner?.contains(e.target as Node)) onclose(); };
     const keys = (e: KeyboardEvent) => { if (!leaving && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onclose(); } };
     document.addEventListener('pointerdown', outside, true);

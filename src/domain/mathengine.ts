@@ -168,6 +168,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
   function accentFor(e: string, a: TexAccent): string {
     const box = (m: string) => `\\TextOrMath{$${m}$}{${m}}`, letter = `\\text{${a.base}}`;
     if (a.name === 'd' && a.base) return box(`\\underset{\\raisebox{.4em}{\\text{.}}}{${letter}}`);
+    if (a.name === 'd' && e === 'katex') return '\\raisebox{-.3em}{.}'; // a dot under nothing (\d{}), which KaTeX has no mark for
     if (a.name === 'b' && a.base) return box(`\\underline{${letter}}`);
     if (a.name === 'k' && a.base) return `\\text{${a.base}\\llap{\\raisebox{.05em}{\\char"2DB}}}`; // the ogonek hung off its foot
     if (!/\p{M}/u.test(a.text) || e === 'temml') return a.text;

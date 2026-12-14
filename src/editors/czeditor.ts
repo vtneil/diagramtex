@@ -307,10 +307,15 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         it.rot = axis === 'x' ? (540 - r) % 360 : (360 - r) % 360;
       } else {
         if (C.isWire(it)) { it.a = M(it.a); it.b = M(it.b); continue; }
+        const was = it.a;
         [it.a, it.b] = [M(it.b), M(it.a)];
         const o = (it.opts || '').split(',').map((t: any) => t.trim()).filter(Boolean), i = o.indexOf('mirror');
         if (i >= 0) o.splice(i, 1); else o.push('mirror');
         it.opts = o.join(', ');
+        // start is now the mirrored end: a wire goes where the end it was on went. One alone, mirrored along itself, has
+        // its ends where they were, and its wires stay
+        const far = (q: any) => Math.hypot(q[0] - was[0], q[1] - was[1]);
+        if (s.length > 1 || far(it.a) >= far(it.b)) for (const t of att) if (t.pin.id === it.id) t.pin.name = ({ start: 'end', end: 'start' } as Record<string, string>)[t.pin.name] || t.pin.name;
       }
     }
     follow(att); commit(); draw(); renderProps();
@@ -401,6 +406,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   // ---------------------------------------------------------------- pointer
   svg.addEventListener('pointerdown', (e: any) => {
     if (!E || (e.button !== 0 && e.button !== 1)) return;
+    const fe = document.activeElement; // a field still being typed in: its value is kept first
+    if (fe && fe !== document.body && root.contains(fe) && fe.matches('input, textarea, select')) (fe as HTMLElement).blur();
     const now = Date.now(), dbl = e.button === 0 && now - lastDown.t < 350 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
     if (dbl && E.tool === 'select' && !e.target.closest('.cz-h')) { const g = e.target.closest('[data-id]'); if (g && editLabel(g.dataset.id)) return; }

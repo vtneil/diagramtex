@@ -59,5 +59,15 @@ export function splitTop(s: string, sep = ','): string[] {
   return out;
 }
 
+/** Text outside maths with its %, & and # escaped, unless they are: an odd run of backslashes before one escapes it,
+ *  an even one is line breaks. */
+export const escapeSpecials = (s: string) => s.replace(/(\\*)([%&#])/g, (m, slashes: string, c: string) => (slashes.length % 2 ? m : slashes + '\\' + c));
+
+/** A line or a table's row written after a \\ (or a rule): a [ or a * at its start would be read as that command's own
+ *  argument ([m/s] as a length, which stops LaTeX), so it is braced. */
+export const guardStart = (s: string) => s.replace(/^(\s*)([[*])/, '$1{$2}');
+/** The same line read back. */
+export const unguardStart = (s: string) => s.replace(/^(\s*)\{([[*])\}/, '$1$2');
+
 /** The index of the first character from i on that isn't white space. */
 export const skipSpace = (s: string, i: number) => { while (i < s.length && /\s/.test(s[i])) i++; return i; };

@@ -897,7 +897,7 @@ import { marquee, marqueeSvg, marqueeTakes, boxShape } from './marquee';
   function editLabel(target: any) {
     if (!TD.input) return false;
     closeLabel();
-    const row = target.row != null ? E.M.rows[target.row] : null, sg = target.r != null ? E.M.rows[target.r].segs[target.i] : null, an = target.x != null && target.j == null ? E.M.ext[target.x] : null;
+    const row = target.row != null ? E.M.rows[target.row] : null, sg = target.r != null ? E.M.rows[target.r].segs[target.i] : null, ax = target.x != null && target.j == null ? E.M.ext[target.x] : null, an = ax?.k === 'annot' ? ax : null; // (a break has a time, not a label)
     if (!row && !(sg && sg.c === 'D') && !an) return false;
     begin();
     const me: any = (Lb = { target });

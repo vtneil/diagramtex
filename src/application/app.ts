@@ -1,4 +1,4 @@
-import { canScale, objectScale } from '../domain/scale';
+import { canScale, objectScale, drawnAt, editDrawn } from '../domain/scale';
 import { snapTranslation, createSnapIndex, type Guide, type SnapLine } from '../core/smart-snap';
 import { parsePages, formatPages } from '../core/page-range';
 import { createCanvasMagnifier } from '../ui/canvas-magnifier';
@@ -52,7 +52,7 @@ import BinDialog, { type BinDialogModel } from '../ui/BinDialog.svelte';
 import RecoveryDialog, { type RecoveryDialogModel } from '../ui/RecoveryDialog.svelte';
 import TikzExport, { type TikzExportModel } from '../ui/TikzExport.svelte';
 import TikzFigure, { type TikzFigureModel } from '../ui/TikzFigure.svelte';
-import { FIGURE_DEFAULTS, figureTex, labelFor as figureLabelFor, type FigureOpts } from '../domain/tikz-figure';
+import { FIGURE_DEFAULTS, figureTex, sizedPicture, labelFor as figureLabelFor, type FigureOpts } from '../domain/tikz-figure';
 import ToolPanel, { type ToolPanelModel, type ToolSection, type ToolSymbol, type ToolTileSpec } from '../ui/ToolPanel.svelte';
 import ExportPanel, { type ExportPanelModel, type ExportRow, type ExportAction } from '../ui/ExportPanel.svelte';
 import LintList, { type LintItem, type LintListModel } from '../ui/LintList.svelte';
@@ -658,7 +658,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
 
   function openDoc(id: any) {
     TD.math.cancelPending();
-    finishEdit(); finishPoly(); commit();
+    TD.docview?.leave(); finishEdit(); finishPoly(); commit();
     if (state.docId) { saveNow(); keepHistory(); }
     const d: any = store.get<Record<string, any> | null>(LS_DOC + id, null);
     if (!d) return;
@@ -706,6 +706,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     finishEdit(); finishPoly(); commit();
     if (kindOf(m) !== state.doc.kind) { switchKind(kindOf(m), m); return; }
     if (m === state.mode) return;
+    if (state.mode === 'document') TD.docview?.leave();
     applyMode(m, false);
     if (!quiet) scheduleSave();
   }
@@ -743,8 +744,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const id = uid();
     kind = normKind(kind);
     name = name || NEW_NAME[kind];
-    // a whiteboard holds one diagram: imported blocks are merged onto it
-    if (kind === 'board' && blocks) { shapesArr = blocks.filter((b: any) => b.type === 'diagram').flatMap((b: any) => b.shapes || []); blocks = null; }
+    if (kind === 'board' && blocks) blocks = TD.projectFiles.boardBlocks(blocks); // a whiteboard holds one diagram: imported blocks are merged onto it
     store.set(LS_DOC + id, kind === 'page'
       ? { kind, name, page, sheet: sheet || { pages: 1, shapes: [] }, view, mode: 'page' }
       : { kind, name, blocks: blocks || [{ type: 'diagram', shapes: shapesArr || [] }], active: 0, page, view: view || { x: -60, y: -60, zoom: 1 }, mode: kind === 'board' ? 'board' : 'document' }); // a Classic file opens on its page
@@ -1685,7 +1685,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const thr = 8 / state.view.zoom;
     let best = null, bd = thr;
     for (const s of shapes()) {
-      if (exclude && exclude.has(s.id)) continue;
+      if (s.hidden || (exclude && exclude.has(s.id))) continue;
       for (const a of TYPES[s.type].anchors(s)) {
         const d = dist(a, p);
         if (d < bd) { bd = d; best = a; }
@@ -1750,7 +1750,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const tol = 6 / state.view.zoom, L = shapes();
     for (let i = L.length - 1; i >= 0; i--) {
       const t = L[i];
-      if (t.id === self) continue;
+      if (t.hidden || t.id === self) continue;
       const C = linkFrame(t);
       if (!C) continue;
       if (q && q.anchor && TYPES[t.type].anchors(t).some((a: any) => dist(a, q) < 1e-6)) { const uv = toUV(C, q); if (uv) return { id: t.id, ...uv }; }
@@ -1760,6 +1760,18 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     return null;
   }
   const linkPoint = (k: any) => { const C = linkFrame(byId(k.id)); return C && fromUV(C, k.u, k.v); };
+  // put a connector's ends ([x, y, cx, cy fields, point]) where they go on the canvas
+  function placeEnds(s: any, ends: any[]) {
+    editDrawn(s, () => {
+      const o = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 };
+      for (const [X, Y, CX, CY, P] of ends) {
+        const dx = P.x - s[X], dy = P.y - s[Y];
+        s[X] = P.x; s[Y] = P.y;
+        if (s.type === 'curve') { s[CX] += dx; s[CY] += dy; } // the curve keeps its shape near that end
+      }
+      if (s.type === 'line') TD.keepElbowMid(s, o); // an elbow's middle stays put
+    });
+  }
   // put every attached end back on its shape (after anything moved); drops links to shapes that are gone
   let paramErr: any = new Map();
   function syncLinks() {
@@ -1768,17 +1780,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     paramErr = TD.GEOM && ((vars && Object.keys(vars).length) || shapes().some((s: any) => s.ex)) ? TD.params.solve(shapes(), vars, TD.GEOM) : new Map();
     for (const s of shapes()) {
       if (!CONNECT.has(s.type) || !(s.link1 || s.link2)) continue;
-      const o = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 };
+      const at = drawnAt(s), ends: any[] = [];
       for (const [L, X, Y, CX, CY] of Object.values<any>(END)) {
         if (!s[L]) continue;
         const P = linkPoint(s[L]);
         if (!P) { delete s[L]; continue; }
-        const dx = P.x - s[X], dy = P.y - s[Y];
-        if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) continue;
-        s[X] = P.x; s[Y] = P.y;
-        if (s.type === 'curve') { s[CX] += dx; s[CY] += dy; } // the curve keeps its shape near that end
+        const [x, y] = at(s[X], s[Y]), tol = objectScale(s) === 1 ? 1e-9 : 1e-6;
+        if (Math.abs(P.x - x) >= tol || Math.abs(P.y - y) >= tol) ends.push([X, Y, CX, CY, P]);
       }
-      if (s.type === 'line' && (s.x1 !== o.x1 || s.y1 !== o.y1 || s.x2 !== o.x2 || s.y2 !== o.y2)) TD.keepElbowMid(s, o); // an elbow's middle stays put
+      if (ends.length) placeEnds(s, ends);
     }
     syncPos();
   }
@@ -1980,8 +1990,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     render(); if (!state.sel.size) renderProps();
   }
   function pageThumb(k: any, G: any) {
-    const list = onPage(k, G), t = pageTop(k, G);
-    const ctx = { zoom: 1, hit: 0, export: true, scene: shapes() };
+    const list = onPage(k, G).filter((s: any) => !s.hidden), t = pageTop(k, G);
+    const ctx = { zoom: 1, hit: 0, export: true, scene: visible() };
     return `<svg viewBox="0 ${r2(t)} ${r2(G.w)} ${r2(G.h)}" preserveAspectRatio="xMidYMid meet">` +
       `<rect x="0" y="${r2(t)}" width="${r2(G.w)}" height="${r2(G.h)}" fill="#fff"/>` +
       fillDefsAround(() => list.map((s: any) => `<g data-thumb-id="${s.id}">${TYPES[s.type].svg(s, ctx)}</g>`).join('')) + '</svg>';
@@ -2195,10 +2205,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (t.guides) for (const g of t.guides(s)) out.push(`<line class="guide" x1="${g[0]}" y1="${g[1]}" x2="${g[2]}" y2="${g[3]}"/>`);
       if (s.type === 'poly') {
         // small "+" at the middle of each segment: drag it to add a point there
-        const P = s.pts, n = s.closed ? P.length : P.length - 1;
+        const P = s.pts, n = s.closed ? P.length : P.length - 1, at = drawnAt(s);
         for (let i = 0; i < n; i++) {
-          const a = P[i], b = P[(i + 1) % P.length], m = polyMid(s, i), mx = m.x, my = m.y;
-          if (Math.hypot(b[0] - a[0], b[1] - a[1]) * z < 28) continue;
+          const a = P[i], b = P[(i + 1) % P.length], m = polyMid(s, i), [mx, my] = at(m.x, m.y);
+          if (Math.hypot(b[0] - a[0], b[1] - a[1]) * objectScale(s) * z < 28) continue;
           out.push(`<g class="addpt" data-addpt="${i}" data-hid="${s.id}"><circle cx="${mx}" cy="${my}" r="${5 / z}"/><path d="M${mx - 2.6 / z} ${my}h${5.2 / z}M${mx} ${my - 2.6 / z}v${5.2 / z}"/></g>`);
         }
       }
@@ -2254,7 +2264,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     for (const s of shapes()) {
       if (state.sel.has(s.id) || !CONNECT.has(s.type) || !(s.link1 || s.link2)) continue;
       const ends = [];
-      for (const [L, X, Y, CX, CY] of Object.values<any>(END)) if (s[L] && state.sel.has(s[L].id)) ends.push([X, Y, CX, CY, s[X], s[Y], s[CX], s[CY]]);
+      const at = drawnAt(s);
+      for (const [L, X, Y, CX, CY] of Object.values<any>(END)) if (s[L] && state.sel.has(s[L].id)) { const [x, y] = at(s[X], s[Y]); ends.push([X, Y, CX, CY, { x, y }]); }
       if (ends.length) d.ext.push({ s, ends });
     }
   }
@@ -2280,14 +2291,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // put them back on the shapes, which have not moved yet)
   function fastLinks(d: any) {
     const { dx, dy } = d.off;
-    for (const { s, ends } of d.ext) {
-      const o = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 };
-      for (const [X, Y, CX, CY, x, y, cx, cy] of ends) {
-        s[X] = x + dx; s[Y] = y + dy;
-        if (s.type === 'curve') { s[CX] = cx + dx; s[CY] = cy + dy; }
-      }
-      if (s.type === 'line') TD.keepElbowMid(s, o); // an elbow's middle stays put
-    }
+    for (const { s, ends } of d.ext) placeEnds(s, ends.map(([X, Y, CX, CY, p]: any) => [X, Y, CX, CY, { x: p.x + dx, y: p.y + dy }]));
   }
   function endFastMove(d: any) {
     const { dx, dy } = d.off;
@@ -3125,7 +3129,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
             // other shapes' anchors in a grid of thr-sized cells, made once per drag (and again after a zoom)
             if (!drag.snapIdx || drag.snapIdx.thr !== thr) {
               const cells = new Map();
-              for (const sh of shapes()) if (!state.sel.has(sh.id)) for (const t of TYPES[sh.type].anchors(sh)) {
+              for (const sh of shapes()) if (!sh.hidden && !state.sel.has(sh.id)) for (const t of TYPES[sh.type].anchors(sh)) {
                 const k = Math.floor(t.x / thr) + ',' + Math.floor(t.y / thr);
                 (cells.get(k) || cells.set(k, []).get(k)).push(t);
               }
@@ -3313,7 +3317,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   function endDrag(e: any) {
     if (!drag) return;
     const d = drag;
-    if (d.mode === 'guide' && e?.type === 'pointercancel') { if (d.beforeGuides) home().guides = d.beforeGuides; else delete home().guides; drag = null; documentHistory.cancel(); renderOverlay(); renderProps(); return; }
+    // taken away (a palm on the screen, a system gesture), not let go: as it was before, as with Esc
+    if (e?.type === 'pointercancel' && d.mode !== 'pan') { cancelDrag(); return; }
     // a click (no drag) on a member of the selected group: select that member alone
     if (d.mode === 'move' && d.narrow && (!d.moved || (e && e.clientX != null && Math.hypot(e.clientX - d.cx, e.clientY - d.cy) <= 3))) {
       if (d.fast) endFastMove(d);
@@ -4111,14 +4116,16 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       begin();
       if (s.ex && k in s.ex) { delete (s.ex as Record<string, any>)[k]; if (s._ev) delete (s._ev as Record<string, any>)[k]; if (!Object.keys(s.ex).length) { delete s.ex; delete s._ev; } }
       const was = { w: s.w, h: s.h } as Record<string, number>;
-      s[t.dataset.geom] = fromUnit(v, t.dataset.kind);
+      s[k] = fromUnit(v, t.dataset.kind);
+      // a size stays above nothing (an arc's ry at 0 is a circle; a text box's are seen to below)
+      if (t.dataset.kind === 'len' && k !== 'tw' && k !== 'th' && s[k] <= 0) { if (s.type === 'arc' && k === 'ry') delete s.ry; else s[k] = 0.01 * PX; }
       // an image with its proportions kept: the other side follows (unless an expression sets it)
       if (s.type === 'image' && !s.freeRatio && (k === 'w' || k === 'h') && was.w > 0 && was.h > 0) {
         const o = k === 'w' ? 'h' : 'w';
         if (!(s.ex && o in s.ex)) s[o] = was[o] * s[k] / was[k];
       }
       if (CONNECT.has(s.type)) { const g = t.dataset.geom; if (g === 'x1' || g === 'y1') delete s.link1; if (g === 'x2' || g === 'y2') delete s.link2; } // typed coordinates let go
-      if (s.type === 'arc' && t.dataset.geom === 'a2' && s.a2 <= s.a1) s.a2 += 360;
+      if (s.type === 'arc' && (k === 'a1' || k === 'a2')) TD.arcTurn(s); // it ends after it starts, at most a turn on
       if (t.dataset.geom === 'tw' || t.dataset.geom === 'th') {
         s.tw = Math.max(0, s.tw || 0); s.th = Math.max(0, s.th || 0);
         if (s.tw > 0 && !s.align) s.align = 'left';
@@ -4342,6 +4349,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // shapes; anything else comes in through takeIn below. A browser that sends no paste event gets the shapes.
   let pasteTimer = 0, codeFailed = 0;
   function pasteSoon() { clearTimeout(pasteTimer); pasteTimer = setTimeout(() => { if (!document.body.classList.contains('cz-open')) paste(); }, 80); }
+  // text put on the system clipboard along with the shapes just copied (copySel): pasted, it is those shapes
+  function ownCode(text: string) {
+    codeCopied = text;
+    if (clipboard) store.set(LS_CLIP, { shapes: clipboard.shapes, t: clipboard.t, code: text });
+  }
   function ownCopy(text: any) {
     if (text === codeCopied) return true;
     const c: any = store.get(LS_CLIP, null);
@@ -4997,6 +5009,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const P = (x: any, y: any) => { const [u, v] = M(x - cx, y - cy); return [cx + u, cy + v]; };
     const quarter = how === 'cw' || how === 'ccw';
     begin();
+    detachFrom(sel, state.sel);
     if (how === 'fliph' || how === 'flipv') for (const s of sel) if (TD.ROT_TYPES.has(s.type) && s.angle) s.angle = -s.angle;
     for (const s of sel) {
       const t = TYPES[s.type];
@@ -5074,6 +5087,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (how === 'top') dy = B.y - u.b.y;
       if (how === 'bottom') dy = B.y + B.h - (u.b.y + u.b.h);
       if (how === 'middle') dy = B.y + B.h / 2 - (u.b.y + u.b.h / 2);
+      if (Math.abs(dx) > 1e-9 || Math.abs(dy) > 1e-9) detachFrom(u.list, state.sel); // (what stays put stays attached)
       for (const s of u.list) TD.translate(s, dx, dy);
     }
     commit(); render(); renderGeom();
@@ -5090,6 +5104,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     let pos = first[X];
     for (const u of us) {
       const d = pos - u.b[X];
+      if (Math.abs(d) > 1e-9) detachFrom(u.list, state.sel);
       for (const s of u.list) TD.translate(s, axis === 'h' ? d : 0, axis === 'h' ? 0 : d);
       pos += u.b[W] + gap;
     }
@@ -5179,7 +5194,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       setTimeout(() => { destroyView(root); root.remove(); }, 200);
     };
     const copy = async (text: string) => {
-      copySel(); // ⌘V pastes the shapes too
+      copySel(); ownCode(text); // ⌘V pastes the shapes too
       try { await navigator.clipboard.writeText(text); }
       catch { const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
       close();
@@ -5398,7 +5413,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     showHint(uiText('hint.openedShared', 'Opened "{name}" · saved in this browser', { name }), 3000, 'ok');
     return true;
   }
-  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#' + SHARE_KEY)) { setQuick(false); setTable(false); openShared(); } });
+  // a file from outside (a share link, one opened with the installed app) is shown: Quick and Table, over it, are left
+  const leaveTools = () => { setQuick(false); setTable(false); };
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#' + SHARE_KEY)) { leaveTools(); openShared(); } });
   // store a copy of a file under a new name, listed right after `afterId`; returns the new id
   function storeCopy(d: any, name: any, afterId: any) {
     const id = uid(), kind = normKind(d.kind);
@@ -5670,14 +5687,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (a === 'doc') { docAction(arg, ctxFor.doc); return; }
     if (a === 'menu') { const pick = ctxFor.pick; ctxFor = {}; pick?.(arg); return; }
     if (a === 'edit') { const s = selected()[0]; if (!openBlock(s.id)) startEdit(s.id, s.type === 'text' ? 'text' : 'label'); }
-    if (a === 'copy') copySel();
+    if (a === 'copy') { copySel(); copyCode(); }
     if (a === 'tikzexport') openTikzExport();
     if (a === 'img') selImage(arg);
     if (a === 'copytext') {
       const t = selected().map((s: any) => (s.text || s.label || '').trim()).filter(Boolean).join('\n');
       navigator.clipboard.writeText(t).then(() => showHint(uiText('hint.textCopied', 'Text copied'), 1000, 'ok'), () => showHint(uiText('hint.noClipboard', 'Clipboard not available'), 1400, 'error'));
     }
-    if (a === 'cut') { copySel(); deleteSel(); }
+    if (a === 'cut') { copySel(); copyCode(); deleteSel(); }
     if (a === 'paste') paste(ctxFor.at);
     if (a === 'dup') duplicate();
     if (a === 'del') deleteSel();
@@ -6247,7 +6264,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   if ('launchQueue' in window) {
     window.launchQueue.setConsumer(async (p: any) => {
       await TD.ready; await TD.files.ready;
-      for (const h of p.files || []) if (h.kind === 'file') { const f = await h.getFile(); await openText(await f.text(), f.name, h); }
+      for (const h of p.files || []) if (h.kind === 'file') { leaveTools(); const f = await h.getFile(); await openText(await f.text(), f.name, h); }
     });
   }
 
@@ -6277,7 +6294,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     try { fonts = await TD.inlineMathCss(); } catch (e: any) { fonts = ''; }
     return fonts ? svg.replace(/(<svg\b[^>]*>)/, (m: any) => m + xmlStyle(fonts)) : svg;
   }
-  const exportSvg = async () => { if (shapes().length) out(picSlug() + '.svg', await svgWithFonts(shapesSvg(shapes())), 'image/svg+xml'); };
+  const exportSvg = async () => { if (visible().length) out(picSlug() + '.svg', await svgWithFonts(shapesSvg(shapes())), 'image/svg+xml'); };
 
   // ---------------- top-bar commands & insert popover ----------------
   const pop = $('#insertPop');
@@ -6294,7 +6311,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (c === 'saveas') saveFile(true);
     if (c === 'tikz') openTikz();
     if (c === 'latex') { const r = TD.texImages.collect(() => (state.mode === 'page' ? TD.pageToLatex(state.doc) : TD.docToLatex(state.doc))); if (!restorable(r.result)) showHint(noRestore(), 6000, 'warn'); downloadLatex(r.result, r.files); } // a failed export's hint replaces the warning
-    if (c === 'svg') { if (state.mode === 'page') exportPageSvg(); else if (shapes().length) exportSvg(); else showHint(uiText('hint.diagramEmpty', 'This diagram is empty'), 1200, 'warn'); }
+    if (c === 'svg') { if (state.mode === 'page') exportPageSvg(); else if (visible().length) exportSvg(); else showHint(uiText('hint.diagramEmpty', 'This diagram is empty'), 1200, 'warn'); }
     if (c === 'import') openImport('');
     if (c === 'print') printDoc();
     if (c === 'html') exportHtml();
@@ -6444,11 +6461,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     selected?.scrollIntoView({ block: 'nearest' });
   };
 
+  // what is exported, printed and shown in a page's thumbnail: a hidden layer is left out
+  const visible = () => shapes().filter((s: any) => !s.hidden);
   // Page mode: the sheet as SVG, one <svg> per page (for print) or one tall SVG (for download).
   function pageSvgs(): any {
     if (!TD.math.finalizing) return TD.math.synchronous(pageSvgs);
-    const G = pageGeom(), ctx = { zoom: 1, hit: 0, export: true, scene: shapes() };
-    return fillDefsAround(() => '<!--body-->' + shapes().map((s: any) => TYPES[s.type].svg(s, ctx)).join('')).split('<!--body-->');
+    const list = visible(), ctx = { zoom: 1, hit: 0, export: true, scene: list };
+    return fillDefsAround(() => '<!--body-->' + list.map((s: any) => TYPES[s.type].svg(s, ctx)).join('')).split('<!--body-->');
   }
   // pages: the ones to export (0-based, in order), else every page
   async function exportPageSvg(pages?: number[] | null) {
@@ -6479,6 +6498,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   function chosenPages(): number[] | null | undefined {
     if (state.mode !== 'page') return undefined;
     const n = pageGeom().n, p = pagesChoice();
+    if (n < 2) return [0]; // one page: there is no Pages row, and what it said of more pages is past
     return p.mode === 'current' ? [currentPage()] : p.mode === 'custom' ? parsePages(p.text, n) : Array.from({ length: n }, (_, k) => k);
   }
   // one page of several is named for its number (sheet-p3.svg)
@@ -6492,7 +6512,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const saveExpOpts = () => { try { localStorage.setItem(EXP_KEY, JSON.stringify(expOpts)); } catch (e: any) { /* storage blocked */ } };
   let rasterCss: any = null;
   async function rasterStyle() {
-    const eng = TD.math.engine;
+    const eng = TD.math.engine + ' ' + TD.math.font; // Computer Modern, Times and Palatino are all KaTeX's, each with faces of its own
     if (!rasterCss || rasterCss[0] !== eng) {
       let fonts = '';
       try { fonts = await TD.inlineMathCss(); } catch (e: any) { fonts = ''; }
@@ -6523,6 +6543,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   function shapeSources(list: any[]): any {
     if (!TD.math.finalizing) return TD.math.synchronous(() => shapeSources(list));
+    list = list.filter((s: any) => !s.hidden);
     if (!list.length) return [];
     const b = TD.bboxOf(list.flatMap((s: any) => { const q = TD.bbox(s); return [{ x: q.x, y: q.y }, { x: q.x + q.w, y: q.y + q.h }]; }), 8);
     const svg = shapesSvg(list, 8, false);
@@ -6609,6 +6630,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (fmt === 'svg') { if (pages) void exportPageSvg(pages); else runCmd('svg'); return; }
     const srcs = exportSources(pages);
     if (!srcs.length) { showHint(uiText('hint.diagramEmpty', 'This diagram is empty'), 1200, 'warn'); return; }
+    const id = state.docId, name = picSlug(), suffix = pagesSuffix(pages), many = state.mode === 'page' && pageGeom().n > 1; // (another file may be open by the end)
     if (fmt === 'pdf' && !expOpts.flat) { printVector(srcs, picSlug() + pagesSuffix(pages)); return; }
     await askDir();
     // a live note while it renders, then each file's landing (out) stacks over it; a failure takes its place
@@ -6616,14 +6638,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       : uiText('hint.exportingAt', 'Exporting {fmt} at {dpi} DPI…', { fmt: fmt.toUpperCase(), dpi: expOpts.dpi }));
     try {
       const files: [string, Blob][] = [];
-      if (fmt === 'pdf') files.push([picSlug() + pagesSuffix(pages) + '.pdf', await flatPdf(srcs, expOpts.flatDpi)]);
+      if (fmt === 'pdf') files.push([name + suffix + '.pdf', await flatPdf(srcs, expOpts.flatDpi)]);
       else for (const src of srcs) {
         const c = await rasterise(src, expOpts.transparent && !src.page);
         // a page of several keeps its number, whichever pages go
-        files.push([picSlug() + (src.page && pageGeom().n > 1 ? `-p${src.k + 1}` : '') + '.png', await pngWithDpi(c, expOpts.dpi)]);
+        files.push([name + (src.page && many ? `-p${src.k + 1}` : '') + '.png', await pngWithDpi(c, expOpts.dpi)]);
       }
       job.done();
-      for (const [name, blob] of files) await out(name, blob);
+      for (const [file, blob] of files) await out(file, blob, undefined, id);
     } catch (e: any) { job.fail(uiText('hint.exportFailed', 'Export failed: {error}', { error: e.message || e }), 3000); }
   }
   // the Export panel: the kit's popover under the Export button, its body built here
@@ -7139,6 +7161,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (scope === 'pic') {
       const list = $('#tikzSelOnly').checked && state.sel.size ? selected() : shapes();
       src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine })).result;
+      if (figOn) src = sizedPicture(src, figOpts); // at the size the code shown gives it (a float has no place in a standalone page)
       const at = (t: string) => t.split('\n').findIndex((l) => l.trimStart().startsWith('\\begin{tikzpicture}')); // (indented in a figure)
       shift = at(src) - at(tikzText);
     }
@@ -7218,8 +7241,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // pages: in Page mode, the ones to export (0-based), else every page
   async function exportTexPdf(engine: TexEngine, pages?: number[] | null) {
     if (pages === null) return; // a list that can't be read: the panel says why
+    // the file it is of: compiling takes seconds, and another may be open by the end
+    const id = state.docId, name = slug() + pagesSuffix(pages) + '.pdf';
+    await askDir();
+    if (state.docId !== id) return;
     const pdf = await compileFile(engine, pages);
-    if (pdf) { await out(slug() + pagesSuffix(pages) + '.pdf', pdf as BlobPart, 'application/pdf'); taken(); }
+    if (pdf) await out(name, pdf as BlobPart, 'application/pdf', id);
   }
   // The PDF printed: in a hidden frame, through the browser's PDF viewer (WebKit's can't print from a frame, so there
   // it opens in a tab of its own, to print from)
@@ -7581,6 +7608,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       renderDocList();
     }
     else if (!shared) { newDoc('Welcome to DiagramTeX', null, null, sampleBlocks()); zoomFit(); } // the very first visit
+    // the shared file is what this page opens on, not Quick or Table as they were left (the next start too, as when a
+    // link is followed here)
+    if (shared && !EMBED) { try { localStorage.removeItem(QUICK_KEY); localStorage.removeItem(TABLE_KEY); } catch (e: any) { /* storage blocked */ } }
     if (shared) await openShared();
     if (!state.docId) { newDoc('Welcome to DiagramTeX', null, null, sampleBlocks()); zoomFit(); } // a broken link and no files
     setTool('select');

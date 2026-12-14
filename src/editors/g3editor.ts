@@ -1075,7 +1075,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
       rows.push(field(t('ui.name', 'Name'), 'cname', st.name, { class: 'mono' }), vf('r', 'sr', st.r), vf(t('editor.g3.thetaZ', 'θ from z'), 'sth', st.th), vf(t('editor.g3.phiX', 'φ from x'), 'sph', st.ph), note(`${st.simple ? '' : t('editor.g3.help.shadows', 'Shadows: ({name}xy), ({name}x), ({name}y), ({name}z)… · ', { name: st.name })}${t('editor.g3.help.spoint', 'Drag the point or type a value, e.g. {example}', { example: '\\thetavec' })}`));
     } else if (st.k === 'path' || st.k === 'node' || st.k === 'arc') {
       const sty = G.styleOf(E.src, st.o), O = sty.items;
-      const colorItem = O.find((o: any) => o.k === 'color' && o.v != null) || O.find(COLORK), color = colorItem ? (colorItem.v != null ? colorItem.v : colorItem.k) : 'black';
+      const colorItem = (st.k === 'node' && O.find((o: any) => o.k === 'text' && o.v != null)) || O.find((o: any) => o.k === 'color' && o.v != null) || O.find(COLORK), color = colorItem ? (colorItem.v != null ? colorItem.v : colorItem.k) : 'black';
       const fillItem = O.find((o: any) => o.k === 'fill' && o.v != null), fill = fillItem ? fillItem.v : st.cmd === 'fill' || st.cmd === 'filldraw' ? color : 'none';
       const lb = labelOf(E.sel);
       if (st.k === 'path') rows.push({ kind: 'points', points: st.els.filter((x: any) => x.t === 'pt').map((p: any, i: number) => {
@@ -1101,7 +1101,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
         const lo = st.k === 'arc' ? G.styleOf(E.src, st.lo) : G.styleOf(E.src, lb && lb.node ? lb.node.o : st.o), posv = Object.entries<any>(G.POS).find(([, a]) => a === lo.anchor);
         rows.push(row(t('ui.position', 'Position'), { kind: 'select', value: posv ? posv[0] : '', attrs: { 'data-f': 'lpos' }, options: [['', t('ui.centre', 'Centre')], ...Object.keys(G.POS).map(k => [k, sideName(k)])] }));
       }
-      const known = (o: any) => COLORK(o) || ['color', 'fill', 'opacity', 'fill opacity', 'draw opacity'].includes(o.k) || G.WIDTHS[o.k] != null || ['dashed', 'dotted', 'densely dashed', 'loosely dashed', 'densely dotted', 'loosely dotted', 'solid'].includes(o.k) || /^tdplot_/.test(o.k) || (o.v == null && /-/.test(o.k) && !/_/.test(o.k));
+      const known = (o: any) => COLORK(o) || (st.k === 'node' && o.k === 'text') || ['color', 'fill', 'opacity', 'fill opacity', 'draw opacity'].includes(o.k) || G.WIDTHS[o.k] != null || ['dashed', 'dotted', 'densely dashed', 'loosely dashed', 'densely dotted', 'loosely dotted', 'solid'].includes(o.k) || /^tdplot_/.test(o.k) || (o.v == null && /-/.test(o.k) && !/_/.test(o.k));
       rows.push(field(t('ui.options', 'Options'), 'rest', O.filter((o: any) => !known(o)).map((o: any) => o.t).join(', '), { class: 'mono', placeholder: t('editor.g3.otherOptions', 'other TikZ options') }));
     } else if (st.k === 'pic') {
       const O = st.o ? G.optList(E.src, st.o.s, st.o.e) : [], g = (k: string) => (O.find((o: any) => o.k === k) || {}).v, q = O.find((o: any) => o.k[0] === '"'), color = (O.find(COLORK) || {}).k || 'black';
@@ -1138,7 +1138,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     if (f === 'vth' || f === 'vph') { const n = parseFloat(v); if (!isFinite(n)) return null; return G.setView(src, f === 'vth' ? n : Lx.view.th, f === 'vph' ? n : Lx.view.ph); }
     if (f === 'scale') { const n = parseFloat(v); if (!(n > 0)) return null; return G.setScale(src, n, FLAT); }
     if (!st) return null;
-    if (!val && !/^(label|rest|plabel)$/.test(f)) return null;
+    if (!val && !/^(label|rest|plabel|fill|width|lpos|t?color)$/.test(f)) return null; // (those can be cleared)
     if (f === 'label') return setLabel(src, E.sel, v);
     if (f === 'cname') {
       if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(val) || (val !== st.name && Lx.names.has(val))) return null;
@@ -1168,7 +1168,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
       return c ? G.edits(src, sp(c)) : null;
     }
     const opt = (match: any, txt: any) => G.edits(src, G.setOpt(Lx, st, match, txt));
-    if (f === 'color' || f === 'tcolor') return opt((o: any) => (o.k === 'color' && o.v != null) || COLORK(o), val === 'black' || !val ? null : f === 'tcolor' ? `text=${TD.texColor.wrap(val)}` : /[,;]/.test(val) ? `color=${TD.texColor.wrap(val)}` : val);
+    if (f === 'color' || f === 'tcolor') return opt((o: any) => (o.k === 'color' && o.v != null) || COLORK(o) || (f === 'tcolor' && o.k === 'text'), val === 'black' || !val ? null : f === 'tcolor' ? `text=${TD.texColor.wrap(val)}` : /[,;]/.test(val) ? `color=${TD.texColor.wrap(val)}` : val);
     if (f === 'fill') {
       if (st.k !== 'path') return null;
       const fv = val || 'none';
@@ -1198,7 +1198,7 @@ import { marquee, marqueeSvg, marqueeTakes } from './marquee';
     }
     if (f === 'rest') {
       const sty = G.styleOf(src, st.o), O = sty.items;
-      const known = (o: any) => COLORK(o) || ['color', 'fill', 'opacity', 'fill opacity', 'draw opacity'].includes(o.k) || G.WIDTHS[o.k] != null || ['dashed', 'dotted', 'densely dashed', 'loosely dashed', 'densely dotted', 'loosely dotted', 'solid'].includes(o.k) || /^tdplot_/.test(o.k) || (o.v == null && /-/.test(o.k) && !/_/.test(o.k));
+      const known = (o: any) => COLORK(o) || (st.k === 'node' && o.k === 'text') || ['color', 'fill', 'opacity', 'fill opacity', 'draw opacity'].includes(o.k) || G.WIDTHS[o.k] != null || ['dashed', 'dotted', 'densely dashed', 'loosely dashed', 'densely dotted', 'loosely dotted', 'solid'].includes(o.k) || /^tdplot_/.test(o.k) || (o.v == null && /-/.test(o.k) && !/_/.test(o.k));
       const keep = O.filter(known).map((o: any) => o.t), all = keep.concat(val ? [val] : []).join(', ');
       if (st.o) return G.edits(src, [{ s: st.o.s, e: st.o.e, t: all }]);
       return all ? G.edits(src, [{ s: st.oAt, e: st.oAt, t: `[${all}]` }]) : null;

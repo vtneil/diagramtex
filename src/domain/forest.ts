@@ -1218,6 +1218,7 @@ function build(s: any) {
     for (const [x, y] of e.pts) ext(x - 1, y - 1, x + 1, y + 1);
     for (const l of e.labels || []) ext(l.x - l.w / 2, l.y - l.h / 2, l.x + l.w / 2, l.y + l.h / 2);
   }
+  if (!isFinite(x1)) for (const me of nodes) ext(me.x - me.w / 2, me.y - me.h / 2, me.x + me.w / 2, me.y + me.h / 2); // every node a phantom: the room they keep
   const levels = 1 + Math.max(...nodes.map((m) => m.depth));
   return { nodes, edges, marks, under, over, bb: { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, warnings, n: nodes.length, levels, G, U, grow, rev, libs: [...libs] };
 }

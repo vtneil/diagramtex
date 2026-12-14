@@ -874,8 +874,12 @@ function drawRow(row: any, cfg: any) {
     const p = prev;
     prev = c;
     if (BAND(c)) {
-      // the same value goes on, unless it is written with braces (a new value) or the kind changes
-      if (band && p === c && seg.t == null) return;
+      // the same value goes on, unless it or the one before is written with braces (a new value) or the kind changes; a
+      // background of its own changes there, with no crossing (as pdflatex draws it)
+      if (band && p === c && seg.t == null && band.seg.t == null) {
+        if ((band.seg.bg || '') !== (seg.bg || '')) { closeBand(a, null); openBand(seg, null, a); }
+        return;
+      }
       if (band) { closeBand(a, a + ds / 2); openBand(seg, a + ds / 2, a + ds); return; }
       if (p === 'L' || p === 'H') { pen(null, [[a, LEVEL[p]], [a + ds / 2, 0.5]]); openBand(seg, a + ds / 2, a + ds); return; }
       if (p && MID(p)) { openBand(seg, a, a + ds / 2); return; }

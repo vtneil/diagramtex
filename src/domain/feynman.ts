@@ -606,7 +606,7 @@ function envOf(wrap: string, env: string, warn: any, macros?: Map<string, string
 // ---------------------------------------------------------------- writing the code
 const num = num3;
 function vertexCode(v: any) {
-  if (v.x == null && v.seg) return `\\path (${v.seg.p}) -- (${v.seg.q}) coordinate [pos=${num(v.seg.t)}] (${v.name});`;
+  if (v.x == null && v.seg) return `\\path (${v.seg.p}) -- (${v.seg.q}) coordinate [pos=${num(v.seg.t)}]${v.anon ? '' : ` (${v.name})`};`;
   const o = v.o.slice();
   if (v.x == null && v.rel) o.push(`${v.rel.dir}=${v.rel.d ? v.rel.d + ' ' : ''}of ${v.rel.of}`);
   // (a position the drawing could not read is written as it was)

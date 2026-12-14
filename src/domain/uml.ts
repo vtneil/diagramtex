@@ -332,7 +332,7 @@ function itemCode(it: any, pad: string) {
     // a longer path; its end follows a rename like a plain line's
     return head + it.steps.map((s: any, k: number) => `${s.op === 'move' ? '' : ` ${s.op}`}${lab(s.labels, 0)} ${s.rel}(${k === it.steps.length - 1 && !s.rel && it.b ? it.b : s.to})${lab(s.labels, 1)}`).join('') + ';';
   }
-  if (it.k === 'color') return `${pad}${it.def ? '\\def' : '\\renewcommand'}{\\uml${it.which}color}{${it.v}}`;
+  if (it.k === 'color') return `${pad}${it.def ? `\\def\\uml${it.which}color` : `\\renewcommand{\\uml${it.which}color}`}{${it.v}}`;
   if (it.k === 'school') return `${pad}\\switchUmlcdSchool`;
   if (it.k === 'pkg') return `${pad}\\begin{package}{${it.name}}`;
   if (it.k === 'endpkg') return `${pad}\\end{package}`;
@@ -727,7 +727,8 @@ function build(src: any) {
       // pos runs along the path, or along its step (span: the step's first and last point); on an elbow 0.5
       // is the corner
       const [k0, k1] = lb.span || [0, pts.length - 1], n = k1 - k0;
-      let k = k0 + Math.min(n - 1, Math.floor(T.pos * n)), u = T.pos * n - (k - k0);
+      let k = k0 + Math.max(0, Math.min(n - 1, Math.floor(T.pos * n))), // (pos=-.2: before the line's start)
+        u = T.pos * n - (k - k0);
       if (T.pos >= 1) { k = k1 - 1; u = 1; }
       const p0 = pts[k], p1 = pts[k + 1], P = [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u];
       const dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1;

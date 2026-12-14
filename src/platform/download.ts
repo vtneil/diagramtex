@@ -18,15 +18,16 @@ export function createExportWriter(files: {
   exportDir(id: string | null): Promise<ExportDirectory | null>;
   writeIn(directory: ExportDirectory, name: string, data: Blob): Promise<void>;
 }, documentId: () => string | null, report: (outcome: ExportOutcome) => void) {
-  return async function writeExport(name: string, data: Blob | BlobPart, type?: string) {
+  // id: the file it is of, when making it took a while (another may be open by now)
+  return async function writeExport(name: string, data: Blob | BlobPart, type?: string, id = documentId()) {
     const blob = data instanceof Blob ? data : new Blob([data], { type });
-    const directory = files.dirOf(documentId()) && await files.exportDir(documentId());
+    const directory = files.dirOf(id) && await files.exportDir(id);
     // a folder that failed or wasn't allowed says "downloaded instead" itself, so that is the one report
     if (directory) {
       try { await files.writeIn(directory, name, blob); report({ kind: 'saved', name, folder: directory.name }); return; }
       catch (error: any) { downloadBlob(name, blob); report({ kind: 'folderFailed', name, folder: directory.name, error: (error as Error).message }); return; }
     }
-    const folder = files.dirOf(documentId());
+    const folder = files.dirOf(id);
     downloadBlob(name, blob);
     report(folder ? { kind: 'noAccess', name, folder: folder.name } : { kind: 'downloaded', name });
   };

@@ -211,7 +211,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
     inp.blur();
     close(() => setTimeout(() => x.run(), 0)); // after the box lets go of the keyboard
   }
-  inp.addEventListener('input', () => { model.cur = 0; find(); draw(); });
+  inp.addEventListener('input', () => { model.query = inp.value; model.cur = 0; find(); draw(); });
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();
     const n = shown.length, cur = model.cur;
@@ -225,9 +225,9 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
     const r = (e.target as Element).closest<HTMLElement>('.cmdk-row');
     if (r && +r.dataset.i! !== model.cur) { model.cur = +r.dataset.i!; flushSync(); }
   });
-  list.addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the focus
   list.addEventListener('click', (e) => { const r = (e.target as Element).closest<HTMLElement>('.cmdk-row'); if (r) run(+r.dataset.i!); });
-  root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } });
+  // a press anywhere else in the box leaves the keys with the field
+  root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } else if (e.target !== inp) { e.preventDefault(); inp.focus({ preventScroll: true }); } });
   window.addEventListener('resize', () => { if (!root.hidden) place(); });
 
   const modalOpen = () => [...document.querySelectorAll('[aria-modal="true"]')].some((el) => el !== box && el.getClientRects().length && !el.closest('.modal-leaving'))
@@ -235,6 +235,7 @@ import CommandSearch, { type CommandSearchModel } from '../CommandSearch.svelte'
   // ⌘K (Ctrl+K) opens it from anywhere, a text field too, and closes it again; a block editor takes the key first, for
   // its own palette's search, and a dialog keeps it
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !shut() && !root.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); close(); return; } // wherever the focus went
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.isComposing || e.key.toLowerCase() !== 'k') return;
     if (shut() && modalOpen()) return;
     e.preventDefault(); e.stopPropagation();

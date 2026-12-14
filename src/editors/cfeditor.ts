@@ -305,7 +305,7 @@ import { keepComments } from './keep-comments';
     text = String(text);
     if (v.g) {
       if (text.trim()) v.g.raw = text;
-      else { const ch = v.g.parent; ch.items.splice(ch.items.indexOf(v.g), 1); }
+      else { const ch = v.g.parent; ch.items.splice(ch.items.indexOf(v.g), 1); v.g = null; } // (gone: the atom is found again by its bond or as its molecule's first)
     } else if (text.trim()) {
       v.chain.items.splice(v.idx, 0, { t: 'atom', raw: text });
     }

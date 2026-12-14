@@ -267,12 +267,26 @@ import { envClose, isMathEnv, logicalLinesAt } from '../../core/tex-envs';
     if (isQc(el)) return TD.texMath.qcSpans(el.value).some(([a, b]: any) => pos >= a && pos <= b);
     return inMath(el.value, pos);
   }
-  // does the line around pos have as many closers as openers of this kind (escaped ones aside)?
-  function balanced(t: any, pos: any, open: any) {
+  // does the line around pos have as many closers as openers of this kind (escaped ones aside; esc: only \{ and \})?
+  function balanced(t: any, pos: any, open: any, esc = false) {
     const a = t.lastIndexOf('\n', pos - 1) + 1, b = t.indexOf('\n', pos), line = t.slice(a, b < 0 ? t.length : b);
     let d = 0;
-    for (let i = 0; i < line.length; i++) { if (line[i] === '\\') { i++; continue; } if (line[i] === open) d++; else if (line[i] === PAIR[open]) d--; }
+    for (let i = 0; i < line.length; i++) {
+      const back = line[i] === '\\';
+      if (back) i++;
+      if (back !== esc) continue;
+      if (line[i] === open) d++; else if (line[i] === PAIR[open]) d--;
+    }
     return d === 0;
+  }
+  // the closer typed for the last opener: where it stands, and what stood before it
+  let lastPair: { el: any; before: string } | null = null;
+  // is the closer at `at` the partner of the bracket just before it, rather than of one further out (\left( in (|))?
+  function pairedAt(el: any, at: number, shut: string) {
+    const t = el.value;
+    if (!t.startsWith(shut, at)) return false;
+    if (lastPair && lastPair.el === el && lastPair.before === t.slice(0, at)) return true;
+    return balanced(t, at, SHUT[shut.slice(-1)], shut.length > 1);
   }
   function put(el: any, text: any, a: any, b: any, selA: any, selB: any) {
     el.setSelectionRange(a, b);
@@ -293,6 +307,7 @@ import { envClose, isMathEnv, logicalLinesAt } from '../../core/tex-envs';
       const close = esc ? '\\}' : PAIR[k];
       if (a !== b) { put(el, k + t.slice(a, b) + close, a, b, a + 1, b + 1); e.preventDefault(); return; }
       if (a < t.length && !/[\s$]/.test(t[a])) return; // only at the end, or before a space or the $ that ends the maths: elsewhere just the opener
+      lastPair = { el, before: t.slice(0, a) + k };
       put(el, k + close, a, a, a + 1, a + 1);
       e.preventDefault();
     } else if (SHUT[k]) {
@@ -305,5 +320,5 @@ import { envClose, isMathEnv, logicalLinesAt } from '../../core/tex-envs';
     }
   }, true); // capture: fields such as the label popup stop their keys from bubbling
 
-  TD.texMath = { spans, inMath, qcSpans };
+  TD.texMath = { spans, inMath, qcSpans, pairedAt };
 })();

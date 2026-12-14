@@ -169,9 +169,22 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (st === 'particle') editLabel({ v: name });
     return name;
   }
+  // A vertex written without a name is known here by its place among the others like it, as the code read again counts
+  // them: counted again when one goes or gets a name.
+  function countAnon() {
+    let n = 0;
+    for (const v of E.M.vertices) if (v.anon) v.name = `\u0001${++n}`;
+  }
+  // a line needs a name at each end: a vertex without one gets one
+  function nameEnds(...ends: any[]): any[] {
+    const vs = ends.map((name) => vOf(name)); // (the vertices first: naming one counts the others again)
+    for (const v of vs) if (v && v.anon) rename(v, newName());
+    return vs.map((v, i) => (v ? v.name : ends[i]));
+  }
   function addEdge(a: any, b: any) {
     if (a === b) return;
     edit(() => {
+      [a, b] = nameEnds(a, b);
       const ch = Math.max(-1, ...E.M.edges.map((e: any) => e.ch)) + 1;
       E.M.edges.push({ a, b, o: E.prop === 'plain' ? [] : [E.prop], ch });
     });
@@ -182,6 +195,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       pin(dependents(name));
       E.M.vertices = E.M.vertices.filter((v: any) => v.name !== name);
       E.M.edges = E.M.edges.filter((e: any) => e.a !== name && e.b !== name);
+      countAnon();
     });
     E.sel = null; draw(); renderProps();
   }
@@ -202,7 +216,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     if (!to || to === v.name || !/^[A-Za-z0-9_.']+$/.test(to) || vOf(to)) return false;
     for (const e of E.M.edges) { if (e.a === v.name) e.a = to; if (e.b === v.name) e.b = to; }
     for (const w of E.M.vertices) if (w.rel && w.rel.of === v.name) w.rel.of = to;
-    v.name = to; E.sel = { v: to };
+    v.name = to; v.anon = false; countAnon(); E.sel = { v: to };
     return true;
   }
 
@@ -429,9 +443,9 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       else if (!vn && overStage(e)) {
         const [x, y] = envPt(...(toCm(e, !e.altKey) as [number, number]));
         begin();
-        const name = newName();
+        const [from] = nameEnds(d.from), name = newName();
         E.M.vertices.push({ name, o: [], x, y, rel: null, text: null, decl: true });
-        E.M.edges.push({ a: d.from, b: name, o: E.prop === 'plain' ? [] : [E.prop], ch: Math.max(-1, ...E.M.edges.map((x: any) => x.ch)) + 1 });
+        E.M.edges.push({ a: from, b: name, o: E.prop === 'plain' ? [] : [E.prop], ch: Math.max(-1, ...E.M.edges.map((x: any) => x.ch)) + 1 });
         E.M.dirty = true; commit();
         E.sel = { e: E.M.edges.length - 1 }; renderProps();
       }
@@ -511,7 +525,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
       const rest = v.o.filter((it: any) => !F.VERTEX_STYLES.includes(kv(it).k));
       const links = M.edges.filter((ed: any) => ed.a === v.name || ed.b === v.name).length;
       show(styleName(st) || caption(STYLE_NAMES['']), links === 1 ? uiText('editor.fy.oneLine', '1 line') : uiText('editor.fy.nLines', '{n} lines', { n: links }), [
-        field(uiText('editor.fy.name', 'Name'), 'name', v.name, { class: 'mono' }), selectField(uiText('editor.fy.shape', 'Shape'), 'style', Object.entries<any>(STYLE_NAMES).map(([k, m]) => [k, caption(m)]), st),
+        field(uiText('editor.fy.name', 'Name'), 'name', v.anon ? '' : v.name, { class: 'mono' }), selectField(uiText('editor.fy.shape', 'Shape'), 'style', Object.entries<any>(STYLE_NAMES).map(([k, m]) => [k, caption(m)]), st),
         field(uiText('editor.fy.label', 'Label'), 'text', mathOf(v.text || ''), { 'data-tx': 'math', placeholder: uiText('editor.commonB.nonePlaceholder', 'none') }),
         numField('x', 'x', x == null ? '' : F.num(x), 'cm', { step: '0.25' }), numField('y', 'y', y == null ? '' : F.num(y), 'cm', { step: '0.25' }),
         ...(v.x == null ? [note(v.rel ? uiText('editor.fy.placedRel', 'Placed {dir} of {of} · moving sets a position', { dir: v.rel.dir, of: v.rel.of }) : uiText('editor.fy.noPosition', 'No position yet · moving sets one'))] : []),
@@ -536,7 +550,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     show(uiText('editor.fy.diagram', 'Diagram'), uiText('editor.fy.diagramSummary', '{v} vertices · {e} lines', { v: M.vertices.length, e: M.edges.length }), [note(uiText('editor.fy.help1', 'Place vertices from the left · Drag: move ('), { kbd: '⌥' }, uiText('editor.fy.help2', ' free) · Drag blue handle to a vertex: line · Double-click: label'))]);
   }
   props.addEventListener('focusin', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) begin(); });
-  props.addEventListener('focusout', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { if (e.target.dataset.f === 'name') { const v = selV(); if (v && v.name !== e.target.value.trim()) e.target.value = v.name; } commit(); renderProps(); } });
+  props.addEventListener('focusout', (e: any) => { if (!isViewUpdating() && e.target.matches('input, select')) { if (e.target.dataset.f === 'name') { const v = selV(); if (v && v.name !== e.target.value.trim()) e.target.value = v.anon ? '' : v.name; } commit(); renderProps(); } });
   props.addEventListener('input', (ev: any) => {
     const t = ev.target, f = t.dataset.f;
     if (!f) return;

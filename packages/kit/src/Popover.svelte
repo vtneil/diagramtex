@@ -35,6 +35,10 @@
     if (direction === 'out') node.classList.add('leaving');
     return { duration: reduced() ? 0 : direction === 'out' ? 120 : 140, easing: cubicOut, css: (k: number) => `opacity: ${k}; scale: ${0.97 + 0.03 * k}` };
   }
+  // closed and opened again while it fades, the same element comes back, and Svelte keeps the transitions it had (pop
+  // isn't asked again): so `leaving` goes and comes with the fades themselves
+  const coming = () => { if (el && !el.inert) { el.classList.remove('leaving'); place(); } };
+  const going = () => el?.classList.add('leaving');
   onMount(() => {
     place();
     if (focusFirst) el!.querySelector<HTMLElement>('button:not(:disabled), input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus({ preventScroll: true });
@@ -56,5 +60,5 @@
   });
   $effect(() => { void anchor; void placement; place(); });
 </script>
-<div bind:this={el} {@attach portal} in:pop|global out:pop|global class={['popover', 'kit-pop', extra]} {role} aria-label={label} tabindex="-1"
+<div bind:this={el} {@attach portal} in:pop|global out:pop|global onintrostart={coming} onoutrostart={going} class={['popover', 'kit-pop', extra]} {role} aria-label={label} tabindex="-1"
   style:--pop-inset={inset + 'px'} style:width={width ? width + 'px' : undefined} style:transform-origin={origin} {...rest}>{@render children()}</div>

@@ -101,7 +101,43 @@ check('graph spread: parts side by side, lone nodes apart, directed edges rightw
   assert.ok(Math.abs(wide[0][0] - wide[1][0]) >= 4, 'wide labels kept apart');
 });
 
+check('graph spread: wide lone nodes keep apart from each other and from the parts above (audit 2026-12-13, 39)', () => {
+  const apart = (n, E, size) => {
+    const P = F.spread(n, E, { step: 1.5, size });
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const [w1, h1] = size(i), [w2, h2] = size(j), dx = Math.abs(P[i][0] - P[j][0]), dy = Math.abs(P[i][1] - P[j][1]);
+      assert.ok(dx >= (w1 + w2) / 2 - 1e-9 || dy >= (h1 + h2) / 2 - 1e-9, `${i} and ${j} overlap: ${dx.toFixed(2)}, ${dy.toFixed(2)}`);
+    }
+    return P;
+  };
+  apart(7, [], () => [5, 0.7]);
+  apart(8, [[0, 1], [1, 2]], (i) => (i < 3 ? [0.7, 0.7] : [4, 3.2]));
+  const same = F.spread(4, [], { step: 1.5 });
+  assert.equal(Math.abs(same[0][0] - same[1][0]), 1.5, 'small ones a step apart, as before');
+});
+check('graph spread: an undirected part has its first node towards the top left (39)', () => {
+  for (const E of [[[0, 1], [0, 2]], [[0, 1], [1, 2], [2, 3], [3, 1]], [[0, 1], [0, 2], [0, 3], [3, 4]]]) {
+    const n = Math.max(...E.flat()) + 1, P = F.spread(n, E, { step: 1.5 });
+    const mean = (k) => P.reduce((a, p) => a + p[k], 0) / n;
+    assert.ok(P[0][0] <= mean(0) + 0.01 && P[0][1] >= mean(1) - 0.01, `node 0 at ${P[0]} of ${P.map((p) => p.map((v) => v.toFixed(2)))}`);
+  }
+});
+
 // ---- the wrapping compiles
+const CD = '\\begin{tikzcd}\n  A \\arrow[r] & B \\\\\n  C & D\n\\end{tikzcd}';
+check('tikz export: a picture with & in it is sized by \\adjustbox, whose argument keeps its & (audit 2026-12-13, 12)', () => {
+  for (const [o, want] of [[{ size: 'scale', scale: 0.5 }, /\\adjustbox\{scale=0?\.5\}/], [{ size: 'fit', width: 50 }, /\\adjustbox\{width=/]]) {
+    const t = F.figureTex(CD, { ...D, ...o });
+    assert.ok(want.test(t) && !/\\(scale|resize)box/.test(t), t);
+  }
+  assert.ok(/\\(scale|resize)box/.test(F.figureTex(SNIP, { ...D, size: 'scale', scale: 0.5 })), 'others as before');
+});
+check('tikz export: a caption\'s \\$ is a dollar, and \\\\ before % a line break (52)', () => {
+  const cap = (caption) => /\\caption\{([\s\S]*?)\}\n/.exec(F.figureTex(SNIP, { ...D, caption }) + '\n')[1];
+  assert.equal(cap('Costs \\$5 & up'), 'Costs \\$5 \\& up');
+  assert.equal(cap('a\\\\% b'), 'a\\\\\\% b');
+  assert.equal(cap('50\\% of $a&b$'), '50\\% of $a&b$');
+});
 const NOTEX = process.argv.includes('--no-tex');
 let tex = false;
 try { execFileSync('pdflatex', ['--version'], { stdio: 'ignore' }); tex = !NOTEX; } catch { /* no TeX here */ }
@@ -114,9 +150,9 @@ if (tex) check('tikz export: every wrapping compiles with pdflatex', () => {
     { ...D, size: 'fit', width: 5, widthUnit: 'cm', height: 2, heightUnit: 'cm', keepRatio: false, align: 'right', placement: '' },
     { ...D, wrap: 'plain', size: 'scale', scale: 0.5 },
   ];
-  const parts = variants.map((o) => F.figureTex(SNIP, o));
+  const parts = [...variants.map((o) => F.figureTex(SNIP, o)), ...variants.map((o) => F.figureTex(CD, { ...o, label: '' }))];
   const pkgs = new Set(parts.flatMap((t) => [...t.matchAll(/\\usepackage\{([^}]+)\}/g)].map((m) => m[1])));
-  const doc = ['\\documentclass[a4paper]{article}', ...[...pkgs].map((p) => `\\usepackage{${p}}`), '\\begin{document}', 'See Figure~\\ref{fig:a}.', '', ...parts, '\\end{document}', ''].join('\n');
+  const doc = ['\\documentclass[a4paper]{article}', '\\usepackage{tikz-cd}', ...[...pkgs].map((p) => `\\usepackage{${p}}`), '\\begin{document}', 'See Figure~\\ref{fig:a}.', '', ...parts, '\\end{document}', ''].join('\n');
   fs.writeFileSync(path.join(dir, 'f.tex'), doc);
   try { execFileSync('pdflatex', ['-interaction=nonstopmode', '-halt-on-error', 'f.tex'], { cwd: dir, stdio: 'pipe' }); }
   catch (e) { throw new Error('pdflatex failed:\n' + fs.readFileSync(path.join(dir, 'f.log'), 'utf8').split('\n').filter((l) => l.startsWith('!')).join('\n')); }

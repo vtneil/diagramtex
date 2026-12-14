@@ -165,7 +165,7 @@ function layoutPart(m: number, E: [number, number][], D: number[][], half: Pt[],
   let fx = 0, fy = 0;
   if (directed.length) for (const [a, b] of directed) { fx += P[b][0] - P[a][0]; fy += P[b][1] - P[a][1]; }
   else { fx = -P[0][0]; fy = -P[0][1]; }
-  const flipX = fx < -1e-9, flipY = directed.length ? fy > 1e-9 : fy < -1e-9;
+  const flipX = fx < -1e-9, flipY = fy > 1e-9; // (y runs up)
   return P.map((p) => [flipX ? -p[0] : p[0], flipY ? -p[1] : p[1]] as Pt);
 }
 
@@ -212,7 +212,8 @@ export function spread(n: number, pairs: [number, number][], opts: SpreadOpts): 
   // packed in rows, the largest part first; rows no wider than the widest part or a square's side, whichever is more
   placed.sort((a, b) => b.ids.length - a.ids.length || a.ids[0] - b.ids[0]);
   const wOf = (p: Placed) => p.box[2] - p.box[0], hOf = (p: Placed) => p.box[3] - p.box[1];
-  const area = placed.reduce((a, p) => a + (wOf(p) + step) * (hOf(p) + step), 0) + lone.length * step * step;
+  const gap = step * 0.2, reach = (g: number, axis: 0 | 1) => Math.max(step, 2 * half[g][axis] + gap); // the room a node on its own takes
+  const area = placed.reduce((a, p) => a + (wOf(p) + step) * (hOf(p) + step), 0) + lone.reduce((a, g) => a + reach(g, 0) * reach(g, 1), 0);
   const rowW = Math.max(...placed.map(wOf), Math.sqrt(area) * 1.4, step);
   let x = 0, top = 0, rowH = 0;
   for (const p of placed) {
@@ -223,8 +224,23 @@ export function spread(n: number, pairs: [number, number][], opts: SpreadOpts): 
   }
   if (lone.length) {
     if (placed.length) { top -= rowH + step; }
-    const perRow = Math.max(1, placed.length ? Math.floor(rowW / step) + 1 : Math.ceil(Math.sqrt(lone.length)));
-    lone.forEach((g, k) => { out[g] = [(k % perRow) * step, top - Math.floor(k / perRow) * step]; });
+    // in rows and columns a step apart, further where the nodes are wider or taller; no wider than the rows above
+    const cols = (n: number) => {
+      const w = new Array(n).fill(0), xs = [0];
+      lone.forEach((g, k) => { w[k % n] = Math.max(w[k % n], half[g][0]); });
+      for (let c = 1; c < n; c++) xs[c] = xs[c - 1] + Math.max(step, w[c - 1] + w[c] + gap);
+      return xs;
+    };
+    let perRow = Math.min(lone.length, Math.max(1, placed.length ? Math.floor(rowW / step) + 1 : Math.ceil(Math.sqrt(lone.length))));
+    while (placed.length && perRow > 1 && cols(perRow)[perRow - 1] > rowW + 1e-9) perRow--;
+    const xs = cols(perRow), tall: number[] = [];
+    lone.forEach((g, k) => { const r = Math.floor(k / perRow); tall[r] = Math.max(tall[r] || 0, half[g][1]); });
+    let yc = placed.length ? top + step - Math.max(step, tall[0] + gap) : top;
+    lone.forEach((g, k) => {
+      const c = k % perRow, r = Math.floor(k / perRow);
+      if (r && !c) yc -= Math.max(step, tall[r - 1] + tall[r] + gap);
+      out[g] = [xs[c], yc];
+    });
   }
   // centred on the origin
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

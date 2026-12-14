@@ -2,7 +2,8 @@ import { stamp } from '../core/history';
 
 // Undo for a Classic document's page: its blocks (added, moved, deleted, edited) and its page setup.
 // A step keeps only the blocks it changed, each as JSON, with the block order before and after, so undoing it
-// leaves alone what changed elsewhere (a diagram edited on the canvas has that diagram's own undo).
+// leaves alone what changed elsewhere (a diagram edited on the canvas has that diagram's own undo): a diagram still
+// on the page takes back only the fields the step changed, and one a step takes off the page comes back as it was then.
 // Blocks are known by identity (a key per block object); a block put back from JSON keeps its key.
 //
 // `edit`: the step typed into one block (text, a table cell, an image's width). Typing in the same place
@@ -78,22 +79,33 @@ export function createDocHistory() {
   // a step with no typing after it: what is typed next starts a new one
   function cut() { const last = undo[undo.length - 1]; if (last) last.at = 0; }
 
+  // the fields that differ between two states of a block, put on it as the second has them
+  function takeFields(b: any, from: any, to: any) {
+    for (const f of new Set([...Object.keys(from), ...Object.keys(to)])) {
+      if (JSON.stringify(from[f]) === JSON.stringify(to[f])) continue;
+      if (f in to) b[f] = to[f]; else delete b[f];
+    }
+  }
   function apply(s: Step, back: boolean) {
     const d = doc!;
-    const ord = back ? s.order0 : s.order1, js = back ? s.b0 : s.b1;
-    const cur = new Map(d.blocks.map((b) => [keyOf(b), b])), act = d.blocks[d.active];
-    const blocks: any[] = [];
+    const ord = back ? s.order0 : s.order1, js = back ? s.b0 : s.b1, other = back ? s.b1 : s.b0;
+    const cur = new Map(d.blocks.map((b) => [keyOf(b), b])), act = d.blocks[d.active], actKey = act ? keyOf(act) : 0;
+    const blocks: any[] = [], stay = new Set(ord);
+    // leaving the page: kept as it is now, with what was drawn in it since the step, for when the step goes the other way
+    for (const [k, b] of cur) if (!stay.has(k)) other.set(k, JSON.stringify(b));
     for (const k of ord) {
-      if (js.has(k)) { const o = JSON.parse(js.get(k)!); keys.set(o, k); blocks.push(o); }
-      else if (cur.has(k)) blocks.push(cur.get(k));
+      const b = cur.get(k);
+      if (b?.type === 'diagram') { if (js.has(k) && other.has(k)) takeFields(b, JSON.parse(other.get(k)!), JSON.parse(js.get(k)!)); blocks.push(b); }
+      else if (js.has(k)) { const o = JSON.parse(js.get(k)!); keys.set(o, k); blocks.push(o); }
+      else if (b) blocks.push(b);
     }
     d.blocks = blocks;
     const p = back ? s.p0 : s.p1;
     if (p !== undefined) d.page = JSON.parse(p);
     // the open diagram stays open when it is still there
-    const ai = blocks.indexOf(act);
+    const ai = ord.indexOf(actKey); // (by its key: put back from JSON, it is another object)
     d.active = ai >= 0 && blocks[ai].type === 'diagram' ? ai : Math.max(0, blocks.findIndex((b) => b.type === 'diagram'));
-    base = new Map(blocks.map((b) => { const k = keyOf(b); return [k, js.get(k) ?? base.get(k) ?? JSON.stringify(b)]; }));
+    base = new Map(blocks.map((b) => { const k = keyOf(b); return [k, b.type === 'diagram' ? JSON.stringify(b) : js.get(k) ?? base.get(k) ?? JSON.stringify(b)]; }));
     order = blocks.map(keyOf);
     if (p !== undefined) page = p;
     if (s.edit) carets.set(s.edit.key, back ? s.edit.before ?? null : s.edit.caret ?? null);

@@ -13,6 +13,7 @@ export function createSnapIndex(others: Box[]): SnapIndex {
 function lowerBound(values: SnapValue[], value: number) { let lo=0,hi=values.length; while(lo<hi) { const mid=(lo+hi)>>>1; if(values[mid].value<value)lo=mid+1;else hi=mid; } return lo; }
 export function snapTranslation(box: Box, dx: number, dy: number, others: Box[], guides: Guide[], tolerance: number, spacing = true, index = createSnapIndex(others)) {
   const lines: SnapLine[] = [];
+  const matches: { axis: 'x' | 'y'; at: number; target: Box | null; equal: boolean }[] = [];
   let snappedX = false, snappedY = false;
   const moved = {...box,x:box.x+dx,y:box.y+dy};
   const distance = (other: Box) => Math.hypot(Math.max(0,other.x-moved.x-moved.w,moved.x-other.x-other.w), Math.max(0,other.y-moved.y-moved.h,moved.y-other.y-other.h));
@@ -56,9 +57,14 @@ export function snapTranslation(box: Box, dx: number, dy: number, others: Box[],
     }
     if (match !== null) {
       if (axis === 'x') { dx += correction; snappedX = true; } else { dy += correction; snappedY = true; }
-      const lo = Math.min(box[cross],target?.[cross] ?? box[cross]), hi = Math.max(box[cross] + box[extent],target ? target[cross]+target[extent] : box[cross]+box[extent]);
-      lines.push(axis === 'x' ? { x1: match, y1: lo, x2: match, y2: hi, spacing: equal } : { x1: lo, y1: match, x2: hi, y2: match, spacing: equal });
+      matches.push({ axis, at: match, target, equal });
     }
+  }
+  // each line runs from the target to the box where it lands (after both snaps)
+  for (const { axis, at, target, equal } of matches) {
+    const cross = axis === 'x' ? 'y' : 'x', extent = axis === 'x' ? 'h' : 'w', from = box[cross] + (axis === 'x' ? dy : dx), to = from + box[extent];
+    const lo = Math.min(from, target ? target[cross] : from), hi = Math.max(to, target ? target[cross] + target[extent] : to);
+    lines.push(axis === 'x' ? { x1: at, y1: lo, x2: at, y2: hi, spacing: equal } : { x1: lo, y1: at, x2: hi, y2: at, spacing: equal });
   }
   return { dx, dy, snappedX, snappedY, lines };
 }

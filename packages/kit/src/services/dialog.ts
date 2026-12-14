@@ -57,7 +57,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
     const show = () => { pv.innerHTML = preview(inp.value); };
     show(); inp.addEventListener('input', show);
   }
-  const okBtn = root.querySelector('[data-r="1"]'), cancelBtn = root.querySelector('[data-r="0"]'), pick = root.querySelector<HTMLSelectElement>('select.tdd-pick');
+  const okBtn = root.querySelector('[data-r="1"]'), cancelBtn = root.querySelector('[data-r="0"]'), altBtn = root.querySelector('[data-r="2"]'), pick = root.querySelector<HTMLSelectElement>('select.tdd-pick');
 
   return new Promise((resolve) => {
     let closed = false;
@@ -87,7 +87,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
       if (e.key === 'Escape') { e.preventDefault(); finish(!cancel); return; }
       if (e.key === 'Enter' && !(multiline && e.target === inp && !(e.metaKey || e.ctrlKey))) {
         e.preventDefault();
-        finish(e.target === cancelBtn ? false : e.target === okBtn || e.target === inp || !danger ? true : false);
+        finish(e.target === cancelBtn ? false : altBtn && e.target === altBtn ? 'alt' : e.target === okBtn || e.target === inp || !danger ? true : false);
         return;
       }
       if (e.key === 'Tab') { // keep the focus inside
@@ -99,6 +99,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
       }
     });
     requestAnimationFrame(() => {
+      if (closed) return; // answered within the frame: the focus is already back where it was
       if (inp) { inp.focus(); inp.select(); }
       else ((danger && cancelBtn ? cancelBtn : okBtn) as HTMLElement).focus();
     });

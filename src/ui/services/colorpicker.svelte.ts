@@ -12,7 +12,8 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   const DEFAULT_PRESETS = ['#c62828', '#e8a33d', '#f5e44c', '#7e5530', '#8fd14f', '#4a7a1e', '#b02ad6', '#8a2be2',
     '#5b8ede', '#7adfc5', '#c5e897', '#000000', '#4a4a4a', '#9e9e9e', '#808080', '#ffffff'];
   let presets: string[];
-  try { presets = JSON.parse(localStorage.getItem(LS) as string) || DEFAULT_PRESETS.slice(); } catch { presets = DEFAULT_PRESETS.slice(); }
+  // (one that isn't a colour, as a No Colour was once kept, is its default again)
+  try { const p = JSON.parse(localStorage.getItem(LS) as string); presets = Array.isArray(p) && p.length ? p.map((c, i) => (typeof c === 'string' ? c : DEFAULT_PRESETS[i] ?? '#000000')) : DEFAULT_PRESETS.slice(); } catch { presets = DEFAULT_PRESETS.slice(); }
   const TEX_PRESETS = ['red', 'orange', 'yellow', 'green', 'teal', 'cyan', 'blue', 'violet',
     'red!20', 'orange!20', 'yellow!20', 'green!20', 'teal!20', 'cyan!20', 'blue!20', 'violet!20',
     'magenta', 'pink', 'brown', 'olive', 'black', 'darkgray', 'gray', 'white'];
@@ -25,17 +26,18 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   }
 
   // cur: the caller's options (onInput, onChange, onClose, tex …), the anchor, and the colour being picked
-  let cur: any = null, pop: PopoverHandle | null = null, view: ReturnType<typeof mount> | null = null;
+  let cur: any = null, pop: PopoverHandle | null = null;
+  let empty: (() => void) | null = null; // takes the last picker's interior away: once it has faded out, or when the next opens
   const model: ColorPickerModel = $state({ tabs: false, tab: 'basic', nullable: false, noneLabel: '', h: 0, s: 0, v: 0, a: 1, none: false, presets: [], canEdit: true, editing: false, grad: null, pat: null });
 
   const setRGB = (r: number, g: number, b: number, a: number) => setHsvaFromRgb(cur, r, g, b, a);
   function value() {
     if (cur.tab === 'grad') return JSON.parse(JSON.stringify(cur.grad));
     if (cur.tab === 'pat') return { ...cur.pat };
-    if (cur.none) return null;
-    const [r, g, b] = hsv2rgb(cur.h, cur.s, cur.v);
-    return hexOf(r, g, b, cur.a);
+    return cur.none ? null : colour();
   }
+  // the colour the picker shows, No Colour or not
+  function colour() { const [r, g, b] = hsv2rgb(cur.h, cur.s, cur.v); return hexOf(r, g, b, cur.a); }
   // the swatches: the user's presets, or (tex) xcolor's named colours, which a block editor writes by name
   const shown = () => (cur && cur.tex ? TEX_PRESETS.map((n) => TD.tikzColor(n) || '#000000') : presets);
   // the model from cur
@@ -57,26 +59,33 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
     hue(h, final) { cur.h = h; cur.none = false; emit(final); },
     alpha(a, final) { cur.a = a; cur.none = false; emit(final); },
     field(f, raw) {
-      if (!cur) return;
+      if (!cur || dropping) return;
       if (!applyColourField(cur, f, raw)) { sync(); return; }
       cur.none = false;
       emit(true);
     },
     preset(i) {
-      if (cur.editing) { presets[i] = value(); savePresets(); sync(); return; }
+      if (cur.editing) { presets[i] = colour(); savePresets(); sync(); return; }
       const p = parse(shown()[i]);
       setRGB(p.r, p.g, p.b, p.a);
       cur.none = false;
       emit(true);
     },
     edit() { cur.editing = !cur.editing; sync(); },
-    fill(v, final) { if (!cur) return; if (cur.tab === 'grad') cur.grad = v; else if (cur.tab === 'pat') cur.pat = v; emit(final); },
+    fill(v, final) { if (!cur || dropping) return; if (cur.tab === 'grad') cur.grad = v; else if (cur.tab === 'pat') cur.pat = v; emit(final); },
   };
+  // Esc drops what is half typed in a field and gives the focus back to the control
+  let dropping = false;
   function close() { pop?.close(); }
-  // the popover's own close (Esc, a press outside, close()): a focused field gives its value first
+  function escape() {
+    const a = cur.anchor, inside = !!pop?.el.contains(document.activeElement);
+    dropping = true;
+    try { close(); } finally { dropping = false; }
+    if (inside && a instanceof HTMLElement && a.isConnected) a.focus({ preventScroll: true });
+  }
+  // the popover's own close (a press outside, close()): a focused field gives its value first
   function closed(p: PopoverHandle) {
     if (p.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    if (view) { void unmount(view); view = null; }
     if (pop === p) pop = null;
     const c = cur; cur = null;
     c?.onClose?.();
@@ -86,6 +95,7 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   // opts: { value, nullable, fills (show Gradient / Pattern tabs), onInput(v), onChange(v), onClose(), noneLabel ("Default" in tex mode), tex }
   TD.openColorPicker = function (anchor: any, opts: any) {
     if (cur) close();
+    empty?.(); // (one still fading out shows what this one would: they share the model)
     const rich = opts.value && typeof opts.value === 'object';
     const p = parse(rich ? null : opts.value);
     cur = { ...opts, anchor, h: 0, s: 0, v: 0, a: 1, none: !opts.value, editing: false, tab: rich && opts.fills ? (opts.value.g ? 'grad' : 'pat') : 'basic', base: rich ? null : opts.value,
@@ -93,9 +103,13 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
     setRGB(p.r, p.g, p.b, p.a);
     Object.assign(model, { tabs: !!opts.fills, nullable: !!opts.nullable, noneLabel: opts.noneLabel || (opts.tex ? t('ui.default', 'Default') : t('color.none', 'No Colour')) });
     sync();
+    let gone = false;
     const handle: PopoverHandle = openPopover(anchor, {
       class: 'cp', inset: 12, width: 240, label: t('ui.colour', 'Colour'),
-      content(body) { view = mount(ColorPicker, { target: body, props: { model, act } }); },
+      content(body) {
+        const view = mount(ColorPicker, { target: body, props: { model, act } });
+        return (empty = () => { if (gone) return; gone = true; void unmount(view); });
+      },
       onclose: () => closed(handle),
     });
     pop = handle;
@@ -103,7 +117,7 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   TD.closeColorPicker = close;
   TD.colorPickerOpen = () => !!cur;
   // Esc closes the picker before anything under it hears it (an Export panel it was opened from, an editor)
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur) { e.preventDefault(); e.stopPropagation(); close(); } }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur) { e.preventDefault(); e.stopPropagation(); escape(); } }, true);
 
   // ---------------------------------------------------------------- LaTeX colours in the block editors
   // A colour field (texColour() in src/ui/editor-fields.ts, drawn by Control.svelte) is this picker's button, its value

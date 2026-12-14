@@ -4,6 +4,7 @@ import type { TableModel, TCell, HAlign, Rule, VAlign } from './model';
 import { create, normalize, nRows, nCols, applyPreset, fixSpans, owners, PRESETS, clone, lenPt } from './model';
 import { plainWithMath } from './latex';
 import { looksNumeric, parseNum, numFromSi } from './numbers';
+import { unguardStart } from '../../core/tex-scan';
 import { runtime as TD } from '../../runtime';
 
 export type Format = 'csv' | 'tsv' | 'markdown' | 'html' | 'latex' | 'xlsx';
@@ -492,13 +493,13 @@ function readCell(raw: string, defaults: ColSpec | undefined) {
   take();
   // a nested tabular holding lines: one cell with newlines
   const nest = /^\\begin\{tabular\}(?:\[[tcb]\])?\{[^{}]*\}([\s\S]*)\\end\{tabular\}$/.exec(t);
-  if (nest) t = splitTop(nest[1], '\\\\').map((l) => l.trim()).filter(Boolean).join('\n');
+  if (nest) t = splitTop(nest[1], '\\\\').map((l) => unguardStart(l.trim())).filter(Boolean).join('\n');
   // \makecell{a \\ b} and \shortstack
   const mk = /^\\(makecell|shortstack|thead)(?:\[[^\]]*\])?\{([\s\S]*)\}$/.exec(t);
   if (mk && balanced(mk[2])) t = splitTop(mk[2], '\\\\').map((l) => l.trim()).join('\n');
   // \num{1.5e3} in an S column is the number itself: the column formats it
   if (defaults && defaults.num) { const n = /^\\(?:num|tablenum)(?:\[[^\]]*\])?\{([^{}]*)\}$/.exec(t); if (n) t = n[1]; }
-  x.t = t.replace(/\s*\\newline\s*/g, '\n').replace(/[ \t]+/g, ' ');
+  x.t = unguardStart(t).replace(/\s*\\newline\s*/g, '\n').replace(/[ \t]+/g, ' ');
   liftWhole(x);
   if (rs < 0) x.rs = rs; else if (rs > 1) x.rs = rs;
   if (cs > 1) x.cs = cs;

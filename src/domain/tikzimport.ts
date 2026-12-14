@@ -1,5 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { macrosOfPreamble } from '../core/doc-macros';
+import { unguardStart } from '../core/tex-scan';
 import { DVIPS_NAMES, X11_NAMES } from './xcolor-names';
 import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
 // Import from LaTeX / TikZ: parses the common TikZ subset (and everything DiagramTeX exports)
@@ -123,7 +124,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       out += ch;
     }
     // a line that is only \mbox{} is an empty one (as tikzText writes it, so LaTeX has a line there to end)
-    return (out.includes('\n') ? out.split('\n').map((l) => (/^\s*\\mbox\{\}\s*$/.test(l) ? '' : l)).join('\n') : out).trim();
+    return (out.includes('\n') ? out.split('\n').map((l, i) => (/^\s*\\mbox\{\}\s*$/.test(l) ? '' : i ? unguardStart(l) : l)).join('\n') : out).trim();
   }
   function splitTop(s: any, sep: any) { // split at depth-0 separators (braces / brackets / parens)
     const out = []; let d = 0, buf = '';
@@ -2268,12 +2269,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       let body = f.body;
       const P = { ...C, macros:new Map(C.macros) };
       const replace = (text: string, nm: string, value: string) => text.replace(/\\[A-Za-z@]+/g, token => token === nm ? value : token);
-      // (each value in braces, as one argument, unless it has $ in it: $\x$ with \x=$i$ is $$i$$ in TeX, ${$i$}$ an error)
+      // (each value in braces, as one argument, unless it is a number, which goes in coordinates and lengths as it is, or
+      // has $ in it: $\x$ with \x=$i$ is $$i$$ in TeX, ${$i$}$ an error)
       // (and a plain name as it is where it names a node, (\nodename) or (\from.east): ({A}) names nothing)
       f.vars.forEach((nm: any, q: any) => {
         const val = (parts[q] ?? parts[parts.length - 1]).trim();
         if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val);
-        body = replace(body, nm, val.includes('$') ? val : `{${val}}`); P.macros.set(nm.slice(1), val);
+        body = replace(body, nm, val.includes('$') || /^[-\d.]+$/.test(val) ? val : `{${val}}`); P.macros.set(nm.slice(1), val);
       });
       if (count) { body = replace(body,count[1],String(n+1)); P.macros.set(count[1].slice(1),String(n+1)); }
       const saved = MAC; MAC=P.macros;
@@ -2284,7 +2286,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           if (!m || !Number.isFinite(value)) { C.warnings.push('Unsupported foreach evaluate assignment: no preview'); return; }
           P.macros.set(m[1],String(value));
         }
-        pushAll(out, parseStatements(P, body.replace(/\{([-\d.]+)\}/g, '$1')));
+        pushAll(out, parseStatements(P, body));
       } finally { MAC=saved; STY=C.styles; }
     });
     return out;

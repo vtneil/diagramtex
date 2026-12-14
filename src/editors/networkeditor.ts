@@ -449,6 +449,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
   }
   function autoLayout(mode: string) {
     if (!E.M.items.some((it: any) => it.k === 'v')) { stageNote.flash(uiText('editor.network.noAuto', 'Auto layout places only \\Vertex vertices'), 2400); return; }
+    if (!E.M.items.some((it: any) => it.k === 'v' && !getOpt(it.o, 'layer'))) { stageNote.flash(uiText('editor.network.noAutoLayers', 'Vertices on layers keep their places'), 2400); return; }
     edit(() => N.autoLayout(E.M, mode, 2));
     fit();
     stageNote.flash(mode === 'spring' ? uiText('editor.network.placedSpring', 'Vertices placed by their edges') : uiText('editor.network.placedCircle', 'Vertices placed on a circle'), 1800);
@@ -589,7 +590,7 @@ import { planeGrid, type Plane } from '../ui/plane-grid';
     if (k[0] === 'e') {
       if (E.arm) { E.arm = null; draw(); }
       E.kind = k.slice(2);
-      if (s && s.k === 'e' && en && en.a !== en.b) edit(() => { const o = EDGE_OPTS[E.kind]; if (E.kind === 'via') { if (!getOpt(en.item.o, 'path')) { en.set('bend', null); routeVia(en.item); } return; } en.set('Direct', o.includes('Direct')); en.set('bend', o.some((x) => x.startsWith('bend')) ? '30' : null); });
+      if (s && s.k === 'e' && en && en.a !== en.b && !(E.kind === 'via' && !en.item)) edit(() => { /* (a row of a data file has no path to route) */ const o = EDGE_OPTS[E.kind]; if (E.kind === 'via') { if (!getOpt(en.item.o, 'path')) { en.set('bend', null); routeVia(en.item); } return; } en.set('Direct', o.includes('Direct')); en.set('bend', o.some((x) => x.startsWith('bend')) ? '30' : null); });
       buildPalette();
       setTip(s && s.k === 'e' ? '' : uiText('editor.network.edgeTip', '{name}: drag a vertex\'s blue handle to another (itself: loop)', { name: caption(ITEM[k].name) }));
       return;

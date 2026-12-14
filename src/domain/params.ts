@@ -185,13 +185,16 @@ import { runtime as TD } from '../runtime';
             if (!isFinite(v)) throw new Error('not a number');
           } catch (e: any) { errs.set(key, e.message); continue; }
           errs.delete(key);
-          const want = fromUnit(v, g[1], PX), cur = s[f] ?? 0;
+          let want = fromUnit(v, g[1], PX);
+          const cur = s[f] ?? 0, arcEnd = s.type === 'arc' && f === 'a2';
+          if (g[1] === 'len' && want < 0) { errs.set(key, 'a size can’t be negative'); continue; }
+          if (arcEnd) { const a = { a1: s.a1, a2: want }; TD.arcTurn(a); want = a.a2; } // an arc ends after it starts
           s._ev = s._ev || {};
           if (Math.abs(cur - want) < 1e-6) { s._ev[f] = cur; continue; }
           // changed by hand since it was last set: the expression lets go
           if (pass === 0 && f in s._ev && Math.abs(cur - s._ev[f]) > 1e-6) { delete s.ex[f]; delete s._ev[f]; continue; }
           s[f] = want; s._ev[f] = want; changed = true;
-          if (s.type === 'arc' && f === 'a2' && s.a2 <= s.a1) { s.a2 += 360; s._ev[f] = s.a2; }
+          if (s.type === 'arc' && f === 'a1' && !s.ex.a2) TD.arcTurn(s);
         }
         if (!Object.keys(s.ex).length) { delete s.ex; delete s._ev; }
       }

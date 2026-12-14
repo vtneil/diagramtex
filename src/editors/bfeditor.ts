@@ -999,11 +999,11 @@ import { keepComments } from './keep-comments';
       const step = d.b.sub != null || E.M.items[d.ii].k === 'bitboxes' ? F.tokens(E.M.items[d.ii].text).length : 1;
       let dw = Math.round((lx - l0) / bwpx / step);
       dw = Math.max(dw, 1 - d.w0);
-      if (d.nx != null) dw = Math.min(dw, d.nw0 - 1);
+      if (d.nx != null) dw = Math.min(dw, Math.floor((d.nw0 - 1) / step));
       const it = E.M.items[d.ii];
       if (String(it.w) !== nstr(d.w0 + dw)) {
         it.w = nstr(d.w0 + dw); touch(it);
-        if (d.nx != null) { const n = E.M.items[d.nx]; n.w = nstr(d.nw0 - dw); touch(n); }
+        if (d.nx != null) { const n = E.M.items[d.nx]; n.w = nstr(d.nw0 - dw * step); touch(n); }
         d.moved = true; draw(); renderProps();
       }
       const b = boxOf(d.ii, d.b.sub);

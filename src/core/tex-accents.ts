@@ -48,11 +48,15 @@ export function texAccentAt(s: string, i: number, only?: ReadonlySet<string>): T
   // the letter under it: {x}, a letter, or \i and \j (the dotless letters, which an accent writes as i and j)
   let base: string;
   if (s[j] === '{') {
-    const close = s.indexOf('}', j);
-    if (close < 0) return null;
+    let close = j, depth = 0; // the } that ends it: \"{\i{}} has braces of its own
+    for (; close < s.length; close++) { if (s[close] === '{') depth++; else if (s[close] === '}' && !--depth) break; }
+    if (close >= s.length) return null;
     base = s.slice(j + 1, close).trim().replace(/^\\([ij])(?![A-Za-z])\s*(?:\{\})?/, '$1');
     j = close + 1;
-  } else if (/^\\[ij](?![A-Za-z])/.test(s.slice(j, j + 3))) { base = s[j + 1]; j += 2; }
+  } else if (/^\\[ij](?![A-Za-z])/.test(s.slice(j, j + 3))) {
+    base = s[j + 1]; j += 2;
+    if (s.startsWith('{}', j)) j += 2; else while (s[j] === ' ') j++; // (what \i eats after it, as on its own)
+  }
   else if (s[j] !== undefined && !/[\s\\{}$%&#_^~]/.test(s[j])) { base = s[j]; j++; }
   else return null;
   const chars = [...base];

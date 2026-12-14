@@ -350,8 +350,9 @@ import { envLayout, unendedEnv } from '../../core/tex-envs';
     let { text, after } = c;
     // a bracket typed with its command (\left[) brought its partner along (texhighlight.ts types the pair): a
     // suggestion that writes the closer itself (\left[ | \right]) takes that one's place, so it doesn't end in ]]
+    // (a closer that belongs to a bracket further out, \left( typed in (|), stays)
     const typed = el.value.slice(start, end), shut = typed.endsWith('\\{') ? '\\}' : ({ '(': ')', '[': ']', '{': '}' } as Record<string, string>)[typed.slice(-1)];
-    if (shut && el.value.startsWith(shut, end) && c.text.endsWith(shut)) end += shut.length;
+    if (shut && c.text.endsWith(shut) && TD.texMath.pairedAt(el, end, shut)) end += shut.length;
     // an environment in a field of several lines opens on lines of its own, under the line's own indent (a matrix
     // stays on one line: envLayout)
     if (el.tagName === 'TEXTAREA' && c.group === 'Environment' && /^begin\{/.test(c.name) && c.ins) {

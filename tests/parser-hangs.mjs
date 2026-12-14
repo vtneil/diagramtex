@@ -16,7 +16,7 @@ const LIMIT = 2000, JOBS = Math.max(2, Math.min(6, os.cpus().length - 1));
 // plots and the cd / zx helpers xy reads. None of them need a page to parse; shapes and the label fonts touch
 // `document` and `FontFace` when they load, which the child stubs.
 const MODS = ['domain/shapes.ts', 'register-blocks.ts', 'domain/rawtikz.ts', 'domain/plots.ts', 'domain/pgfplots-import.ts',
-  'domain/zx.ts', 'domain/cd.ts', 'domain/timing.ts', 'domain/chemfig.ts', 'domain/xy.ts', 'domain/tikzimport.ts'];
+  'domain/zx.ts', 'domain/cd.ts', 'domain/timing.ts', 'domain/chemfig.ts', 'domain/xy.ts', 'domain/bytefield.ts', 'domain/tikzimport.ts'];
 const J = JSON.stringify;
 const contents = `import { runtime } from './src/runtime';\n${MODS.map((m) => `import './src/${m}';`).join('\n')}\nexport default runtime;`;
 const result = await build({ stdin: { contents, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', conditions: ['diagramtex-source'],
@@ -101,6 +101,9 @@ const CASES = [
   ['xy: \\ at the end', xy('\\xymatrix{ A \\')],
   ['xy: \\ before a line break', xy('\\xymatrix{ A \\\n& B }')],
   ['xy: label \\ at the end', xy('\\xymatrix{ A \\ar[r]^\\')],
+  // docs/qa/2026-12-13-audit 1: bytefield, an unclosed { in an option
+  ['bytefield: [ with { unclosed', `TD.bytefield.parse(${J('\\begin{bytefield}{8}\n\\bitbox[{]{4}{Version}\n\\end{bytefield}')});`],
+  ['bytefield: boxformatting={ unclosed', `TD.bytefield.layout({ src: ${J('\\begin{bytefield}{8}\n\\bitbox[boxformatting={]{4}{Version} & \\bitbox{4}{IHL}\n\\end{bytefield}')} });`],
 ];
 
 const run = ([name, code]) => new Promise((resolve) => {

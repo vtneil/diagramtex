@@ -14,7 +14,7 @@
   import { cubicOut } from 'svelte/easing';
   import { runtime as TD } from '../runtime';
   import { locale, t } from '../i18n';
-  import { Button, IconButton, Separator, Spacer, keyLabel, openContextMenu, type MenuEntry, texFormatKey, applyTexFormat } from '@diagramtex/kit';
+  import { Button, IconButton, Separator, Spacer, keyLabel, openContextMenu, closeContextMenu, type MenuEntry, texFormatKey, applyTexFormat } from '@diagramtex/kit';
   import { TEX_GLYPHS } from './tex-glyphs';
   import { envLayout, logicalLinesAt, unendedEnv, ONE_LINE_ENV } from '../core/tex-envs';
 
@@ -119,8 +119,10 @@
     aligned: '| &= \\\\ &= ', gathered: '| \\\\ ', cases: '| & \\text{if } \\\\ & \\text{otherwise}',
     pmatrix: '| & \\\\ & ', bmatrix: '| & \\\\ & ', vmatrix: '| & \\\\ & ', array: '| & \\\\ & ',
   };
+  let envOpen = false;
   function envMenu() {
     if (!envBtn) return;
+    if (envOpen) { closeContextMenu(); return; } // pressed again, it shuts
     const items: MenuEntry[] = ENVS().map(([env, label]) => ({ act: env, label, title: `\\begin{${env}}` }));
     openContextMenu(items, 0, 0, (env) => {
       if (!ta) return;
@@ -129,7 +131,8 @@
       // a block starts a line of its own; a matrix goes where the caret is
       const nl = !inline && line.trim() ? '\n' + indent : '';
       insert(nl + envLayout(`\\begin{${env}}${env === 'array' ? '{cc}' : ''} ${BODY[env]} \\end{${env}}`, indent));
-    }, { below: envBtn.getBoundingClientRect(), owner: envBtn });
+    }, { below: envBtn.getBoundingClientRect(), owner: envBtn, onclose: () => { envOpen = false; } });
+    envOpen = true;
   }
 
   // ---- leaving ----

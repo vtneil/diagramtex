@@ -253,7 +253,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   // index (null: removed). Links and spans keep pointing at the same wires.
   function remap(M: any, rowMap: any, colMap: any, R2: any, C2: any) {
     const out = Array.from<any, any>({ length: R2 }, () => Array.from<any, any>({ length: C2 }, emptyCell));
-    const R = nR(M), C = nC(M);
+    const R = nR(M), C = nC(M), starts: { it: any; cell: any; r: number; c: number }[] = [];
     const lastKept = (from: any, to: any, map: any, n: any) => { for (let i = Math.min(to, n - 1); i >= from; i--) if (map(i) != null) return i; return null; };
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       const r1 = rowMap(r), c1 = colMap(c);
@@ -274,13 +274,25 @@ import { onLabelFontsChange } from '../domain/label-image';
             if (l == null) delete it.wr; else it.wr = [rowMap(f), rowMap(l)];
           } else if (it.name === 'gategroup') {
             const d = groupDims(it), lr = lastKept(r, r + d.wires - 1, rowMap, R), lc = lastKept(c, c + d.steps - 1, colMap, C);
-            const w = lr == null ? 1 : rowMap(lr) - r1 + 1, s = lc == null ? 1 : colMap(lc) - c1 + 1;
+            const w = lr == null ? 1 : rowMap(lr) - r1 + 1;
+            // steps that trade places keep the group round the same ones: from the first they land on to the last
+            let lo = c1, hi = lc == null ? c1 : colMap(lc);
+            for (let k = c; k < Math.min(C, c + d.steps); k++) { const k1 = colMap(k); if (k1 != null) { lo = Math.min(lo, k1); hi = Math.max(hi, k1); } }
+            const s = hi - lo + 1;
             if (w !== d.wires || s !== d.steps) { setGroupDims(it, w, s); changed = true; }
+            if (lo !== c1) starts.push({ it, cell, r: r1, c: lo });
           }
         }
         if (changed) cell.dirty = true;
       }
       out[r1][c1] = cell;
+    }
+    // a group whose first step moved on is written in the cell that is first now (a cell kept as raw code can't take it)
+    for (const { it, cell, r, c } of starts) {
+      const to = out[r][c];
+      if (to.opaque) { setGroupDims(it, groupDims(it).wires, 1); continue; }
+      cell.items.splice(cell.items.indexOf(it), 1); to.items.push(it);
+      cell.dirty = to.dirty = true;
     }
     const seps = [];
     for (let r = 0; r < R; r++) if (rowMap(r) != null && M.seps[r]) seps[rowMap(r)] = M.seps[r];
@@ -725,6 +737,8 @@ import { onLabelFontsChange } from '../domain/label-image';
   // ---------------------------------------------------------------- pointer
   svg.addEventListener('pointerdown', (e: any) => {
     if (!E || (e.button !== 0 && e.button !== 1)) return;
+    const fe = document.activeElement; // a field still being typed in: its value is kept first
+    if (fe && fe !== document.body && root.contains(fe) && fe.matches('input, textarea, select')) (fe as HTMLElement).blur();
     // a double-click is detected here: a redraw between the clicks may replace the target, so a native dblclick can't be relied on
     const now = Date.now(), dbl = e.button === 0 && now - lastDown.t < 350 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
@@ -831,7 +845,8 @@ import { onLabelFontsChange } from '../domain/label-image';
       } else {
         let lim = d.top; while (lim - 1 >= 0 && free(lim - 1)) lim--;
         const top = Math.max(lim, Math.min(wire, d.bot));
-        if (top !== d.top) { moveCell(d.top, c, top, c); d.top = top; E.sel = { r1: top, c1: c, r2: top, c2: c }; }
+        // (its span is set first: the move makes wires for all of it)
+        if (top !== d.top) { setSpan(mainOf(at(d.top, c)), d.bot - top + 1); moveCell(d.top, c, top, c); d.top = top; E.sel = { r1: top, c1: c, r2: top, c2: c }; }
       }
       const cell = at(d.top, c), m = mainOf(cell);
       setSpan(m, d.bot - d.top + 1); cell.dirty = true;

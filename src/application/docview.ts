@@ -4,7 +4,7 @@ import { updateSvg } from '../platform/update-svg';
 import { SvgLabelResources } from '../platform/svg-label-resources';
 import { wheelZoomFactor } from '../ui/wheel-zoom';
 import { parseMacros } from '../core/doc-macros';
-import { closingDollar } from '../core/tex-scan';
+import { closingDollar, escapeSpecials, guardStart } from '../core/tex-scan';
 import { texAccentAt } from '../core/tex-accents';
 import DocumentSettings from '../ui/DocumentSettings.svelte';
 import { renderView, destroyView } from '../ui/render-view.svelte';
@@ -208,7 +208,7 @@ import { createDocHistory } from './doc-history';
   const IED: IE.InlineDeps = { katex: (s, d) => TD.math.synchronous(() => katex(s, d)), colorCss, safeUrl, words: WORDS, heading };
 
   // ---------- LaTeX export ----------
-  const escTex = (line: any) => TD.segments(line).map((seg: any) => (seg.math ? `$${TD.mathTex(seg)}$` : seg.s.replace(/(^|[^\\])([%&#])/g, '$1\\$2').replace(/(^|[^\\])([%&#])/g, '$1\\$2'))).join('');
+  const escTex = (line: any) => TD.segments(line).map((seg: any) => (seg.math ? `$${TD.mathTex(seg)}$` : escapeSpecials(seg.s))).join('');
   // a name typed as plain text (a file name), every character as it is
   // (< > " have their own: as typed, the document's OT1 font prints them as ¡ ¿ and a curly quote; the straight quote
   // comes from T1, which has it)
@@ -296,7 +296,7 @@ import { createDocHistory } from './doc-history';
         const t = escTex(String(r[ci] ?? ''));
         return ri === 0 && hdr && t.trim() ? `\\textbf{${t}}` : t;
       });
-      out.push('  ' + cells.join(' & ') + ' \\\\' + (all || (b.borders === 'header' && (ri === 0 && hdr || ri === rows.length - 1)) ? ' \\hline' : ''));
+      out.push('  ' + guardStart(cells.join(' & ')) + ' \\\\' + (all || (b.borders === 'header' && (ri === 0 && hdr || ri === rows.length - 1)) ? ' \\hline' : ''));
     });
     out.push('\\end{tabular}', '\\end{center}');
     return out.join('\n');
@@ -747,13 +747,23 @@ import { createDocHistory } from './doc-history';
   // keyboard, the one that was being edited) where it was on screen, so the page doesn't jump.
   let lastPt: any = null;
   root!.addEventListener('pointerdown', (e) => { lastPt = { x: e.clientX, y: e.clientY }; }, true);
-  function renderKeep(prev: any, fromKey?: any) {
-    // a formula still being typed (doc-inline's $…$, see iePend) is written to its block before the page is drawn
+  // a formula still being typed (doc-inline's $…$, see iePend) is written to its block before the page is drawn
+  function iePendWrite() {
     if (iePend && ieFor >= 0 && doc().blocks[ieFor]?.type === 'text') {
       const ed = root!.querySelector<HTMLElement>(`.blk[data-i="${ieFor}"] .blk-ie`);
       if (ed && iePendFlush()) { doc().blocks[ieFor].text = IE.serialise(ed, ieOrig); changed([ieFor]); }
     }
     iePend = null;
+  }
+  // The page is left (another file opens, or the canvas): the block being edited is finished and closed, so its index
+  // and a formula half typed in it never reach another file's blocks. Before the file is saved and changed.
+  function leave() {
+    if (iePop) { const p = iePop; iePop = null; p.close(); }
+    iePendWrite();
+    editingIdx = -1;
+  }
+  function renderKeep(prev: any, fromKey?: any) {
+    iePendWrite();
     const el = !fromKey && lastPt && document.elementFromPoint(lastPt.x, lastPt.y);
     const hit = el && el.closest && el.closest('#docview .blk');
     const i = hit ? +hit.dataset.i : prev;
@@ -935,12 +945,19 @@ import { createDocHistory } from './doc-history';
     if (!edit?.typing) app.updateBlockNav?.(); // "Diagram 2 of 3" follows diagrams added, moved or deleted
     app.scheduleSave();
   }
+  // what the canvas's undo steps apply to in a diagram
+  const canvasOf = (b: any) => JSON.stringify([b.shapes, b.vars, b.guides, b.name]);
   // Undo and redo (app.undoDocument picks between these and the file list's steps).
   function applyUndo(back: boolean): boolean {
     if (iePop) { const p = iePop; iePop = null; p.close(); }
     if (!H.owns(doc())) H.sync(doc());
+    const d = doc(), act = d.blocks[d.active], was = act && H.keyOf(act), drawn = act && canvasOf(act);
     const s = back ? H.undo() : H.redo();
     if (!s) return false;
+    // another diagram is the open one now, or its objects changed under it: the canvas's undo steps and selection
+    // were the old one's (as when a diagram is deleted, keepActive)
+    const now = d.blocks[d.active];
+    if (!(now && act && H.keyOf(now) === was && canvasOf(now) === drawn)) { app.state.sel.clear(); app.resetHistory(); }
     const e = s.edit, i = e ? doc().blocks.findIndex((b: any) => H.keyOf(b) === e.key) : -1, b = doc().blocks[i];
     const caret = e ? (back ? e.before ?? null : e.caret ?? null) : null;
     if (e && b && b.type === 'text' && i === editingIdx && editor()) ieRedraw(caret);
@@ -1765,7 +1782,7 @@ ${box.innerHTML}
 `;
   };
 
-  TD.docview = { applyUndo, canUndo: () => H.owns(doc()) && H.lastDone() > 0, canRedo: () => H.owns(doc()) && H.lastUndone() > 0, lastDone: () => (H.owns(doc()) ? H.lastDone() : 0), lastUndone: () => (H.owns(doc()) ? H.lastUndone() : 0), changed, scrollToDiagram, render, setPage, renderProgress, beginEngineChange, cancelProgress, updateTitle, renderSettings, textToHtml, textToLatex, inl };
+  TD.docview = { leave, applyUndo, canUndo: () => H.owns(doc()) && H.lastDone() > 0, canRedo: () => H.owns(doc()) && H.lastUndone() > 0, lastDone: () => (H.owns(doc()) ? H.lastDone() : 0), lastUndone: () => (H.owns(doc()) ? H.lastUndone() : 0), changed, scrollToDiagram, render, setPage, renderProgress, beginEngineChange, cancelProgress, updateTitle, renderSettings, textToHtml, textToLatex, inl };
   // the page's editing chrome follows the interface language
   let firstLocale = true;
   onLocale(() => { if (firstLocale) { firstLocale = false; return; } if (app.state.mode === 'document') render(); });

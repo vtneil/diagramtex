@@ -80,7 +80,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
     const f = flags(s), side = f.side, keepW = s.o.find(isInitW), keepT = s.o.find(isInitT);
     const rest = s.o.filter((it: any) => !isFlag(it));
     const o = ['state'];
-    if (init) o.push(side === 'left' || !F.DIRS[side] || /\s/.test(side) ? 'initial' : `initial ${side}`);
+    if (init) o.push(side === 'left' || F.DIRS[side] == null || /\s/.test(side) ? 'initial' : `initial ${side}`);
     if (init && keepT) o.push(keepT);
     if (init && keepW && /\s/.test(side)) o.push(keepW);
     if (acc) o.push('accepting');

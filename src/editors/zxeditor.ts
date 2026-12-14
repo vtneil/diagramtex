@@ -84,8 +84,8 @@ import { keepComments } from './keep-comments';
   const optsCode = (list: any) => (list.length ? `[${list.join(', ')}]` : '');
   function nodeCode(n: any) {
     const o = n.o ? `[${n.o}]` : '';
-    if (n.k === 'Z' || n.k === 'X') return `\\zx${n.k}${o}${n.star ? '*' : ''}${n.minus ? '-' : ''}{${n.phase || ''}}`;
     if (n.frac) return `\\zxFrac${n.k}${o}${n.minus ? '-' : ''}{${n.num}}${n.numP != null ? `[${n.numP}]` : ''}${n.denP != null ? `[${n.denP}]` : ''}{${n.den}}`;
+    if (n.k === 'Z' || n.k === 'X') return `\\zx${n.k}${o}${n.star ? '*' : ''}${n.minus ? '-' : ''}{${n.phase || ''}}`;
     if (n.k === 'H') return `\\zxH${o}{}`;
     if (n.k === 'N') return `\\${n.cmd || 'zxN'}${n.v || ''}${o}{}`;
     if (n.k === 'E') return '\\zxEmptyDiagram{}';
@@ -104,10 +104,10 @@ import { keepComments } from './keep-comments';
   const cellText = (c: any) => (c.dirty ? [c.node ? nodeCode(c.node) : '', ...c.edges.map(edgeCode), c.rest].filter(Boolean).join(' ') : c.text);
   // the code, with the & signs lined up
   function codeOf(M: any) {
-    const R = nR(M), C = nC(M);
-    const parts = M.rows.map((row: any) => row.cells.map((c: any, i: any) => (i ? `&${c.sep ? `[${c.sep}]` : ''} ` : '') + cellText(c)));
+    const R = nR(M), C = nC(M), amp = M.amp ? '\\&' : '&'; // (\& with ampersand replacement)
+    const parts = M.rows.map((row: any) => row.cells.map((c: any, i: any) => (i ? `${amp}${c.sep ? `[${c.sep}]` : ''} ` : '') + cellText(c)));
     // trailing empty cells go
-    for (const p of parts) { while (p.length > 1 && /^&\s*$/.test(p[p.length - 1])) p.pop(); }
+    for (const p of parts) { while (p.length > 1 && p[p.length - 1].trim() === amp) p.pop(); }
     const w: any[] = [];
     for (let c = 0; c < C; c++) w[c] = Math.max(0, ...parts.map((p: any) => (p[c] || '').length));
     const lines = parts.map((p: any, r: any) => '  ' + p.map((t: any, c: any) => (c < p.length - 1 ? t.padEnd(w[c]) + ' ' : t)).join('').replace(/\s+$/, '') + (r < R - 1 ? ` \\\\${M.rows[r].sep ? `[${M.rows[r].sep}]` : ''}` : ''));

@@ -1,8 +1,9 @@
 // Open the colour picker (ColourPicker.svelte) under a control, in the kit's Popover:
 //   openColourPicker(button, { value: '#c62828', onchange: (v) => … })
 // It answers #rrggbb, or #rrggbbaa for a see-through colour, or null for No Colour; `oninput` hears each step of a
-// drag and `onchange` the value it settles on. It closes on Esc (before anything under it hears the key), on a press
-// outside it, after No Colour, or by the handle's close(); a field being typed in gives its value first.
+// drag and `onchange` the value it settles on. It closes on Esc (before anything under it hears the key; what is half
+// typed in a field is dropped, and the focus goes back to the control), or on a press outside it, after No Colour, or
+// by the handle's close(), when a field being typed in gives its value first.
 import { flushSync, mount, unmount } from 'svelte';
 import { t } from './i18n.js';
 import { openPopover, type PopoverHandle } from './open-popover.js';
@@ -53,7 +54,7 @@ export function openColourPicker(anchor: Element, opts: ColourPickerOptions = {}
     sv(s, v, final) { cur.s = s; cur.v = v; cur.none = false; emit(final); },
     hue(h, final) { cur.h = h; cur.none = false; emit(final); },
     alpha(a, final) { cur.a = a; cur.none = false; emit(final); },
-    field(f, raw) { if (!applyColourField(cur, f, raw)) { sync(); return; } cur.none = false; emit(true); },
+    field(f, raw) { if (dropping) return; if (!applyColourField(cur, f, raw)) { sync(); return; } cur.none = false; emit(true); },
     preset(i) {
       if (cur.editing) {
         const v = hexOfHsva(cur);
@@ -71,16 +72,22 @@ export function openColourPicker(anchor: Element, opts: ColourPickerOptions = {}
     edit() { cur.editing = !cur.editing; sync(); },
   };
   sync();
-  let view: ReturnType<typeof mount> | null = null;
   // Esc closes the picker before anything under it hears it (a panel or a dialog it was opened from)
-  const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pop.close(); } };
+  let dropping = false;
+  const esc = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    const inside = pop.el.contains(document.activeElement);
+    dropping = true;
+    pop.close();
+    if (inside && anchor instanceof HTMLElement && anchor.isConnected) anchor.focus({ preventScroll: true });
+  };
   const pop = openPopover(anchor, {
     class: 'cp', inset: 12, width: 240, label: opts.label || t('ui.colour', 'Colour'),
-    content(body) { view = mount(ColourPicker, { target: body, props: { model, act } }); },
+    content(body) { const view = mount(ColourPicker, { target: body, props: { model, act } }); return () => void unmount(view); }, // (once faded out)
     onclose() {
       document.removeEventListener('keydown', esc, true);
       if (pop.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      if (view) { void unmount(view); view = null; }
       if (open === pop) open = null;
       opts.onclose?.();
     },

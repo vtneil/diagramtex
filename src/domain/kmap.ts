@@ -270,6 +270,8 @@ function fillCode(M: any) {
 function write(M: any) {
   let L = M.labels.slice();
   while (L.length && L[L.length - 1] == null) L.pop();
+  // one label a bit, as many as the old API's two or three: written in full, or the package reads them as that
+  if (!labelsOf(M).old && labelsOf({ ...M, labels: L }).old) while (L.length < varsOf(M.X, M.Y, M.Z)) L.push(null);
   L = L.map((x: any, k: any) => (x == null ? DEF_LABEL(k) : x));
   const head = `\\begin{karnaugh-map}${M.opts ? `(${M.opts})` : ''}${M.bw ? '*' : ''}[${M.X}][${M.Y}][${M.Z}]${L.map((x: any) => `[${x}]`).join('')}`;
   const lines = [...fillCode(M), ...M.groups.map(groupCode), ...M.extra];

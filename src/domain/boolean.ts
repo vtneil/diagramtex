@@ -24,7 +24,14 @@ import { runtime as TD } from '../runtime';
     const f = TD.rotOf(s);
     return ring.map(([x, y]: any) => f(x, y));
   };
+  // the outline as it is drawn: scaled about the shape's centre (src/domain/scale.ts)
   function outline(s: any) {
+    const rings = rawOutline(s);
+    if (!rings || !(s.objectScale > 0) || s.objectScale === 1) return rings;
+    const at = TD.drawnAt(s);
+    return rings.map((r: any) => r.map(([x, y]: number[]) => at(x, y)));
+  }
+  function rawOutline(s: any) {
     if (s.type === 'region') return s.rings.map((r: any) => r.map((p: any) => [p[0], p[1]]));
     if (s.type === 'rect') {
       const { x, y, w, h } = s, r = Math.min(+s.radius || 0, w / 2, h / 2);
@@ -205,6 +212,7 @@ import { runtime as TD } from '../runtime';
   TD.regionStyle = function (s: any) {
     if (s.type === 'ball') return { stroke: null, width: 0.8, dash: 'solid', fill: s.ballColor, opacity: s.opacity ?? 1 };
     if (s.type === 'dot') return { stroke: null, width: 0.8, dash: 'solid', fill: s.color, opacity: s.opacity ?? 1 };
-    return { stroke: s.stroke ?? '#000000', width: s.width ?? 0.8, dash: s.dash || 'solid', fill: s.fill || null, opacity: s.opacity ?? 1 };
+    const k = s.objectScale > 0 ? s.objectScale : 1; // (its outline is drawn scaled too)
+    return { stroke: s.stroke ?? '#000000', width: (s.width ?? 0.8) * k, dash: s.dash || 'solid', fill: s.fill || null, opacity: s.opacity ?? 1 };
   };
 })();

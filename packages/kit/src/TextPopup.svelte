@@ -95,6 +95,10 @@
     return { duration: reduced() ? 0 : direction === 'out' ? 120 : 140, easing: cubicOut, css: (k: number) => `opacity: ${k}; scale: ${0.97 + 0.03 * k}` };
   }
 
+  // closed and opened again while it fades, the same box comes back, and Svelte keeps the transitions it had
+  const coming = () => { if (box && !box.inert && box.classList.contains('leaving')) { done = false; box.classList.remove('leaving'); place(); } };
+  const going = () => { done = true; box?.classList.add('leaving'); };
+
   // ---- the LaTeX field ----
   function size(ta: HTMLTextAreaElement) {
     const [lo, hi] = kind === 'code' ? [150, 260] : kind === 'para' ? [120, 260] : roomy ? [76, 260] : [40, 160];
@@ -156,8 +160,8 @@
   $effect(() => { void x; void y; void w; place(); });
 </script>
 {#if useMl}
-  <div bind:this={box} popover="manual" in:pop|global out:pop|global class={['td-pop-ml', 'text-pop', kind === 'para' && 'para', roomy && 'roomy']} style:width={w + 'px'} role="group" aria-label={label ?? t('ui.text.and.maths.editor', 'Text and maths editor', {}, $locale)} {@attach mathlive}><div class="ml-load">{t('kit.textPopup.loadingMathLive', 'Loading MathLive…', {}, $locale)}</div></div>
+  <div bind:this={box} popover="manual" in:pop|global out:pop|global onintrostart={coming} onoutrostart={going} class={['td-pop-ml', 'text-pop', kind === 'para' && 'para', roomy && 'roomy']} style:width={w + 'px'} role="group" aria-label={label ?? t('ui.text.and.maths.editor', 'Text and maths editor', {}, $locale)} {@attach mathlive}><div class="ml-load">{t('kit.textPopup.loadingMathLive', 'Loading MathLive…', {}, $locale)}</div></div>
 {:else}
-  <textarea bind:this={box} popover="manual" in:pop|global out:pop|global class={['td-pop-ta', 'text-pop', kind !== 'line' && kind, roomy && 'roomy']} style:width={w + 'px'} rows="1" spellcheck="false" data-tx={math ? 'math' : undefined}
+  <textarea bind:this={box} popover="manual" in:pop|global out:pop|global onintrostart={coming} onoutrostart={going} class={['td-pop-ta', 'text-pop', kind !== 'line' && kind, roomy && 'roomy']} style:width={w + 'px'} rows="1" spellcheck="false" data-tx={math ? 'math' : undefined}
     placeholder={shown} aria-label={label ?? shown} {@attach field} onkeydown={keys} oninput={typed} onblur={blur}></textarea>
 {/if}

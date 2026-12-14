@@ -19,3 +19,8 @@ r=snap(box,100,0,[distant],[],8,false);assert.equal(r.dx,100,'distant target rem
 r=snap(box,100,0,[distant,close],[{id:'manual',axis:'x',position:101}],8,false);assert.equal(r.dx,101,'explicit construction guides remain intentional targets');
 console.log('Spatial snap priority: nearby candidates, distant fallback and guide precedence passed');
 r=snap(box,100,0,[distant,{x:145,y:30,w:20,h:20}],[],8,false);assert(!r.snappedX,'a distant line does not attract the object while nearer objects are present, even when they do not align');
+
+// The line drawn reaches the box where it is now, not where the drag began (audit 2026-12-13, 41).
+r=snap(box,97,400,[{x:100,y:0,w:40,h:20}],[],8,false);
+{ const l=r.lines.find(q=>q.x1===q.x2); assert(l,'a vertical line'); assert.equal(l.y1,0,'from the other box'); assert.equal(l.y2,420,'to the moved one'); }
+console.log('Smart snapping: a guide line reaches the moved box');

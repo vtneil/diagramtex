@@ -399,8 +399,11 @@ function envFromCd(list: any) {
 function fromCd(cdSrc: any) {
   const { env, inner } = D.unwrap(cdSrc);
   const rows = Z.grid(inner, false).map((r: any) => r.cells.map((c: any) => cellFromCd(c.text)));
+  // the cells arrows point to are kept, even empty ones: xy drops an arrow whose target entry isn't there
+  const hit = new Set<string>();
+  Z.grid(inner, false).forEach((r: any, i: number) => r.cells.forEach((c: any, j: number) => D.cell(c.text).arrows.forEach((a: any) => { const [dr, dc] = D.delta(a.dirs); hit.add(`${i + dr},${j + dc}`); })));
   // trailing empty entries go; the & signs are lined up
-  rows.forEach((p: any) => { while (p.length > 1 && !p[p.length - 1]) p.pop(); });
+  rows.forEach((p: any, r: number) => { while (p.length > 1 && !p[p.length - 1] && !hit.has(`${r},${p.length - 1}`)) p.pop(); });
   const C = Math.max(0, ...rows.map((p: any) => p.length)), w: any[] = [];
   for (let c = 0; c < C; c++) w[c] = Math.max(0, ...rows.map((p: any) => (p[c] || '').length));
   const lines = rows.map((p: any, r: any) => '  ' + p.map((t: any, c: any) => (c < p.length - 1 ? t.padEnd(w[c]) + ' & ' : t)).join('').replace(/\s+$/, '') + (r < rows.length - 1 ? ' \\\\' : ''));

@@ -310,26 +310,36 @@ import { keepComments } from './keep-comments';
     edit(() => { cell.arrows.splice(w[2], 1); touch(cell); });
     E.arrow = null; renderProps(); draw();
   }
+  // an option of an arrow turned round: its label and bend keep their side on the page
+  function turnItem(x: any) {
+    const L = D.label(x);
+    if (L) { L.swap = !L.swap; return D.labelCode(L); }
+    const n = Z.styleOf(x).name;
+    if (n === 'bend left') return x.replace('bend left', 'bend right');
+    if (n === 'bend right') return x.replace('bend right', 'bend left');
+    if (n === 'shift left') return x.replace('shift left', 'shift right');
+    if (n === 'shift right') return x.replace('shift right', 'shift left');
+    return x;
+  }
   // the arrow turned round: it starts from its old target, its label and bend keep their side on the page
   function reverseArrow(w: any) {
     const a = arrowOf(w);
     if (!a) return;
     const [dr, dc] = delta(a.dirs), r2_ = w[0] + dr, c2 = w[1] + dc;
+    if (r2_ < 0 || c2 < 0) return; // it points off the diagram: there is no cell to start from
+    if (!dr && !dc) { // between two labels (from=f, to=g) or a loop (out=…, in=…): the ends change places, the arrow stays in its cell
+      const turned = a.items.map((x: any) => x.replace(/^\s*(from|to|in|out)\s*(?==)/, (_: string, k: string) => ({ from: 'to', to: 'from', in: 'out', out: 'in' } as Record<string, string>)[k]));
+      if (turned.join() === a.items.join()) return;
+      edit(() => { a.items = turned.map(turnItem); touch(at(w[0], w[1])); });
+      return;
+    }
     let nw = null;
     edit(() => {
+      ensure(E.M, r2_ + 1, c2 + 1); // past the last row or column (a pasted cell's arrow): that cell is made
       const from = at(w[0], w[1]), to = at(r2_, c2);
       from.arrows.splice(w[2], 1); touch(from);
       a.dirs = dirsOf(-dr, -dc); a.cmd = 'arrow';
-      a.items = a.items.map((x: any) => {
-        const L = D.label(x);
-        if (L) { L.swap = !L.swap; return D.labelCode(L); }
-        const n = Z.styleOf(x).name;
-        if (n === 'bend left') return x.replace('bend left', 'bend right');
-        if (n === 'bend right') return x.replace('bend right', 'bend left');
-        if (n === 'shift left') return x.replace('shift left', 'shift right');
-        if (n === 'shift right') return x.replace('shift right', 'shift left');
-        return x;
-      });
+      a.items = a.items.map(turnItem);
       to.arrows.push(a); touch(to);
       nw = [r2_, c2, to.arrows.length - 1];
     });

@@ -16,7 +16,8 @@ export interface PopoverOptions {
   class?: string;
   /** move focus to its first control as it opens */
   focusFirst?: boolean;
-  content?: (body: HTMLElement) => void;
+  /** fills the body; what it returns runs when the popover has faded out and gone */
+  content?: (body: HTMLElement) => void | (() => void);
   onclose?: () => void;
 }
 
@@ -33,7 +34,7 @@ export function openPopover(anchor: Element | DOMRect, opts: PopoverOptions = {}
   let body: HTMLElement | null = null, closed = false;
   const children = createRawSnippet(() => ({
     render: () => '<div class="pop-body"></div>',
-    setup: (node: Element) => { body = node as HTMLElement; opts.content?.(body); },
+    setup: (node: Element) => { body = node as HTMLElement; const gone = opts.content?.(body); return typeof gone === 'function' ? gone : undefined; },
   }));
   const close = () => {
     if (closed) return;

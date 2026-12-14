@@ -1077,7 +1077,7 @@ function layerOrder(M: any) {
 function arrange(M: any, at: number[], how: 'front' | 'forward' | 'backward' | 'back') {
   const was = M.items.slice();
   layerOrder(M);
-  const pick = new Set(at.map((i) => M.items[i]).filter(Boolean));
+  const pick = new Set(at.map((i) => was[i]).filter(Boolean));
   const U = units(M), items = M.items;
   const seg: number[] = []; let s = 0;
   for (const u of U) { seg.push(s); if (!SORTED.has(u.k)) s++; }

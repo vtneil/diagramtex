@@ -195,12 +195,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   const kindOfOp = (op: string) => (op === '--' ? 'line' : op === '<->' ? 'both' : 'arrow');
   function reverseEdge(e: any) {
     if (e.a === e.b) return;
-    [e.a, e.b] = [e.b, e.a];
-    if (e.op === '->') e.op = '<-'; else if (e.op === '<-') e.op = '->';
+    [e.a, e.b] = [e.b, e.a]; // its operator stays as written: a -> b becomes b -> a, and a <- b becomes b <- a
     // the picture stays: bend and label keep their sides
-    if (e.op !== '--' && e.op !== '<->') {
-      e.op = e.op === '<-' ? '->' : e.op;
-    }
     const b = bendOf(e);
     if (b.kind === 'left' || b.kind === 'right') setBend(e, b.kind === 'left' ? 'right' : 'left', b.a);
     if (e.t != null) e.sw = !e.sw;

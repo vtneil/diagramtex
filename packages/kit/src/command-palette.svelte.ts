@@ -111,6 +111,7 @@ export function openCommandPalette(opts: CommandPaletteOptions): CommandPaletteH
     if (closed) return;
     closed = true;
     removeEventListener('resize', place);
+    document.removeEventListener('keydown', escape, true);
     const done = () => { void unmount(view); root.remove(); };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
     else { root.classList.add('closing'); setTimeout(done, 120); }
@@ -118,13 +119,15 @@ export function openCommandPalette(opts: CommandPaletteOptions): CommandPaletteH
     else if (prevFocus?.isConnected) prevFocus.focus({ preventScroll: true });
     opts.onclose?.();
   }
+  // Esc closes it wherever the focus went
+  function escape(e: KeyboardEvent) { if (e.key === 'Escape' && !root.contains(e.target as Node)) { e.preventDefault(); e.stopPropagation(); close(); } }
   function run(i: number) {
     const c = shown[i];
     if (!c) return;
     inp.blur();
     close(() => setTimeout(() => c.run(), 0)); // after the box lets go of the keyboard
   }
-  inp.addEventListener('input', () => { model.cur = 0; find(); draw(); });
+  inp.addEventListener('input', () => { model.query = inp.value; model.cur = 0; find(); draw(); });
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();
     const n = shown.length, cur = model.cur;
@@ -138,10 +141,11 @@ export function openCommandPalette(opts: CommandPaletteOptions): CommandPaletteH
     const r = (e.target as Element).closest<HTMLElement>('.cmdk-row');
     if (r && +r.dataset.i! !== model.cur) { model.cur = +r.dataset.i!; flushSync(); }
   });
-  list.addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the focus
   list.addEventListener('click', (e) => { const r = (e.target as Element).closest<HTMLElement>('.cmdk-row'); if (r) run(+r.dataset.i!); });
-  root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } });
+  // a press anywhere else in the box leaves the keys with the field
+  root.addEventListener('pointerdown', (e) => { if (e.target === root) { e.preventDefault(); close(); } else if (e.target !== inp) { e.preventDefault(); inp.focus({ preventScroll: true }); } });
   addEventListener('resize', place);
+  document.addEventListener('keydown', escape, true);
 
   place(); find(); draw();
   inp.focus({ preventScroll: true });

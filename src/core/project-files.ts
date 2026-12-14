@@ -41,6 +41,13 @@ export function createProjectFiles(types: Record<string, unknown>) {
     return JSON.stringify({ app: 'diagramtex', version: VERSION, kind: normKind(doc.kind), name: doc.name, page: doc.page,
       ...(doc.kind === 'page' ? { sheet: doc.sheet } : { blocks: doc.blocks || [{ type: 'diagram', shapes: doc.shapes || [] }] }) }, null, 1);
   }
+  // A whiteboard holds one diagram: a file's (or an import's) diagrams go onto it together, with their guides and
+  // parameters (a name two of them give keeps the first's value).
+  function boardBlocks(blocks: Block[]): Block[] {
+    const diagrams = blocks.filter(block => block.type === 'diagram'), guides = diagrams.flatMap(block => Array.isArray(block.guides) ? block.guides : []);
+    const vars = Object.assign({}, ...diagrams.map(block => isObject(block.vars) ? block.vars : {}).reverse());
+    return [{ type: 'diagram', shapes: diagrams.flatMap(block => block.shapes || []), ...(Object.keys(vars).length ? { vars } : {}), ...(guides.length ? { guides } : {}) }];
+  }
   function parse(text: string, fallbackName?: string, onRetired: (count: number) => void = () => {}) {
     // JSON is untrusted. Check the same structural boundaries as the original codec;
     // legacy shape-specific normalization still runs in document construction.
@@ -70,11 +77,8 @@ export function createProjectFiles(types: Record<string, unknown>) {
       fail('not a DiagramTeX file');
     }
     const kind = doc.kind === 'board' ? 'board' : 'classic';
-    if (kind === 'board') {
-      const diagrams = blocks.filter(block => block.type === 'diagram'), guides = diagrams.flatMap(block => block.guides || []);
-      blocks = [{ type: 'diagram', shapes: diagrams.flatMap(block => block.shapes || []), ...(guides.length ? { guides } : {}) }];
-    }
+    if (kind === 'board') blocks = boardBlocks(blocks);
     return { kind, name, page: pageOf(doc.page), blocks };
   }
-  return { VERSION, normKind, validShapes, dropRetired, dropRetiredDoc, stringify, parse };
+  return { VERSION, normKind, validShapes, dropRetired, dropRetiredDoc, stringify, parse, boardBlocks };
 }

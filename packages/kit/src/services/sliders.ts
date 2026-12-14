@@ -24,10 +24,12 @@ function editValue(readout: HTMLElement, slider: HTMLInputElement) {
   const theme = getComputedStyle(document.documentElement);
   for (const token of ['--ink', '--sheet-raised', '--bluepen', '--shadow-pop']) input.style.setProperty(token, theme.getPropertyValue(token));
   const scale = readout.textContent?.trim().endsWith('%') ? 100 : 1;
-  input.value = String(Number(slider.value) * scale);
-  if (slider.min) input.min = String(Number(slider.min) * scale);
-  if (slider.max) input.max = String(Number(slider.max) * scale);
-  input.step = slider.step === 'any' ? 'any' : String(Number(slider.step || 1) * scale);
+  // 0.55 × 100 is 55.00000000000001, which the field's own step check refuses: rounded past what a float can hold
+  const shown = (v: string) => String(Number((Number(v) * scale).toPrecision(12)));
+  input.value = shown(slider.value);
+  if (slider.min) input.min = shown(slider.min);
+  if (slider.max) input.max = shown(slider.max);
+  input.step = slider.step === 'any' ? 'any' : shown(slider.step || '1');
   input.setAttribute('aria-label', slider.getAttribute('aria-label') || slider.labels?.[0]?.textContent || t('kit.slider.value', 'Slider value'));
   input.style.left = `${Math.max(4, Math.min(rect.left, innerWidth - 100))}px`;
   input.style.top = `${Math.max(4, Math.min(rect.top, innerHeight - 32))}px`;

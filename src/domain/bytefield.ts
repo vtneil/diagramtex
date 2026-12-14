@@ -57,7 +57,7 @@ function closeAt(s: any, i: any) {
     const c = s[k];
     if (c === '\\') { k++; continue; }
     if (c === '%') { while (k < s.length && s[k] !== '\n') k++; continue; }
-    if (open === '[' && c === '{') { k = closeAt(s, k) - 1; continue; }
+    if (open === '[' && c === '{') { const e = closeAt(s, k); if (e < 0) return -1; k = e - 1; continue; }
     if (c === open) d++;
     else if (c === shut && --d === 0) return k + 1;
   }

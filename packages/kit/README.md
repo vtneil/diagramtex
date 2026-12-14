@@ -150,7 +150,7 @@ The catalog (below) shows every variant.
 | Component or function | Use |
 |---|---|
 | `Menu`, `MenuItem`, `ContextMenu`, `openContextMenu(items, x, y, onpick)` | Menus with icons, keys, submenus, tiles and dangerous items. `tidyMenu()` drops stray separators. |
-| `Popover`, `openPopover(anchor, { content })` | A raised sheet under its control. It closes on Esc or a press outside it. |
+| `Popover`, `openPopover(anchor, { content })` | A raised sheet under its control. It closes on Esc or a press outside it. A function returned by `content` runs once the sheet has faded out and gone (to unmount what it drew). |
 | `Flyout` | A tool button that opens a panel of choices beside it. |
 | `Tooltip` | The tooltip itself. Its service turns every `title` on the page into one after 800 ms, and then shows the next at once. |
 | `TextPopup`, `openTextPopup(host, opts)` | An in-place text editor over an item: one line, a paragraph or code, with maths. |

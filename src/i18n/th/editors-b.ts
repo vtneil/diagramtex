@@ -1174,6 +1174,7 @@ export const thai: Record<string, string> = {
   "editor.network.plane": "ระนาบ",
   "editor.network.newText": "ข้อความ",
   "editor.network.noAuto": "การจัดวางอัตโนมัติจัดเฉพาะจุดยอด \\Vertex",
+  "editor.network.noAutoLayers": "จุดยอดบนชั้นอยู่ที่เดิม",
   "editor.network.placedSpring": "จัดจุดยอดตามเส้นเชื่อมแล้ว",
   "editor.network.placedCircle": "จัดจุดยอดบนวงกลมแล้ว",
   "editor.network.loadedLinked": "โหลด {name} และเชื่อมโยงแล้ว",

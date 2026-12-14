@@ -440,6 +440,8 @@ import { onLabelFontsChange } from '../domain/label-image';
   // ---------------------------------------------------------------- pointer
   svg.addEventListener('pointerdown', (e: any) => {
     if (!E || (e.button !== 0 && e.button !== 1)) return;
+    const fe = document.activeElement; // a field still being typed in: its value is kept first
+    if (fe && fe !== document.body && root.contains(fe) && fe.matches('input, textarea, select')) (fe as HTMLElement).blur();
     const now = Date.now(), dbl = e.button === 0 && now - lastDown.t < 350 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = { t: dbl ? 0 : now, x: e.clientX, y: e.clientY };
     const [sx, sy] = pos(e);

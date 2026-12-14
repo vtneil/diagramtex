@@ -322,10 +322,11 @@ const PICTURE_MS = 10;
     }
     toolbarState();
   }
+  /** the cell shown at (r, c): a merged cell is its first one (the others aren't in the page, and can't be edited) */
+  const anchorAt = (r: number, c: number) => T.owners(M)[r][c].slice() as [number, number];
   function select(a: [number, number], e?: [number, number], scroll = true) {
     finishEdit();
-    const own = T.owners(M);
-    act = own[a[0]][a[1]].slice() as [number, number];
+    act = anchorAt(a[0], a[1]);
     ext = e ? e : act.slice() as [number, number];
     syncSel(scroll);
     panel();
@@ -829,7 +830,7 @@ const PICTURE_MS = 10;
       if (k === 'stripe' || k === 'stripe2' || k === 'ruleColor') {
         // a table-wide colour; the stripes' other rows and the rules can have none (no fill, black)
         const before = JSON.stringify(M), key = k as 'stripe' | 'stripe2' | 'ruleColor';
-        const set = (v: any) => { M[key] = v ? TD.parseColor(v).hex : ''; if (!M.stripe && !M.stripe2) M.stripe = '#eef2f7'; paint(); preview(); };
+        const set = (v: any) => { M[key] = v ? TD.parseColor(v).hex : ''; if (key !== 'ruleColor' && !M.stripe && !M.stripe2) M.stripe = '#eef2f7'; paint(); preview(); };
         TD.openColorPicker(b, { value: M[key] || null, nullable: k !== 'stripe' || !!M.stripe2, noneLabel: k === 'ruleColor' ? t('table.black', 'Black') : t('table.noFill', 'No Fill'), onInput: set, onChange: set,
           onClose: () => { if (JSON.stringify(M) !== before) { undoStack.push(before); redoStack.length = 0; save(); panel(); } } });
       } else pickColor(b, k as 'fg' | 'bg');
@@ -1020,11 +1021,11 @@ const PICTURE_MS = 10;
     const lastR = T.nRows(M) - 1, lastC = T.nCols(M) - 1;
     if (ch) {
       const c = +ch.dataset.ch!;
-      if (e.shiftKey) { ext = [lastR, c]; act = [0, act[1]]; } else { act = [0, c]; ext = [lastR, c]; }
+      if (e.shiftKey) { ext = [lastR, c]; act = anchorAt(0, act[1]); } else { act = anchorAt(0, c); ext = [lastR, c]; }
       syncSel(); panel();
     } else if (rh) {
       const r = +rh.dataset.rh!;
-      if (e.shiftKey) { ext = [r, lastC]; act = [act[0], 0]; } else { act = [r, 0]; ext = [r, lastC]; }
+      if (e.shiftKey) { ext = [r, lastC]; act = anchorAt(act[0], 0); } else { act = anchorAt(r, 0); ext = [r, lastC]; }
       syncSel(); panel();
     } else if (td) {
       const p = at(td)!;
@@ -1064,10 +1065,10 @@ const PICTURE_MS = 10;
       const ch = (hd as HTMLElement).dataset.ch, rh = (hd as HTMLElement).dataset.rh;
       if (ch != null) {
         const c = +ch;
-        if (!(g.r0 === 0 && g.r1 === lastR && c >= g.c0 && c <= g.c1)) { act = [0, c]; ext = [lastR, c]; syncSel(); panel(); }
+        if (!(g.r0 === 0 && g.r1 === lastR && c >= g.c0 && c <= g.c1)) { act = anchorAt(0, c); ext = [lastR, c]; syncSel(); panel(); }
       } else if (rh != null) {
         const r = +rh;
-        if (!(g.c0 === 0 && g.c1 === lastC && r >= g.r0 && r <= g.r1)) { act = [r, 0]; ext = [r, lastC]; syncSel(); panel(); }
+        if (!(g.c0 === 0 && g.c1 === lastC && r >= g.r0 && r <= g.r1)) { act = anchorAt(r, 0); ext = [r, lastC]; syncSel(); panel(); }
       }
       focusGrid();
     }

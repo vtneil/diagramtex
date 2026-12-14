@@ -3,7 +3,7 @@ import { labelImage, onLabelFontsChange, prepareLabelFont } from './label-image'
 import { runtime as TD } from '../runtime';
 import { objectFont, docFontPreamble, docFont, mathFontOf, matchingMathFont, mathFontPreamble, MATH_FONTS, hasThai, thaiFallback, finishThai, THAI_BREAK_DEF, THAI_PDF, type TexEngine } from '../core/doc-fonts';
 import { declaredFonts, definedNames, fontsKnown, preambleLines, withoutDefinitions } from '../core/doc-macros';
-import { closesAt } from '../core/tex-scan';
+import { closesAt, escapeSpecials, guardStart } from '../core/tex-scan';
 import { texAccentAt, TEX_ACCENT_NAMES } from '../core/tex-accents';
 import { inlineEnvs, logicalLines, mathEnvAt } from '../core/tex-envs';
 import { textModeMath } from './math-rewrite';
@@ -14,7 +14,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.62.0'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.63.0'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -365,13 +365,23 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const t = ((c.x - a.x) * q.y - (c.y - a.y) * q.x) / den, v = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / den;
     return t > 0 && t < 1 && v >= 0 && v <= 1 ? t : null;
   }
+  // the ellipse in the box with corners nw, ne and sw (turned or not), as a closed ring of points
+  const ring = (nw: any, ne: any, sw: any, n = 48) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = (2 * Math.PI * i) / n, u = 0.5 + Math.cos(t) / 2, v = 0.5 + Math.sin(t) / 2;
+    return { x: nw.x + u * (ne.x - nw.x) + v * (sw.x - nw.x), y: nw.y + u * (ne.y - nw.y) + v * (sw.y - nw.y) };
+  });
   function hopsFor(s: any, P: any, scene: any) {
     if (ext(s, 'cross') !== 'hop' || !scene) return null;
     const idx = scene.indexOf(s);
     const below = (idx < 0 ? scene : scene.slice(0, idx)).filter((o: any) => o !== s && (T as Record<string, any>)[o.type] && (T as Record<string, any>)[o.type].samples && !['text', 'image', 'plot', 'solid', 'prim3d', 'revolve', 'geo3d', 'geo2d', 'pie', 'cd', 'xy', 'qc', 'forest', 'zx', 'bloch', 'feynman', 'timing', 'automata', 'network', 'kmap', 'bytefield', 'chemfig', 'table', 'tikz'].includes(o.type));
     const polys = below.map((o: any) => {
       const q = (T as Record<string, any>)[o.type].samples(o);
-      if (o.type === 'rect') return [q[0], { x: q[1].x, y: q[0].y }, q[1], { x: q[0].x, y: q[1].y }, q[0]];
+      // a rectangle's corners, and an ellipse's outline (a ball's), turned and scaled as it is drawn: samples are only its extent
+      if (o.type === 'rect' || o.type === 'ellipse') {
+        const [a, b, c, d] = TD.rotFrame(o).map(([x, y]: number[]) => ({ x, y }));
+        return o.type === 'rect' ? [a, b, c, d, a] : ring(a, b, d);
+      }
+      if (o.type === 'ball') return ring(q[0], { x: q[1].x, y: q[0].y }, { x: q[0].x, y: q[1].y });
       return o.closed ? [...q, q[0]] : q;
     });
     const r = 3 + s.width, hops = P.slice(1).map(() => []);
@@ -1013,9 +1023,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // \\ ends a paragraph, so a second \\ straight after it (or one first) stops LaTeX ("There's no line here to end").
   function tikzText(text: any) {
     const lines = logicalLines(String(text));
-    return lines.map((line) => lines.length > 1 && !line.trim() ? '\\mbox{}' :
-      segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : seg.s.replace(/(^|[^\\])([%&#])/g, '$1\\$2'))).join('')
-    ).join(' \\\\ ');
+    const tex = lines.map((line) => lines.length > 1 && !line.trim() ? '\\mbox{}' :
+      segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : escapeSpecials(seg.s))).join(''));
+    return tex.map((line, i) => (i ? guardStart(line) : line)).join(' \\\\ ');
   }
 
   // Label placed along a path (line / curve). P = point, u = tangent direction.
@@ -1799,6 +1809,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const sx = cMax >= -cMin ? 1 : -1, sy = sMax >= -sMin ? 1 : -1;
     return { sx, sy, kx: Math.max(0.05, sx > 0 ? cMax : -cMin), ky: Math.max(0.05, sy > 0 ? sMax : -sMin), cMid: (cMax + cMin) / 2, sMid: (sMax + sMin) / 2 };
   };
+  // a typed angle: the end comes after the start, at most a whole turn on
+  TD.arcTurn = (s: any) => { if (!(s.a2 > s.a1 && s.a2 <= s.a1 + 360)) normA2(s); };
   const normA2 = (s: any) => { let d = (((s.a2 - s.a1) % 360) + 360) % 360; if (d < 0.5) d = 360; s.a2 = s.a1 + d; };
   T.arc = {
     name: 'Arc',
@@ -2550,7 +2562,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         let patched: string | null = null;
         if (whole && t.n === 1 && label && s.type === 'text' && !nativeChanged(s)
           && TD.texSig({ ...s, text: label.value }) === t.sig && s.text !== label.value) {
-          const text = String(s.text).split('\n').map((l, _, all) => (all.length > 1 && !l.trim() ? '\\mbox{}' : l)).join('\\\\'); // an empty line as tikzText writes it
+          const text = String(s.text).split('\n').map((l, i, all) => (all.length > 1 && !l.trim() ? '\\mbox{}' : i ? guardStart(l) : l)).join('\\\\'); // an empty line as tikzText writes it
           let depth = 0, valid = true;
           for (let i = 0; i < text.length; i++) {
             if (text[i] === '\\') { i++; continue; }
