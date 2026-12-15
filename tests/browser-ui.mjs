@@ -1522,6 +1522,8 @@ export async function runBrowserUI(page, filter = '') {
     await add('p', 'Below');
     assert.deepEqual(await plots(), [[0, 0, true], [200 + gap[0], 0, true], [0, 150 + gap[1], true]]);
     assert.match(await tex(), /\\begin\{groupplot\}\[\s+group style=\{group size=2 by 2, horizontal sep=[\d.]+cm, vertical sep=[\d.]+cm\}/);
+    // (once the menu has closed: a key while it fades out is the menu's)
+    await page.locator('#ctxMenu').waitFor({ state: 'hidden' });
     await page.keyboard.press('ControlOrMeta+z');
     assert.equal((await plots()).length, 2, 'one undo takes one panel away');
     // the group's plots share what is set for all of them
@@ -1558,11 +1560,13 @@ export async function runBrowserUI(page, filter = '') {
     assert.equal(await row.inputValue(), '3');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ly-steps')].map((e) => e.textContent)), ['3', '2-'], 'Layers says them');
     // stepping: what is on another step is gone, not only unseen
-    const x0 = (await page.locator('#stepNext').boundingBox()).x;
+    // (where layout puts it: a box read while the press springs back is scaled)
+    const left = () => page.evaluate(() => { const e = document.querySelector('#stepNext'); let x = 0; for (let n = e; n; n = n.offsetParent) x += n.offsetLeft; return x; });
+    const x0 = await left();
     await page.locator('#stepNext').click();
     assert.equal(await val.textContent(), '1 of 3'); assert.equal(await drawn(), 'a');
     assert.equal(await page.evaluate(() => TD.state.sel.size), 0, 'and no longer selected');
-    assert.equal((await page.locator('#stepNext').boundingBox()).x, x0, 'the arrows stay put');
+    assert.equal(await left(), x0, 'the arrows stay put');
     await page.mouse.click(at.x, at.y);
     assert.equal(await page.evaluate(() => TD.state.sel.size), 0, 'nor can it be clicked');
     await page.locator('#stepNext').click(); assert.equal(await drawn(), 'ab');

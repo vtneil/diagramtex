@@ -16,7 +16,13 @@
   let el: HTMLElement | undefined = $state();
   let leaving = false;
   const before = document.activeElement as HTMLElement | null;
-  const giveBackFocus = () => { if (before?.isConnected && el?.contains(document.activeElement)) before.focus({ preventScroll: true }); };
+  // (opened from the page itself, which takes no focus: the keys leave the menu anyway, or Safari, which keeps focus on a
+  // row of a menu going away, gave them to it and the next Ctrl+Z was lost)
+  const giveBackFocus = () => {
+    if (!el?.contains(document.activeElement)) return;
+    if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true });
+    if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
   /** Fade out (the pop-in played backwards, 120ms), then resolve; context-menu.ts unmounts it after. */
   export const element = () => el;
   export function leave(): Promise<void> {
@@ -53,6 +59,6 @@
 </script>
 <!-- svelte-ignore a11y_no_static_element_interactions (stops the browser's own menu over this one, and keys going past it) -->
 <!-- keys pressed in the menu end here: nothing behind it (a block editor's shortcuts, the app's) acts on them -->
-<div bind:this={el} {id} class={['ctx kit-menu', extra].filter(Boolean).join(' ')} aria-label={label} oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => e.stopPropagation()}>
+<div bind:this={el} {id} class={['ctx kit-menu', extra].filter(Boolean).join(' ')} aria-label={label} oncontextmenu={(e) => e.preventDefault()} onkeydown={(e) => { if (!leaving) e.stopPropagation(); }}>
   <Menu {items} {onpick} />
 </div>
