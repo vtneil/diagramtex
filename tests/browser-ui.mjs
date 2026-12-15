@@ -565,6 +565,22 @@ export async function runBrowserUI(page, filter = '') {
     await page.keyboard.press('Escape');
     assert.deepEqual(got, { tool: 'select', text: ['ol'] });
   });
+  await test('A label being edited takes the typing even when the focus slipped off its field (Safari, a frame after the double-click)', async () => {
+    await page.locator('#kindSeg button[data-mode="board"]').first().click();
+    await page.evaluate(() => {
+      TD.app.newDoc('Slipped focus', null, null, null, null, 'board');
+      const s = TD.TYPES.rect.create({ x: 0, y: 0 }, TD.state.defaults);
+      Object.assign(s, { id: 'box', w: 200, h: 120, fill: 'none' });
+      TD.app.begin(); TD.state.doc.shapes.push(s); TD.app.commit();
+    });
+    const r = await page.locator('[data-id="box"]').first().boundingBox();
+    await page.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2);
+    await page.evaluate(() => document.activeElement?.blur()); // what Safari's double-click sometimes does, for a frame
+    await page.keyboard.type('ol');
+    const got = await page.evaluate(() => ({ tool: TD.state.tool, text: TD.state.doc.shapes.filter((s) => s.type === 'text').map((s) => s.text) }));
+    await page.keyboard.press('Escape');
+    assert.deepEqual(got, { tool: 'select', text: ['ol'] });
+  });
   await test('Esc during a drag puts back what it changed: a shape being drawn, a move, a resize', async () => {
     await page.locator('#kindSeg button[data-mode="board"]').first().click();
     await page.evaluate(() => {

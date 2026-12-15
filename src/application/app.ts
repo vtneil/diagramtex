@@ -5925,6 +5925,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (k0 === 'p') { e.preventDefault(); runCmd('print'); return; }
     }
     if (isTyping(e.target)) return;
+    // an edit is open but a key reached the canvas (Safari: the double-click that opened it took the focus back for a
+    // frame): the key goes into the edit's field, not to a tool ("l" is the Line tool)
+    if (editing && !mod && !e.altKey && e.key.length === 1) {
+      const field = document.querySelector<HTMLElement>('#stage .td-dock-ta, .text-pop textarea, .text-pop math-field');
+      if (field?.isConnected) { field.focus({ preventScroll: true }); return; }
+    }
     if (state.mode === 'document') {
       const k1 = e.key.toLowerCase();
       if (mod && !e.altKey && k1 === 'v') pasteSoon(); // a new diagram block
