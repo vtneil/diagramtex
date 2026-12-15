@@ -41,6 +41,16 @@
     T.tex('steps-pages', pages);
   });
 
+  T.test('steps: the in-browser pdfLaTeX compiles the Beamer slide, a page for each step', async () => {
+    const s = await TD.texEngine.support('pdflatex');
+    if (!s.ok) return; // no bundle on this site (made locally by scripts/tex-bundle.mjs)
+    const L = [line(0), line(40, { steps: '2-' }), { id: 't', type: 'text', x: 60, y: 60, text: '$x^2$ and text', tw: 0, size: 'normalsize', font: 'default', color: '#000000', steps: '3-' },
+      { ...TD.TYPES.table.create({ x: 0, y: 120 }, {}), id: 'tb', steps: '2' }];
+    const r = await TD.texEngine.compile(TD.toTikz(L, { standalone: true }), {}, { engine: 'pdflatex' });
+    T.ok(r.ok, r.errors.map((e) => e.line + ': ' + e.message).join('\n') + ' missing: ' + r.missing.join(', '));
+    T.ok(/Output written on [^ ]+ \(3 pages/.test(r.log), 'three steps, three slides: ' + (/Output written[^\n]*/.exec(r.log) || [''])[0]);
+  });
+
   T.test('steps: Beamer’s overlays in a pasted picture are steps of its shapes', () => {
     for (const [tex, want] of [
       ['\\draw (0,0) -- (1,0);\n\\visible<2->{\\draw (0,1) -- (1,1); \\node at (2,1) {B};}\n\\draw (0,2) -- (1,2);', ['', '2-', '2-', '']],

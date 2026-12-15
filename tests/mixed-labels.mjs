@@ -45,13 +45,16 @@ try {
             const source=await(await fetch(image.getAttribute('href'))).text();window.__mixedSources.push({source,width:+image.getAttribute('width'),height:+image.getAttribute('height')});
             const doc=new DOMParser().parseFromString(source,'image/svg+xml');
             if(doc.querySelector('foreignObject,text'))throw new Error('These bundled-font fixtures must use explicit outlines, not HTML/native text');
-            const word=doc.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`);
-            if(!word)throw new Error('The expected prose word is missing');
+            // the word's runs: a kern between two of its letters (TeX's Computer Modern kerns p|e and m|u) splits it
+            const runsOf=(root,word)=>{const all=[...root.querySelectorAll('[data-label-text]')];for(let s=all.length-1;s>=0;s--){let text='';for(let e=s;e<all.length&&text.length<word.length;e++){text+=all[e].dataset.labelText;if(text===word)return all.slice(s,e+1);}}return null;};
+            const runs=runsOf(doc,i?'permutes':'unitary');
+            if(!runs)throw new Error('The expected prose word is missing');
+            const word=runs[0],x0=word.transform.baseVal.consolidate().matrix.e,last=runs.at(-1),advance=last.transform.baseVal.consolidate().matrix.e+(+last.dataset.advance)-x0;
             const baseline=word.transform.baseVal.consolidate().matrix.f;
             const previous=engine==='katex'?[...doc.querySelectorAll('[data-label-text="A"]')].at(-1):[...doc.querySelectorAll('[data-label-math-baseline]')].at(-1);
             const mathBox=engine==='temml'&&previous?previous.getAttribute('viewBox').split(/\s+/).map(Number):null;
             const mathBaseline=i?null:previous?(engine==='katex'?previous.transform.baseVal.consolidate().matrix.f:+previous.getAttribute('y')-mathBox[1]*(+previous.getAttribute('height'))/mathBox[3]):null;
-            metrics.push({name:fixtures[i].name,word:word.dataset.labelText,advanceEm:+word.dataset.advance/1024,baselineDifferenceEm:mathBaseline==null?null:(baseline-mathBaseline)/1024,path:word.getAttribute('d')});
+            metrics.push({name:fixtures[i].name,word:runs.map((r)=>r.dataset.labelText).join(''),advanceEm:advance/1024,baselineDifferenceEm:mathBaseline==null?null:(baseline-mathBaseline)/1024,path:runs.map((r)=>r.getAttribute('d')+'@'+(r.transform.baseVal.consolidate().matrix.e-x0)).join(' ')});
           }
           return metrics;
         },{engine,fixtures:mixedLabels});
@@ -66,7 +69,8 @@ try {
             const em=80, [w,h]=reference.pageSizeEm.map(x=>x*em);
             return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="white"/>`+window.__mixedSources.map(({source,width,height},i)=>{
               const xml=new DOMParser().parseFromString(source,'image/svg+xml'),root=xml.documentElement;
-              const vb=root.getAttribute('viewBox').split(/\s+/).map(Number),base=+root.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`).dataset.baseline;
+              const runsOf=(root,word)=>{const all=[...root.querySelectorAll('[data-label-text]')];for(let s=all.length-1;s>=0;s--){let text='';for(let e=s;e<all.length&&text.length<word.length;e++){text+=all[e].dataset.labelText;if(text===word)return all.slice(s,e+1);}}return null;};
+              const vb=root.getAttribute('viewBox').split(/\s+/).map(Number),base=+runsOf(root,i?'permutes':'unitary')[0].dataset.baseline;
               const href='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(source)));
               return `<image x="${reference.originXEm*em}" y="${reference.baselinesEm[i]*em-(base-vb[1])/1024*em}" width="${width/14.06*em}" height="${height/14.06*em}" preserveAspectRatio="none" href="${href}"/>`;
             }).join('')+'</svg>';
@@ -88,15 +92,17 @@ try {
               // stretched, as the app draws a label (src/domain/shapes.ts): WebKitGTK gives the picture a whole-pixel height
               // (18.16 is 19), and fitted (meet) into the box it came out 4% narrow. The measured word drawn alone, where it is in the label: the clip around it (its box and 2px) reached the
               // next word's first letter in WebKit ('c' of "col.")
-              const word=i?'permutes':'unitary',alone=source.replace(/<\/svg>\s*$/,`<style>*:not(svg):not(style):not(defs){visibility:hidden}[data-label-text="${word}"]{visibility:visible}</style></svg>`);
+              const runsOf=(root,word)=>{const all=[...root.querySelectorAll('[data-label-text]')];for(let s=all.length-1;s>=0;s--){let text='';for(let e=s;e<all.length&&text.length<word.length;e++){text+=all[e].dataset.labelText;if(text===word)return all.slice(s,e+1);}}return null;};
+              const word=i?'permutes':'unitary',marked=new DOMParser().parseFromString(source,'image/svg+xml');for(const r of runsOf(marked,word))r.setAttribute('data-measured','');
+              const alone=new XMLSerializer().serializeToString(marked).replace(/<\/svg>\s*$/,`<style>*:not(svg):not(style):not(defs){visibility:hidden}[data-measured]{visibility:visible}</style></svg>`);
               const href='data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(alone)));
               group.innerHTML=`<image x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none" href="${href}"/>`;svg.append(group);
               const load=new Image();load.src=href;await load.decode();
               const measuring=new DOMParser().parseFromString(source,'image/svg+xml').documentElement;
               measuring.setAttribute('visibility','hidden');group.append(document.importNode(measuring,true));
-              const path=group.querySelector(`[data-label-text="${i?'permutes':'unitary'}"]`),at=path.getBoundingClientRect();
+              const parts=runsOf(group,word),box=()=>parts.map((r)=>r.getBoundingClientRect()).reduce((a,r)=>({left:Math.min(a.left,r.left),top:Math.min(a.top,r.top),right:Math.max(a.right,r.right),bottom:Math.max(a.bottom,r.bottom)})),at=box();
               place(30-Math.floor(at.left),[30,330,630][i]-Math.floor(at.top));
-              const rect=path.getBoundingClientRect();
+              const rect=box();
               clips.push({x:Math.floor(rect.left)-2,y:Math.floor(rect.top)-2,width:Math.ceil(rect.right)-Math.floor(rect.left)+4,height:Math.ceil(rect.bottom)-Math.floor(rect.top)+4});
               group.lastChild.remove();
             }

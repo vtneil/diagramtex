@@ -96,7 +96,7 @@ export function wrapSteps(code: string, spec: string): string {
   return /(?<!\\)&|\\begin\s*\{(?!scope\})/.test(code) ? `\\begin{visibleenv}<${spec}>${body}\\end{visibleenv}` : `\\visible<${spec}>{${body}}`;
 }
 /**
- * Beamer's \visible and visibleenv for a page without Beamer (the in-browser LaTeX has no beamer.cls): what is hidden
+ * Beamer's \visible and visibleenv for a page without Beamer (a picture alone, compiled as standalone): what is hidden
  * on the step \TDstep keeps its room, as in Beamer. One page per step, the picture written once for each.
  */
 export const STEP_PAGES = String.raw`% Beamer's \visible on a page of its own for each step

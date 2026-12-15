@@ -83,8 +83,9 @@ take one for all its series. **My Macros…** keeps a set on the device; **Add M
 `\visible`, or `visibleenv` round anything with a `&`. The LaTeX window's standalone document is a Beamer slide. A pasted
 picture's `\visible`, `\uncover`, `\only`, `\onslide`, `\alt`, `\pause`, `\draw<2->` and `visible on=` come in as steps.
 
-Compile still has no `beamer.cls`: it makes one page per step with a stand-in for `\visible`. Adding Beamer means publishing a
-new TeX bundle, which is the owner's decision.
+The TeX bundle built after 1.64.0 holds Beamer (`scripts/tex-bundle.mjs`), so Compile in the LaTeX window compiles the slide as
+written, a slide for each step. A picture alone with steps still compiles as a standalone page for each step, with a
+stand-in for `\visible`.
 
 The notes below are from before the work.
 

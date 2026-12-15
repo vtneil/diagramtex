@@ -7314,12 +7314,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine, steps: $('#tikzSteps').checked ? 'pages' : 'none' })).result;
       if (figOn) src = sizedPicture(src, figOpts); // at the size the code shown gives it (a float has no place in a standalone page)
       shift = picAt(src) - picAt(tikzText);
-    } else if (scope === 'standalone' && /\{beamer\}/.test(tikzText)) {
-      // a slide: the in-browser LaTeX has no Beamer, so each step is a page of its own
-      const list = $('#tikzSelOnly').checked && state.sel.size ? selected() : shapes();
-      src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine, steps: 'pages' })).result;
-      shift = picAt(src) - picAt(tikzText);
-    }
+    } // a slide (standalone with steps) compiles as written: the in-browser LaTeX has Beamer, a page for each step
     try {
       const entries = await texFiles(tikzFiles, TD.texImages.svgFallback, true); // SVGs as PDFs: nothing calls Inkscape
       const files = Object.fromEntries(entries.map((e: any) => [e.name, e.data]));

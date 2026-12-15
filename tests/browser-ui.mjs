@@ -1522,7 +1522,7 @@ export async function runBrowserUI(page, filter = '') {
     await add('p', 'Below');
     assert.deepEqual(await plots(), [[0, 0, true], [200 + gap[0], 0, true], [0, 150 + gap[1], true]]);
     assert.match(await tex(), /\\begin\{groupplot\}\[\s+group style=\{group size=2 by 2, horizontal sep=[\d.]+cm, vertical sep=[\d.]+cm\}/);
-    await page.keyboard.press('Control+z');
+    await page.keyboard.press('ControlOrMeta+z');
     assert.equal((await plots()).length, 2, 'one undo takes one panel away');
     // the group's plots share what is set for all of them
     await page.evaluate(() => { TD.state.sel = new Set(TD.state.doc.shapes.map((s) => s.id)); TD.app.render(); TD.app.renderProps(); });
@@ -1532,7 +1532,8 @@ export async function runBrowserUI(page, filter = '') {
   });
   await test('Slide steps: set from the menu, stepped through on the canvas, and written for Beamer', async () => {
     await page.evaluate(() => {
-      const box = (id, x) => ({ ...TD.TYPES.rect.create({ x, y: 0 }, TD.state.defaults), id, x, y: 0, w: 60, h: 40 });
+      // filled, so a click inside hits them in every browser (Firefox's box of an unfilled one's stroke is narrower)
+      const box = (id, x) => ({ ...TD.TYPES.rect.create({ x, y: 0 }, TD.state.defaults), id, x, y: 0, w: 60, h: 40, fill: '#ffffff' });
       TD.app.newDoc('Steps', [box('a', 0), box('b', 100), box('c', 200)]); TD.app.cmd.setMode('diagram');
       TD.state.sel = new Set(['b']); TD.app.render(); TD.app.renderProps(); TD.app.cmd.ctxAct('fit');
     });
@@ -1541,7 +1542,7 @@ export async function runBrowserUI(page, filter = '') {
     assert.equal(await bar.isVisible(), false, 'a drawing without steps has no step control');
     assert.equal(await page.locator('#props [data-steps]').count(), 0, 'nor a row for them');
     // the menu starts it
-    const at = await page.evaluate(() => { const r = document.querySelector('#content > [data-id="b"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 1 }; });
+    const at = await page.evaluate(() => { const r = document.querySelector('#content > [data-id="b"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await page.mouse.click(at.x, at.y, { button: 'right' });
     await page.locator('#ctxMenu [role="menuitem"]', { hasText: 'Slide Steps' }).hover();
     await page.locator('[role="menuitem"]', { hasText: 'From Step 2' }).last().click();
