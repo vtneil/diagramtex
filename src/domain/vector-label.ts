@@ -110,9 +110,16 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
   // a range's boxes that have width: WebKitGTK adds an empty one at the end of the line above for a word that wraps,
   // which made the word two runs and put its first letter there (over the line's first word)
   const drawn = (r: Range) => [...r.getClientRects()].filter((q) => q.width > 0);
+  // A word split over text nodes (letters kerned as TeX kerns them, each kern a letter-spacing of its own: src/domain/
+  // shapes.ts kernText) goes on where its last part ended, by the font's advances and that spacing, as a word in one
+  // node is shaped: the layout's own positions are off by a few per cent in Firefox at a device pixel ratio of 2
+  let chain: { node: Text; x: number; top: number; size: number } | null = null;
+  const textBefore = (node: Text) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); w.currentNode = node; return w.previousNode(); };
   function text(node: Text, style: CSSStyleDeclaration, decoration: string, mirrored: boolean) {
     const value = node.data, list = fontsOf(style), size = parseFloat(style.fontSize);
     const base = measuredBaselines.get(node), range = document.createRange();
+    const from = chain && chain.size === size && !mirrored && /^\S/u.test(value) && textBefore(node) === chain.node ? chain : null;
+    chain = null;
     if (!base) return;
     // A word is shaped from the font's own advances. Whitespace remains in the
     // HTML layout, so wrapping and justification determine each word's origin.
@@ -137,7 +144,8 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
         }
       }
       for (const run of runs) {
-        const x = (mirrored ? run.rect.right : run.rect.left) - origin.left, y = base.y - origin.top + run.rect.top - base.top;
+        const y = base.y - origin.top + run.rect.top - base.top;
+        const x = from && start === 0 && run === runs[0] && Math.abs(run.rect.top - from.top) < 0.5 ? from.x : (mirrored ? run.rect.right : run.rect.left) - origin.left;
         // each character from the first face that has it; one path while they share an em (every face here has 1000)
         const faces = [...run.value].map(char => faceFor(list, char));
         const em = faces[0]?.em;
@@ -151,6 +159,11 @@ export function vectorLabel(root: HTMLElement, origin: DOMRect, width: number, h
             path += shifted(d, advance);
             if (d) include(x + (mirrored ? -(advance + x1) : advance + x0) * scale, y - y1 * scale, (x1 - x0) * scale, (y1 - y0) * scale);
             advance += w;
+          }
+          // (the word goes on in the next node: from where this part ends, with the spacing after each of its letters)
+          if (!mirrored && start + word[0].length === value.length && run === runs[runs.length - 1] && /\S$/u.test(value)) {
+            const spacing = parseFloat(style.letterSpacing) || 0;
+            chain = { node, x: x + advance * scale + spacing * [...run.value].length, top: run.rect.top, size };
           }
           parts.push(`<path data-label-text="${esc(run.value)}"${node.parentElement?.closest('.accent-body') ? ' data-label-accent="true"' : ''} data-baseline="${y}" data-advance="${advance * scale}" transform="translate(${x} ${y}) scale(${mirrored ? -scale : scale} ${-scale})" fill="${esc(style.color)}" d="${path}"/>`);
         } else {

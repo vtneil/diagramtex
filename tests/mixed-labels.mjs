@@ -66,7 +66,7 @@ try {
         // within a quarter pixel of the 1024px layout a label is measured in (1/4096em): WebKit sets an inline SVG (Temml's
         // formula) on a quarter-pixel grid there, 0.003px at a 14px label
         assert(Math.abs(geometry[0].baselineDifferenceEm-reference.unitaryBaselineDifferenceEm)<=1/4096+1e-9,`${browser}/${engine}: prose and the preceding A share the LaTeX baseline (${geometry[0].baselineDifferenceEm}em, LaTeX ${reference.unitaryBaselineDifferenceEm}em)`);
-        for(const m of geometry) assert(Math.abs(m.advanceEm-reference.measurements['word-'+m.word])<.002,`${browser}/${engine}/${m.name}: font advances resemble independently compiled Computer Modern within .002em`);
+        for(const m of geometry) assert(Math.abs(m.advanceEm-reference.measurements['word-'+m.word])<.002,`${browser}/${engine}/${m.name}: font advances resemble independently compiled Computer Modern within .002em (${m.advanceEm} vs ${reference.measurements["word-"+m.word]}, runs ${m.offsets})`);
         if(dpr===1) {
           const proof=await b.page.evaluate(({reference})=>{
             const em=80, [w,h]=reference.pageSizeEm.map(x=>x*em);
