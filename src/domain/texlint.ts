@@ -17,7 +17,9 @@ import { PACKAGE_COMMANDS } from './package-commands';
   const LIBS = [
     ['positioning', /\b(?:above|below|left|right)(?:\s+(?:left|right))?\s*=\s*[^,\]=]*?\bof\b/],
     ['arrows.meta', /(?:[-{,=<>|]\s*)(?:Stealth|Latex|Triangle|Kite|Straight Barb|Arc Barb|Hooks|Rays|Implies)\b(?!\s*\{)/],
-    ['calc', /\(\s*\$/],
+    // ($(a)!.5!(b)$), ($2*(a)+(1,0)$): a coordinate first, after a factor if any (not text in parentheses with maths in it,
+    // "($\min_x f(x)$)", in a node)
+    ['calc', /\(\s*\$\s*(?:[-+]?\s*(?:[\d.]+|\{[^{}]*\})\s*\*\s*)?\(/],
     ['fit', /\bfit\s*=/],
     // a pattern by name: one of the library's own (not one the code declares itself, which needs patterns.meta)
     ['patterns', (body: any, all: any) => {
@@ -254,6 +256,24 @@ import { PACKAGE_COMMANDS } from './package-commands';
   const MATH_DEFS = [
     [/\\mathbfit\b/, '\\ifdefined\\mathbfit\\else\\DeclareMathAlphabet{\\mathbfit}{OML}{cmm}{b}{it}\\fi'],
     [/\\mathsfit\b/, '\\ifdefined\\mathsfit\\else\\DeclareMathAlphabet{\\mathsfit}{OT1}{cmss}{m}{sl}\\fi'],
+    // KaTeX's own commands (its macros.js), which LaTeX and its packages don't have: as KaTeX draws them, provided so a
+    // definition the preamble already has wins
+    ...([
+      ['argmax', '\\operatorname*{arg\\,max}'], ['argmin', '\\operatorname*{arg\\,min}'], ['plim', '\\operatorname*{plim}'],
+      ['N', '\\mathbb{N}'], ['Z', '\\mathbb{Z}'], ['R', '\\mathbb{R}'], ['Complex', '\\mathbb{C}'], ['cnums', '\\mathbb{C}'],
+      ['natnums', '\\mathbb{N}'], ['reals', '\\mathbb{R}'], ['Reals', '\\mathbb{R}'],
+      ['Alpha', '\\mathrm{A}'], ['Beta', '\\mathrm{B}'], ['Epsilon', '\\mathrm{E}'], ['Zeta', '\\mathrm{Z}'], ['Eta', '\\mathrm{H}'],
+      ['Iota', '\\mathrm{I}'], ['Kappa', '\\mathrm{K}'], ['Mu', '\\mathrm{M}'], ['Nu', '\\mathrm{N}'], ['Omicron', '\\mathrm{O}'],
+      ['Rho', '\\mathrm{P}'], ['Tau', '\\mathrm{T}'], ['Chi', '\\mathrm{X}'], ['omicron', '\\mathit{o}'],
+      ['infin', '\\infty'], ['isin', '\\in'], ['sub', '\\subset'], ['sube', '\\subseteq'], ['supe', '\\supseteq'], ['sdot', '\\cdot'],
+      ['lang', '\\langle'], ['rang', '\\rangle'], ['alef', '\\aleph'], ['alefsym', '\\aleph'], ['exist', '\\exists'], ['plusmn', '\\pm'],
+      ['bull', '\\bullet'], ['clubs', '\\clubsuit'], ['diamonds', '\\diamondsuit'], ['hearts', '\\heartsuit'], ['spades', '\\spadesuit'],
+      ['image', '\\Im'], ['real', '\\Re'], ['weierp', '\\wp'], ['thetasym', '\\vartheta'], ['Dagger', '\\ddagger'],
+      ['larr', '\\leftarrow'], ['rarr', '\\rightarrow'], ['uarr', '\\uparrow'], ['darr', '\\downarrow'], ['harr', '\\leftrightarrow'],
+      ['lrarr', '\\leftrightarrow'], ['lArr', '\\Leftarrow'], ['Larr', '\\Leftarrow'], ['rArr', '\\Rightarrow'], ['Rarr', '\\Rightarrow'],
+      ['uArr', '\\Uparrow'], ['Uarr', '\\Uparrow'], ['dArr', '\\Downarrow'], ['Darr', '\\Downarrow'], ['hArr', '\\Leftrightarrow'],
+      ['Harr', '\\Leftrightarrow'], ['lrArr', '\\Leftrightarrow'], ['Lrarr', '\\Leftrightarrow'],
+    ] as [string, string][]).map(([name, body]) => [new RegExp(`\\\\${name}(?![A-Za-z])`), `\\providecommand{\\${name}}{${body}}`]),
   ];
   // Packages for commands the maths engines draw (natively, with mhchem, or with stand-ins: src/domain/mathengine.ts
   // and math-rewrite.ts) that LaTeX has only with them: [package, its commands, its environments].
@@ -338,6 +358,9 @@ import { PACKAGE_COMMANDS } from './package-commands';
     // physics has \ket, \bra and \braket of its own
     const out = pkgs.includes('physics') ? pkgs.filter((p) => p !== 'braket') : pkgs;
     const defs = MATH_DEFS.filter(([re]) => (re as any).test(b)).map(([, d]) => d) as string[];
+    // (what KaTeX's commands are made of)
+    if (defs.some((d) => d.includes('\\operatorname')) && !out.includes('amsmath')) out.push('amsmath');
+    if (defs.some((d) => d.includes('\\mathbb')) && !out.includes('amssymb')) out.push('amssymb');
     // braket.sty (loaded after the TikZ libraries) replaces quantikz's \ket and \bra with ones for maths only, which
     // stop a text-mode \lstick{\ket{0}}: quantikz's come back after it
     if (quantikz && out.includes('braket')) for (const c of ['ket', 'bra']) if (!own.has(c)) defs.push(QUANTIKZ_KETS[c]);

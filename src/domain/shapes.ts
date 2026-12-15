@@ -17,7 +17,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.64.1'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.64.2'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -1094,7 +1094,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const lines = logicalLines(String(text));
     const tex = lines.map((line) => lines.length > 1 && !line.trim() ? '\\mbox{}' :
       segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : escapeSpecials(seg.s, font === 'cmtt' || font === 'courier'))).join(''));
-    return tex.map((line, i) => (i ? guardStart(line) : line)).join(' \\\\ ');
+    // a line ending in a typed \\ ends there once, as the canvas draws it: the line break after it is that \\, not a
+    // second one (\\ \\ stops LaTeX: "There's no line here to end")
+    const once = (line: string, i: number) => { const n = i < tex.length - 1 ? /\\*\s*$/.exec(line)![0].trimEnd().length : 0; return n >= 2 && n % 2 === 0 ? line.replace(/\\\\\s*$/, '') : line; };
+    return tex.map((line, i) => (i ? guardStart(once(line, i)) : once(line, i))).join(' \\\\ ');
   }
 
   // Label placed along a path (line / curve). P = point, u = tangent direction.

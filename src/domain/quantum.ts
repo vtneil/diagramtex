@@ -879,6 +879,9 @@ TD.qcMini = (src: any, maxH = 30, paper = 'var(--qc-paper, var(--sheet-raised))'
   return `<svg class="qcmini" width="${r2(bb.w * k)}" height="${r2(bb.h * k)}" viewBox="0 0 ${r2(bb.w)} ${r2(bb.h)}" aria-hidden="true">${draw(s, { export: true, paper })}</svg>`;
 };
 
+// \ctrl{} and \octrl{} with nothing in the braces: a dot without a wire, as the canvas draws them; quantikz wants a
+// number there ("Missing number, treated as zero"), and {0} is the same dot
+const lonePoints = (src: string) => String(src).replace(/(\\o?ctrl\s*(?:\[(?:[^\[\]]|\[[^\]]*\])*\])?\s*)\{\s*\}/g, '$1{0}');
 TD.TYPES.qc = {
   name: 'Quantum circuit',
   pts: [['x', 'y']],
@@ -899,7 +902,7 @@ TD.TYPES.qc = {
     const b = layout(s).bb;
     // the block's text size and font, as the canvas lays it out (a font switch the circuit's text inherits)
     const fo = TD.textOpts({ size: s.size, font: s.font }, X);
-    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
+    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(lonePoints(s.src)))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

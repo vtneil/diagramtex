@@ -54,11 +54,14 @@ try {
             const previous=engine==='katex'?[...doc.querySelectorAll('[data-label-text="A"]')].at(-1):[...doc.querySelectorAll('[data-label-math-baseline]')].at(-1);
             const mathBox=engine==='temml'&&previous?previous.getAttribute('viewBox').split(/\s+/).map(Number):null;
             const mathBaseline=i?null:previous?(engine==='katex'?previous.transform.baseVal.consolidate().matrix.f:+previous.getAttribute('y')-mathBox[1]*(+previous.getAttribute('height'))/mathBox[3]):null;
-            metrics.push({name:fixtures[i].name,word:runs.map((r)=>r.dataset.labelText).join(''),advanceEm:advance/1024,baselineDifferenceEm:mathBaseline==null?null:(baseline-mathBaseline)/1024,path:runs.map((r)=>r.getAttribute('d')+'@'+(r.transform.baseVal.consolidate().matrix.e-x0)).join(' ')});
+            metrics.push({name:fixtures[i].name,word:runs.map((r)=>r.dataset.labelText).join(''),advanceEm:advance/1024,baselineDifferenceEm:mathBaseline==null?null:(baseline-mathBaseline)/1024,path:runs.map((r)=>r.getAttribute('d')).join(' '),offsets:runs.map((r)=>r.transform.baseVal.consolidate().matrix.e-x0)});
           }
           return metrics;
         },{engine,fixtures:mixedLabels});
         assert.equal(geometry[1].path,geometry[2].path,'Identical prose has identical glyph geometry after different equations');
+        // where a kern splits the word, its runs sit where they did, but for the layout's rounding (1/128 of the 1024 units
+        // a label is laid out in, from where the word starts)
+        assert(geometry[1].offsets.length===geometry[2].offsets.length&&geometry[1].offsets.every((o,k)=>Math.abs(o-geometry[2].offsets[k])<.02),`${browser}/${engine}: identical prose keeps its kerns: ${geometry[1].offsets} vs ${geometry[2].offsets}`);
         assert.equal(geometry[1].advanceEm,geometry[2].advanceEm,'Identical prose has exactly equal advances');
         // within a quarter pixel of the 1024px layout a label is measured in (1/4096em): WebKit sets an inline SVG (Temml's
         // formula) on a quarter-pixel grid there, 0.003px at a 14px label
