@@ -62,11 +62,11 @@
     T.eq(L.map((s) => s.type).join(','), 'line,line,line', 'three edges, no code');
     T.eq(L[2].label, 'x', 'the quote is the label'); T.eq(L[2].labelSide, 'right', "' swaps it");
     L = lines(P('\\graph{(a) -> new};'));
-    T.eq(L[0].type, 'tikz', 'a graph making a node of its own is not edges');
+    T.eq(L.map((s) => s.type), ['line'], 'one making a node of its own is that node and its edges');
     L = lines(P('\\draw[->] (a) to["$y$" near start] (b);'));
     T.eq(L[0].label, '$y$'); T.eq(L[0].labelPos, 0.25, 'near start'); T.eq(L[0].labelSide, 'left', 'auto');
     L = lines(P('\\draw[->] (a) to["one", "two"\'] (b);'));
-    T.eq(L[0].type, 'tikz', 'two labels on one piece stay code');
+    T.eq([L[0].type, L[0].label], ['line', 'one'], 'two labels on one piece: the line\'s own, and a text beside it');
   });
   T.test('import: what the background layer draws lies under the rest and keeps its code; exported back where it was written', () => {
     const src = String.raw`\begin{tikzpicture}

@@ -19,7 +19,7 @@
   // the colour picker: a field's colour (null: none) and the swatches the user has changed
   let pickColour = $state<string | null>('#c0392b'), pickFill = $state<string | null>(null), pickPresets = $state([...DEFAULT_SWATCHES]);
   const pickColourFor = (e: MouseEvent, get: () => string | null, set: (v: string | null) => void, nullable = false) =>
-    openColourPicker(e.currentTarget as Element, { value: get(), nullable, presets: pickPresets, onpresets: (p) => (pickPresets = p), oninput: set, onchange: set });
+    openColourPicker(e.currentTarget as Element, { value: get(), nullable, presets: pickPresets, onpresets: (p) => (pickPresets = p), palettes: [{ name: 'Okabe–Ito', colours: ['#0072b2', '#d55e00', '#009e73', '#e69f00', '#cc79a7', '#56b4e9', '#f0e442', '#000000'] }], oninput: set, onchange: set });
   let theme = $state(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
   $effect(() => { document.documentElement.dataset.theme = theme; });
   const names = Object.keys(ICONS) as IconName[];
@@ -465,7 +465,7 @@
       <Button onclick={async () => (dlgSaid = String(await confirmDialog('Replace the drawing with this code?', 'The drawing is redrawn from the code; anything it can’t draw is kept as written.', { ok: 'Replace' })))}>Confirm…</Button>
       <Button danger onclick={async () => (dlgSaid = String(await confirmDialog('Delete “Lecture notes”?', 'It goes to the Recycle Bin for 30 days.', { ok: 'Delete', danger: true })))}>Delete…</Button>
       <Button onclick={async () => (dlgSaid = String(await promptDialog('Rename Diagram', 'Free-body diagram')))}>Rename…</Button>
-      <Button onclick={async () => (dlgSaid = String(await promptDialog('Macros', '\\newcommand{\\R}{\\mathbb{R}}', { multiline: true, ok: 'Save', notes: true, preview: (v: string) => `<p>${(v.match(/\\(newcommand|def)/g) || []).length} macros</p>` })))}>Notes preview…</Button>
+      <Button onclick={async () => (dlgSaid = String(await promptDialog('Macros', '\\newcommand{\\R}{\\mathbb{R}}', { multiline: true, ok: 'Save', notes: true, fill: { label: 'Add My Macros', with: (v: string) => `${v}\n\\newcommand{\\E}{\\mathbb{E}}` }, preview: (v: string) => `<p>${(v.match(/\\(newcommand|def)/g) || []).length} macros</p>` })))}>Notes preview…</Button>
       <Button onclick={async () => (dlgSaid = String(await alertDialog('MathLive couldn’t load', 'This edit uses LaTeX instead.')))}>Alert…</Button>
       <Button onclick={async () => (dlgSaid = String(await chooseDialog('Print', 'As shown prints what you see here. pdfLaTeX and XeLaTeX compile the file’s LaTeX and print that PDF.', ['As shown', 'pdfLaTeX', 'XeLaTeX'], { ok: 'Print', choiceLabel: 'Render with', choiceNotes: [null, 'This file has Thai: XeLaTeX sets it best, its Latin letters in the Thai font too.', null] })))}>Choose…</Button>
       {#if dlgSaid}<small class="kit-note">returned <code>{dlgSaid}</code></small>{/if}

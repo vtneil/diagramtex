@@ -4,14 +4,14 @@ You draw in DiagramTeX, copy the code, paste it into Overleaf or your own `.tex`
 answers how close the result comes to what you saw, with measured numbers, side-by-side samples, and the
 differences that are still there.
 
-**In short:** across 52 test figures, **99.5 % of the ink lands within 0.5 mm** of where the canvas drew it
-(median 99.9 %), and **99.8 % lands within 1 mm**. Every figure type scores at least 96 % within 0.5 mm.
+**In short:** across 52 test figures, **99.7 % of the ink lands within 0.5 mm** of where the canvas drew it
+(median 100 %), and **99.9 % lands within 1 mm**. Every figure type scores at least 97 % within 0.5 mm.
 Shapes, arrows, symbols, plots, 3D figures and every block (quantum circuits, trees, commutative diagrams,
 xymatrix, circuits, automata, graphs, networks, timing diagrams, Karnaugh maps, chemistry, the chemistry
 laboratory, UML class and sequence diagrams, 2D geometry, bit fields, physics) are drawn in the same places.
 What is left is mostly the font: the canvas draws letters a little heavier than pdflatex does.
 
-TikZ written elsewhere is checked too: 37 import fixtures average 99.7 % within 0.5 mm, and a held-out
+TikZ written elsewhere is checked too: 92 import fixtures average 99.9 % within 0.5 mm, and a held-out
 sample of 1,971 real snippets from arXiv, TeX.SE, DaTikZ and CTAN is scored below.
 
 The test setup and every image are in [docs/latex-parity/](docs/latex-parity/README.md).
@@ -31,97 +31,93 @@ The 0.2 mm column is close to an exact pixel overlap, so anti-aliasing and the h
 down (text-heavy figures score lowest there). **Read the 0.5 mm column** as "looks the same on paper" and the
 1 mm column as "same layout, maybe nudged".
 
-Measured on DiagramTeX 1.60.5 (27 November 2026). 175 figures were run in all, and every export compiled; the
+Measured on 1.63.0 with the changes after it (14 December 2026). 175 figures were run in all, and every export compiled; the
 main table shows the 52 scored ones and the harder cases follow it.
 
 ## Scores
 
-| Figure type | Test figures | ≤ 0.2 mm | ≤ 0.5 mm | ≤ 1 mm | ≤ 0.5 mm in 1.40.0 |
+| Figure type | Test figures | ≤ 0.2 mm | ≤ 0.5 mm | ≤ 1 mm | ≤ 0.5 mm in 1.60.5 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Lines, arrow tips, dashes, ticked shafts | 5 | 99.4 % | 99.9 % | 100 % | 99.9 % |
-| Shapes, fills, translucent shapes | 2 | 97.3 % | 98.9 % | 100 % | 98.9 % |
-| Text and maths labels | 2 | 90.8 % | 99.7 % | 100 % | 98.9 % |
+| Lines, arrow tips, dashes, ticked shafts | 5 | 99.6 % | 100 % | 100 % | 99.9 % |
+| Shapes, fills, translucent shapes | 2 | 97.5 % | 98.9 % | 100 % | 98.9 % |
+| Text and maths labels | 2 | 95.8 % | 100 % | 100 % | 99.7 % |
 | Symbol library (basic, electrical, flowchart, physics) | 4 | 99.9 % | 100 % | 100 % | 100 % |
 | Pie chart | 1 | 99.1 % | 99.9 % | 100 % | 99.9 % |
-| 2D plots: function, line, scatter, area, bar, contour, heatmap | 7 | 98.9 % | 99.5 % | 99.7 % | 99.7 % |
-| 3D plots: function, surface, mesh, parametric, curve, scatter | 6 | 97.7 % | 99.5 % | 99.8 % | 99.3 % |
+| 2D plots: function, line, scatter, area, bar, contour, heatmap | 7 | 99.6 % | 99.9 % | 99.9 % | 99.5 % |
+| 3D plots: function, surface, mesh, parametric, curve, scatter | 6 | 97.6 % | 99.5 % | 99.8 % | 99.5 % |
 | 3D solids and revolve | 4 | 99.5 % | 99.7 % | 99.8 % | 99.7 % |
-| Quantum circuit (quantikz) | blk_qc | 99.4 % | 100 % | 100 % | 100 % |
-| Tree (forest) | blk_forest | 90.6 % | 100 % | 100 % | 100 % |
-| Commutative diagram (tikz-cd) | blk_cd | 92.2 % | 100 % | 100 % | 100 % |
-| XyMatrix | blk_xy | 88.8 % | 99.9 % | 100 % | 99.3 % |
-| Karnaugh map | blk_kmap | 95.5 % | 96.0 % | 96.6 % | 100 % |
-| Timing diagram (tikz-timing) | blk_timing | 99.1 % | 99.4 % | 99.7 % | 99.8 % |
-| Automaton | blk_automata | 95.6 % | 99.7 % | 100 % | 100 % |
-| Graph (TikZ `\graph`) | blk_graph | 97.0 % | 99.7 % | 100 % | |
-| Network (tikz-network) | blk_network | 98.4 % | 100 % | 100 % | |
-| Circuit (circuitikz) | blk_cz | 94.2 % | 98.1 % | 100 % | 98.4 % |
+| Quantum circuit (quantikz) | blk_qc | 99.3 % | 100 % | 100 % | 100 % |
+| Tree (forest) | blk_forest | 94.2 % | 100 % | 100 % | 100 % |
+| Commutative diagram (tikz-cd) | blk_cd | 92.4 % | 100 % | 100 % | 100 % |
+| XyMatrix | blk_xy | 90.4 % | 99.9 % | 100 % | 99.9 % |
+| Karnaugh map | blk_kmap | 99.9 % | 100 % | 100 % | 96.0 % |
+| Timing diagram (tikz-timing) | blk_timing | 99.1 % | 99.4 % | 99.7 % | 99.4 % |
+| Automaton | blk_automata | 99.9 % | 100 % | 100 % | 99.7 % |
+| Graph (TikZ `\graph`) | blk_graph | 99.9 % | 100 % | 100 % | 99.7 % |
+| Network (tikz-network) | blk_network | 99.3 % | 100 % | 100 % | 100 % |
+| Circuit (circuitikz) | blk_cz | 99.8 % | 100 % | 100 % | 98.1 % |
 | Chemistry (chemfig) | blk_chem | 100 % | 100 % | 100 % | 100 % |
-| Chemistry laboratory (tikz-chemlab) | blk_chemlab | 100 % | 100 % | 100 % | |
-| ZX calculus | blk_zx | 99.8 % | 100 % | 100 % | 100 % |
+| Chemistry laboratory (tikz-chemlab) | blk_chemlab | 100 % | 100 % | 100 % | 100 % |
+| ZX calculus | blk_zx | 100 % | 100 % | 100 % | 100 % |
 | Bloch sphere | blk_bloch | 94.1 % | 97.7 % | 99.2 % | 97.7 % |
-| Feynman diagram | blk_feynman | 93.6 % | 100 % | 100 % | 97.4 % |
-| 3D geometry (tikz-3dplot) | blk_geo3d | 90.1 % | 98.0 % | 100 % | 97.0 % |
-| UML class diagram (pgf-umlcd) | blk_uml | 94.5 % | 98.2 % | 99.9 % | 98.0 % |
-| UML sequence diagram (pgf-umlsd) | blk_umlsd | 96.8 % | 100 % | 100 % | 100 % |
-| 2D geometry | blk_geo2d | 88.7 % | 99.6 % | 100 % | 97.4 % |
-| Bit field (bytefield) | blk_bytefield | 96.2 % | 99.9 % | 100 % | 99.9 % |
-| Physics diagram | blk_physics | 99.6 % | 100 % | 100 % | 99.8 % |
+| Feynman diagram | blk_feynman | 99.9 % | 100 % | 100 % | 100 % |
+| 3D geometry (tikz-3dplot) | blk_geo3d | 90.0 % | 98.1 % | 100 % | 98.0 % |
+| UML class diagram (pgf-umlcd) | blk_uml | 99.8 % | 100 % | 100 % | 98.2 % |
+| UML sequence diagram (pgf-umlsd) | blk_umlsd | 96.7 % | 100 % | 100 % | 100 % |
+| 2D geometry | blk_geo2d | 88.6 % | 99.6 % | 100 % | 99.6 % |
+| Bit field (bytefield) | blk_bytefield | 96.8 % | 99.9 % | 100 % | 99.9 % |
+| Physics diagram | blk_physics | 99.6 % | 100 % | 100 % | 100 % |
 | Pictures (PNG, JPEG, SVG via `\includesvg`, rotated and translucent) | 4 | 100 % | 100 % | 100 % | 100 % |
-| **All 52 figures** (mean / median, pictures not counted) | | 97.2 / 98.9 % | **99.5 / 99.9 %** | 99.8 / 100 % | |
+| **All 52 figures** (mean / median, pictures not counted) | | 98.2 / 99.6 % | **99.7 / 100 %** | 99.9 / 100 % | 99.5 / 99.9 % |
 
-Rows with several figures show the mean. The last column is the previous full round (1.40.0); blank rows are
-blocks added since (XyMatrix was scored then as a harder case). On the 48 figures scored both times the
-0.5 mm mean went from 99.4 % to 99.5 %. 49 of the 52 figures score at least 98 % within 0.5 mm; the three
-below that are the Karnaugh map (96.0 %), the Bloch sphere (97.7 %) and the shapes figure (97.8 %), the same
-three as in the 16 November repeat run.
+Rows with several figures show the mean. The last column is the previous full round (1.60.5, 27 November). 50 of the 52
+figures score at least 98 % within 0.5 mm; the two below that are the Bloch sphere (97.7 %) and the shapes figure
+(97.8 %). Both are tones, not places: the sphere's shading, and TikZ's patterns lining up with the page.
 
-**The Karnaugh map** is the one row that dropped from the 1.40.0 round (100 % → 96.0 %; already 96.0 % on
-16 November). Every cell, value, group and label is in place (see the sample below). The loss is in the
-inner grid lines, which pdflatex draws a shade darker than the canvas, so they fall on different sides of the
-ink threshold, and in captions like `AB = 00`, where the canvas puts spaces round the `=` and pdflatex sets
-`AB= 00`. The light grid of the line plot (98.2 %) is the same threshold effect: both draw the grid.
+What moved most is text. The canvas now kerns plain text as TeX does ("We", "To", "AV"), knows how tall and deep TeX makes
+each letter and formula, and puts labels on edges where TikZ anchors them. That is the Karnaugh map's captions
+(96.0 → 100 %), the circuit (98.1 → 100 %) and the class diagram (98.2 → 100 %).
 
-Harder cases, scored separately (0.5 mm / 1 mm; the last column is 1.40.0 at 0.5 mm):
+Harder cases, scored separately (0.5 mm / 1 mm; the last column is 1.60.5 at 0.5 mm):
 
-| Case | ≤ 0.5 mm | ≤ 1 mm | 1.40.0 |
+| Case | ≤ 0.5 mm | ≤ 1 mm | 1.60.5 |
 | --- | ---: | ---: | ---: |
-| Quantum: gate over several wires | 99.6 % | 100 % | 99.9 % |
-| Quantum: gate groups with labels | 97.3 % | 100 % | 98.0 % |
-| Quantum: classical wires | 98.8 % | 99.8 % | |
-| tikz-cd: tall and deep cells (∏, ∑) | 98.6 % | 100 % | 100 % |
-| tikz-cd: bends and shifts | 97.3 % | 100 % | |
-| xymatrix: exact sequences over two rows | 98.8 % | 100 % | 99.4 % |
-| xymatrix: curves, shifts, hooks, `\|` labels | 99.8 % | 100 % | 100 % |
+| Quantum: gate over several wires | 99.6 % | 100 % | 99.6 % |
+| Quantum: gate groups with labels | 97.4 % | 100 % | 97.3 % |
+| Quantum: classical wires | 99.0 % | 99.7 % | 98.8 % |
+| tikz-cd: tall and deep cells (∏, ∑) | 98.5 % | 100 % | 98.6 % |
+| tikz-cd: bends and shifts | 97.3 % | 100 % | 97.3 % |
+| xymatrix: exact sequences over two rows | 99.0 % | 100 % | 98.8 % |
+| xymatrix: curves, shifts, hooks, `\|` labels | 100 % | 100 % | 99.8 % |
 | xymatrix: tips (`->>`, `>->`, `=>`, `\|->`, `=`) | 100 % | 100 % | 100 % |
 | xymatrix: mixed styles with `@C=3pc` | 99.7 % | 100 % | 99.7 % |
-| xymatrix: turning arrow (`` `[ul] `[l] ``…) | 98.2 % | 100 % | 89.3 % |
-| tikz-cd: custom `to path` with rounded corners | 84.1 % | 100 % | 87.6 % |
-| tikz-cd: `from=` arrows, `bend`, `crossing over` | 99.9 % | 100 % | 100 % |
+| xymatrix: turning arrow (`` `[ul] `[l] ``…) | 98.2 % | 100 % | 98.2 % |
+| tikz-cd: custom `to path` with rounded corners | 99.8 % | 100 % | 84.1 % |
+| tikz-cd: `from=` arrows, `bend`, `crossing over` | 99.8 % | 100 % | 99.9 % |
 | tikz-cd: trailing `\\` before `\end{tikzcd}` | 100 % | 100 % | 100 % |
 | forest: probability tree (per-node `grow`) | 100 % | 100 % | 100 % |
 | forest: syntax tree with roofs | 100 % | 100 % | 100 % |
-| forest: org chart (forked edges) | 93.5 % | 99.6 % | 97.1 % |
-| forest: folder tree | 99.9 % | 100 % | 87.6 % |
-| Automata: two state machines | 99.7–99.8 % | 100 % | |
+| forest: org chart (forked edges) | 100 % | 100 % | 93.5 % |
+| forest: folder tree | 100 % | 100 % | 99.9 % |
+| Automata: two state machines | 100 % | 100 % | 99.7–99.8 % |
 | circuitikz: voltage arrows (`v=`) | 100 % | 100 % | 100 % |
-| circuitikz: labels and currents on one part | 96.5 % | 99.8 % | 96.9 % |
+| circuitikz: labels and currents on one part | 100 % | 100 % | 96.5 % |
 | circuitikz: `v^= v<= v^<=`, straight, American, raised voltages, `voltage=american` | 100 % | 100 % | 100 % |
 | circuitikz: voltages on sources, current directions, part colour, `++`, `-\|`, `\coordinate` | 100 % | 100 % | 100 % |
 | circuitikz: amplifiers, logic ports, MOS/FET, sources, inductors, diodes (33 parts), crossings, switches, tubes, antennas | 99.8–100 % | 100 % | 100 % |
-| circuitikz: ground and supply nodes with labels | 99.1 % | 99.7 % | 99.1 % |
-| circuitikz: a node with text beside the circuit | 94.2 % | 99.5 % | 94.1 % |
+| circuitikz: ground and supply nodes with labels | 100 % | 100 % | 99.1 % |
+| circuitikz: a node with text beside the circuit | 100 % | 100 % | 94.2 % |
 | chemfig: submolecules, Cram bonds, `cram width` (disaccharide) | 100 % | 100 % | 100 % |
-| chemfig: `\chemmove` curve, lone pairs, `@{db,.5}`, anchored arrow | 100 % | 100 % | 99.9 % |
+| chemfig: `\chemmove` curve, lone pairs, `@{db,.5}`, anchored arrow | 99.9 % | 100 % | 100 % |
 | chemfig: nitro resonance, two `\chemmove` curves | 99.9 % | 100 % | 99.9 % |
 | chemfig: `\hreac`, submols with arguments, `!0`, `\|`, fixed length | 100 % | 100 % | 100 % |
-| chemfig: text between molecules (`\quad or \quad`) | 100 % | 100 % | 87.4 % |
+| chemfig: text between molecules (`\quad or \quad`) | 99.9 % | 100 % | 100 % |
 | pgf-umlsd: threads, `sdblock`, `\setthreadbias`, delays, `callself`, `messcall`, shaded instances | 99.9–100 % | 100 % | 99.9–100 % |
 | Patterns (Lines, Hatch, Grid, Dots, Bricks…) | 75.6 % | 100 % | 75.6 % |
 
-Two cases moved the wrong way since 1.40.0. **Org charts** with `forked edges` now place the second and third
-rows about 1 mm sideways of forest's (97.1 → 93.5 %). The **custom `to path`** figure sits a little left of
-LaTeX's (87.6 → 84.1 % at 0.5 mm), though everything now lands within 1 mm (98.0 → 100 %).
+The two cases that had moved the wrong way in the last round are right again. **Org charts** with `forked edges` were pushed
+sideways by capitals the canvas didn't kern (93.5 → 100 %), and the **custom `to path`** figure now follows the path's own
+corners and ends (84.1 → 99.8 %).
 
 ### Scale
 
@@ -157,7 +153,7 @@ formula engine (box widths of maths set by pdflatex).
 The scores above cover TikZ the app writes. TikZ written elsewhere (pasted, imported from a `.tex` file) is
 checked the other way round. `npm run test:import-parity` imports each fixture in
 [tests/import-parity/](tests/import-parity/), draws it on the canvas, compiles the same source with pdflatex,
-aligns the two drawings on registration dots and scores them like the table above. It has 37 fixtures (20
+aligns the two drawings on registration dots and scores them like the table above. It has 92 fixtures (20
 in 1.40.0):
 
 - positioning, including the old `right of=` and diagonal placement;
@@ -169,10 +165,19 @@ in 1.40.0):
 - automata (basic, fanned edges with multiline labels, scaled);
 - graphs (basic, multiline, scaled, scaled around, shapes and fans);
 - networks (basic and multilayer);
-- circuits drawn at a scale.
+- circuits drawn at a scale;
+- plots: bars, stacked bars, two y axes, log axes with error bars, a group plot;
+- lines: `to` curves from every mix of `bend`, `out=` and `in=`, closed and shortened paths, polylines with rounded corners,
+  the old and new arrow tips, `double`, dashes under a scale;
+- what a node takes from round it: `every node`, `every path`, `transform shape`, a preamble's `\tikzset`, labels and pins at
+  their distance, `fit`;
+- shadings, and matrices with borders, `between origins` and scaled cells;
+- text written over several lines of source, a path's own `rotate`, `scale` and `shift` round named points, `sloped` on a path
+  or an edge, circuitikz parts placed beside each other by their sides.
 
-All 37 pass, and on average **99.7 % of the ink lands within 0.5 mm**. The lowest are the scaled circuit
-(97.1 %), the scaled-around graph (98.3 %) and the scaled automaton (98.6 %).
+All 92 pass, and on average **99.9 % of the ink lands within 0.5 mm**. The lowest are formulas with limits or braces in
+boxes (97.1 %: the canvas centres what it draws, LaTeX the box TeX gives it), the group plot (98.4 %) and nodes with several
+labels (99.0 %).
 
 ### Real snippets (held-out corpus)
 
@@ -183,29 +188,61 @@ dialog, or a formula in a text object), and the canvas is scored against the LaT
 figures above there are no registration dots, so the app's picture is shifted to where the two agree best.
 These scores measure shape and size, not where on the page the picture lands.
 
-Held-out run on 1.60.5, 1,971 cases:
+Held-out run on 1.63.0 with the changes after it (15 December 2026), 1,971 cases; the last column is 1.63.0's:
 
-| Class | Cases | Drawn | 0.5 mm median | Cases ≥ 90 % at 0.5 mm | Export compiles |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Formulas | 600 | 94 % | 100 % | 91 % | 97 % |
-| TikZ pictures | 800 | 100 % | 100 % | 91 % | 98 % |
-| Library snippets | 571 | 92 % | 92 % | 54 % | 98 % |
-| **All** | 1,971 | 96 % | 100 % | 81 % | 98 % |
+| Class | Cases | Drawn | 0.5 mm median | Cases ≥ 90 % at 0.5 mm | Export compiles | ≥ 90 % in 1.63.0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Formulas | 600 | 94 % | 100 % | 91 % | 97 % | 91 % |
+| TikZ pictures | 800 | 99 % | 100 % | 94 % | 98 % | 91 % |
+| Library snippets | 571 | 94 % | 96 % | 60 % | 98 % | 57 % |
+| **All** | 1,971 | 96 % | 100 % | 84 % | 98 % | 82 % |
 
 "Drawn" means a formula set without an engine error, or a picture with native objects or code kept as
 written. "Export compiles" means the app's own export of that case compiles with LaTeX. Formulas that need
-the source document's macros (168 of 600) are the weaker part: 90 % drawn, against 96 % for the rest.
+the source document's macros (168 of 600) are the weaker part: 90 % drawn, against 96 % for the rest. (TikZ pictures
+drawn: 794 of 800, against 795 in 1.63.0, which rounded to 100 %.)
 
-Library snippets that the importer turns into the library's own block score a 0.5 mm median of 96.8 %. The
-closest libraries are pgf-pie (median 100 %), chemfig and tikz-feynman (99 %), tkz-euclide (99 %), zx-calculus
-(98 %), Karnaugh maps and pgf-umlsd (98 %) and xymatrix (97 %). The furthest are pgf-umlcd (54 %), pgfplots
-(62 %, mostly axes kept as code), circuitikz (66 %) and `\graph` with `graphs` layouts (69 %). pgfgantt and
-smartdiagram have no block and aren't drawn. Compared with the 25 November held-out run (1.57.2), the mean
-0.5 mm score went from 90.0 % to 90.8 %, mostly from plain TikZ (94.3 → 96.0 %) and circuitikz
-(61.4 → 64.5 %). The corpus was frozen on 24 November, before the Network block, so its 10 tikz-network
-snippets don't reach that block yet.
+Counting a case the app couldn't draw as 0, the mean went from 88.7 % to 89.8 % (84 cases better, 7 worse). Most of it is in
+the libraries: `\graph` 50.9 → 69.9 %, pgfplots 58.5 → 73.1 %, automata 79.9 → 87.6 %, circuitikz 60.7 → 63.3 % and
+TikZ pictures 95.6 → 96.5 %. Fewer automata come in as the Automaton block (18 → 6 %): one with options the block doesn't
+draw now comes in as separate shapes, which draw them.
 
-## What changed since 1.40.0
+The closest libraries are pgf-pie, pgf-umlcd, automata, tikz-feynman and tikz-network (median 100 %), chemfig and tkz-euclide
+(99 %), `\graph`, pgf-umlsd, Karnaugh maps and zx-calculus (98 %), and bytefield and xymatrix (97 %). The furthest are
+circuitikz (76 %), quantikz, forest and tikz-3dplot (85 %) and pgfplots (86 %). pgfgantt and smartdiagram have no block and
+aren't drawn. The corpus was frozen on 24 November, before the Network block, so its 10 tikz-network snippets don't reach that
+block yet.
+
+The scorer itself changed before this round: it counts a pixel as ink when its colour channels spread by more than a cutoff,
+which is now 40 instead of 45. LaTeX writes `yellow!20` in CMYK and the app in RGB, and the old cutoff fell between the two, so
+a whole pale background counted as ink on one side only. That is all of pgf-umlcd's move from 54 % to 100 % between the 1.60.5
+and 1.63.0 runs.
+
+The development cases (7,914, used to tune) moved the same way: 88.8 → 90.3 %, with `\graph` 50.8 → 71.4 %, automata
+74.6 → 86.2 %, circuitikz 70.9 → 78.1 %, pgfplots 60.6 → 71.4 % and TikZ pictures 95.3 → 96.4 %.
+
+## What changed since 1.63.0
+
+- **Circuits:** labels, annotations, voltages and currents sit where circuitikz's own code puts them, on slanted, flipped and
+  scaled parts too and with the document's `\ctikzset`. A part with `mirror` or `invert` is drawn the way circuitikz
+  turns it (the two were swapped), and an op-amp's bold `+` and `−` are in place. Every part's node box was measured, so a part
+  placed beside another (`right=of g0.out`) or hung by a side (`anchor=north west`) lands where circuitikz puts it.
+- **Text:** plain text is kerned as TeX kerns it, letters and formulas are as tall and deep as TeX makes them, and text in a
+  turned or scaled box turns and scales with it. Typed `<`, `>` and `|` print as themselves; LaTeX's default font used to
+  turn them into ¡, ¿ and —.
+- **Arrow tips:** `stealth`, `latex`, `to` and the old `stealth'` and `latex'` are tips of their own, at their own sizes, and
+  a curve with a tip ends where LaTeX ends it.
+- **Plots:** grouped, stacked and horizontal bars, error bars, hatches, colour maps, logarithmic and second axes, text on a
+  plot, and group plots that can be edited panel by panel.
+- **Graphs:** `\graph` loops, joins, quotes and unnamed nodes are read as TikZ reads them, and a loop's values as pgfmath works
+  them out (`alpha(\x)`, `ifthenelse(…)`, `\ifnum` in a label).
+- **Import:** nodes placed beside other nodes inside moved, scaled or turned scopes, `transform shape` on nodes, labels and pins at
+  their distance, `to` curves, rounded corners on polylines, `fit`, shadings, and more of `\foreach` and `\tikzset`. Three older
+  mistakes are gone: a line end inside a node's text was a line break (TeX reads a space), a path with its own `rotate=`,
+  `scale=` or `shift=` moved the named points it went through, and `\tikzset{node distance=…}` inside a picture kept everything
+  after it as code.
+
+## What changed between 1.40.0 and 1.63.0
 
 - **New blocks:** Graph (any TikZ `\graph`, with fanned parallel edges and multiline labels), Chemistry
   laboratory (tikz-chemlab, every drawing the package defines) and Network (tikz-network, including
@@ -245,7 +282,7 @@ font. A doubled shape is a real shift. All images are from this round.
 
 ![tikz-network block, app vs LaTeX](docs/latex-parity/blk_network.png)
 
-**Graph: 99.7 % within 0.5 mm.** Nodes and edges coincide; the edge labels differ only by the font.
+**Graph: 100 % within 0.5 mm.** Nodes, edges and edge labels coincide.
 
 ![TikZ graph block, app vs LaTeX](docs/latex-parity/blk_graph.png)
 
@@ -254,18 +291,16 @@ described below: xcolor's `cyan` is a CMYK colour, so the PDF shows a deeper blu
 
 ![tikz-chemlab block, app vs LaTeX](docs/latex-parity/blk_chemlab.png)
 
-**Karnaugh map: 96.0 % within 0.5 mm.** Everything is in place. The score is lost to the inner grid lines and
-the spacing round `=` in the captions.
+**Karnaugh map: 100 % within 0.5 mm.** Cells, values, groups and captions coincide.
 
 ![Karnaugh map, app vs LaTeX](docs/latex-parity/blk_kmap.png)
 
-**UML sequence diagram: 100 % within 0.5 mm** (pgf-umlsd's threads demo: 99.9 %). Instances, activation bars,
+**UML sequence diagram: 100 % within 0.5 mm** (pgf-umlsd's threads demo: 100 %). Instances, activation bars,
 messages and frames coincide.
 
 ![pgf-umlsd threads demo, app vs LaTeX](docs/latex-parity/sd_threads.png)
 
-**UML class diagram: 98.2 % within 0.5 mm.** Boxes, compartments and inheritance arrows coincide; member text
-ends within about 0.3 mm.
+**UML class diagram: 100 % within 0.5 mm.** Boxes, compartments, member text and inheritance arrows coincide.
 
 ![pgf-umlcd class diagram, app vs LaTeX](docs/latex-parity/blk_uml.png)
 
@@ -285,11 +320,11 @@ ends within about 0.3 mm.
 
 ![Timing diagram, app vs LaTeX](docs/latex-parity/blk_timing.png)
 
-**3D plot: 99.1 % within 0.5 mm.** Grey hidden box edges and grid as in pgfplots.
+**3D plot: 99.2 % within 0.5 mm.** Grey hidden box edges and grid as in pgfplots.
 
 ![3D scatter plot, app vs LaTeX](docs/latex-parity/plot_scatter3d.png)
 
-**Arrow tips at 2 pt: 99.7 % within 0.5 mm.** Every tip in the library, thick enough to see its shape.
+**Arrow tips at 2 pt: 99.8 % within 0.5 mm.** Every tip in the library, thick enough to see its shape.
 
 ![Arrow tips at 2pt, app vs LaTeX](docs/latex-parity/tip_w2.png)
 
@@ -313,8 +348,7 @@ ends within about 0.3 mm.
   each size. Maths is kerned as TeX kerns it (`\mathrm{AV}`, `$df$`, `$V,W$`), and what LaTeX puts together of two or
   more symbols (`\iint`, `\longrightarrow`, `\bowtie`, `\models`, `\notin`, `\doteq`, `\ldots`, `\ddots`) is put
   together the same way, so it is as wide, tall and deep as LaTeX's; `\big`…`\Bigg` and `\left…\right` grow with the
-  text size as amsmath's do. What is left: text outside maths doesn't kern pairs of capitals (bold capitals run up to
-  1% wide), and no ligatures are formed in maths (`\mathrm{ff}` is 0.3pt wide). Below 10pt, large operators and big
+  text size as amsmath's do. What is left: no ligatures are formed in maths (`\mathrm{ff}` is 0.3pt wide). Below 10pt, large operators and big
   delimiters keep the 10pt shapes (a `\tiny` sum runs 2% narrow, a `\tiny` `\binom` up to 6%; their heights and depths
   match), as do `\mapsto`, `\hookrightarrow` and `\cong`, which KaTeX draws whole, and `\mathsf`. latexsym's `\Join` is
   drawn as `\bowtie`, `\surd` sits on the baseline where TeX centres it on the axis, `\xrightarrow` runs 0.6pt
@@ -359,18 +393,8 @@ ends within about 0.3 mm.
 - **Quantum circuits (quantikz):** classical double wires show a clearer gap on the canvas. Loading
   `quantikz2` also restyles `tikz-cd` arrows, so put quantum and commutative diagrams in separate documents
   (or separate `standalone` files) if both must look exactly like the canvas.
-- **Trees (forest):** org charts with `forked edges` can place the lower rows about 1 mm sideways. `tier`,
-  `fit`, `calign` variants and growth at angles other than multiples of 90° are approximate on the canvas
+- **Trees (forest):** `tier`, `fit`, `calign` variants and growth at angles other than multiples of 90° are approximate on the canvas
   (LaTeX still applies them).
-- **Commutative diagrams (tikz-cd):** a style's custom `to path` lands within 1 mm, a little left of LaTeX's.
-- **Karnaugh maps:** the inner grid is a shade lighter on the canvas, and captions like `AB = 00` have spaces
-  round the `=` that pdflatex leaves out.
-- **Circuits (circuitikz):** the `v=` arrow's curve was fitted on resistors and capacitors; on other parts it
-  is close but not exact. Label offsets were measured at normalsize on level paths, so other sizes and
-  slanted parts can be a little off. A part with a label, an annotation and a voltage at once doesn't overlap
-  them the way circuitikz does. Op-amp `+`/`−` signs can sit slightly apart.
-- **Automata:** `bend left` edges can be about 1 mm off, and the loop on accepting states has a slightly
-  different shape.
 - **Bloch sphere:** the ball shading darkens a little sooner at the upper-left rim.
 - **Timing diagrams:** timing options the canvas doesn't model are kept in the code, so LaTeX still applies
   them, but the canvas doesn't preview them.
@@ -382,9 +406,6 @@ ends within about 0.3 mm.
   (`\feynmandiagram`, `\diagram*`) needs **LuaLaTeX**, and the canvas doesn't draw it. Give the vertices
   positions to see them on the canvas.
 - **Automata and 3D geometry:** extra TikZ in the block source is passed through untouched.
-- **UML class diagrams:** text widths differ from pdflatex by about 1 %, so a long member can end 0.3 mm
-  earlier or later.
-- **2D geometry:** an angle's label and a label on a segment can sit about 0.3 mm higher on the canvas.
 
 ### Documents (Page mode)
 
@@ -405,7 +426,7 @@ The harness is in [docs/latex-parity/tools/](docs/latex-parity/tools/):
 
 The other comparisons on this page:
 
-- `npm run test:import-parity`: the 37 import fixtures.
+- `npm run test:import-parity`: the 92 import fixtures.
 - `node tests/chemlab-parity.mjs` (`--report-only` to write the evidence without failing): tikz-chemlab.
 - `node scripts/network-parity.mjs`: the tikz-network manual's examples (offline; needs `ext/tikz-network-manual/`).
 - `node scripts/snippets/compare.mjs --split heldout`: the held-out snippet corpus (offline; needs `ext/snippets/`

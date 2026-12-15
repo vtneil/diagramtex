@@ -1,0 +1,15 @@
+% expect: native match>=0.99
+% circuitikz parts placed beside each other and hung by a side: the node boxes circuitikz gives them
+\usepackage{circuitikz}
+\usetikzlibrary{positioning}
+\begin{tikzpicture}[node distance=0.35cm and 1.5cm]
+  \ctikzset{logic ports=ieee, logic ports/scale=0.75}
+  \node[and port] (g0) {};
+  \node[xor port, below right=of g0.out] (g1) {};
+  \node[or port, below left=of g1.west] (g2) {};
+  \node[not port, right=of g1] (n) {};
+  \draw (g0.out) |- (g1.in 1); \draw (g2.out) |- (g1.in 2); \draw (g1.out) -- (n.in);
+  \node[flipflop D, anchor=north west] at (-2,-3) (f) {};
+  \node[op amp, right=of f] (o) {};
+  \node[triode, anchor=west] at (o.east) {};
+\end{tikzpicture}

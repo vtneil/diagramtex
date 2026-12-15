@@ -3,12 +3,14 @@
 // Content-Security-Policy allows no inline script (the build swaps 'unsafe-inline' for the preflight's hash), but
 // inline styles still apply there, and SVG/HTML exports and downloaded files carry no policy at all: keeping markup
 // out of the strings is the protection, not the policy.
+import { tidySteps } from '../domain/steps';
 import type { Shape } from './contracts';
 
 type Loose = Record<string, unknown>;
 /** Fields that are numbers on every shape that has them. */
 const NUMERIC = new Set(['x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'w', 'h', 'r', 'rx', 'ry', 'width', 'rot', 'opacity', 'a1', 'a2', 'tw', 'th', 'radius']);
 const COLOUR = new Set(['stroke', 'fill', 'color', 'ballColor']);
+const SHEET_ROLE = /^(?:x|y|err|plus|minus|xerr|skip)$/; // (plot-data.ts's Role)
 const MARKUP = /[<>"'`&]/;
 
 const finite = (value: unknown, fallback: unknown) => {
@@ -52,6 +54,37 @@ export function conformNumbers(target: Loose, template: Loose) {
   }
 }
 
+// a plot's series: written into its SVG as a shape's own fields are
+const SERIES_NUMBER = ['width', 'opacity', 'fillOpacity', 'samples', 'levels', 'barWidth', 'barShift', 'markSize', 'markRepeat', 'markPhase', 'tension'], SERIES_COLOUR = ['color', 'fill', 'markFill', 'errColor'];
+function conformSeries(list: unknown[]) {
+  return list.filter((q) => q && typeof q === 'object' && !Array.isArray(q)).map((q) => {
+    const ser = q as Loose;
+    for (const k of SERIES_NUMBER) if (ser[k] != null) { const n = finite(ser[k], undefined); if (n === undefined) delete ser[k]; else ser[k] = n; }
+    for (const k of SERIES_COLOUR) if (ser[k] != null && (typeof ser[k] !== 'string' || MARKUP.test(ser[k] as string))) { if (k === 'color') ser[k] = '#000000'; else delete ser[k]; }
+    const pair = (v: unknown) => (numbers(v)?.length === 2 ? numbers(v) : undefined);
+    if (ser.at != null) keep(ser, 'at', numbers(ser.at));
+    if (ser.restrict != null) { const r = ser.restrict as Loose, x = pair(r.x), y = pair(r.y); keep(ser, 'restrict', x || y ? { ...(x ? { x } : {}), ...(y ? { y } : {}) } : undefined); }
+    if (ser.hatch != null) { const h = ser.hatch as Loose; keep(ser, 'hatch', typeof h.name === 'string' && /^[a-z ]+$/.test(h.name) ? { name: h.name, ...(typeof h.color === 'string' && !MARKUP.test(h.color) ? { color: h.color } : {}) } : undefined); }
+    return ser;
+  });
+}
+const numbers = (v: unknown) => (Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (v as number[]) : undefined);
+const keep = (o: Loose, k: string, v: unknown) => { if (v === undefined) delete o[k]; else o[k] = v; };
+/** What a plot of its own colours and colour range holds: numbers, or nothing. */
+function conformPlot(s: Loose) {
+  s.series = conformSeries(s.series as unknown[]);
+  if (s.sheet != null) keep(s, 'sheet', conformSheet(s.sheet));
+  if (s.cmap != null) keep(s, 'cmap', Array.isArray(s.cmap) && s.cmap.length > 1 && s.cmap.every((c) => numbers(c)?.length === 3 && (c as number[]).every((n) => n >= 0 && n <= 255)) ? s.cmap : undefined);
+  for (const k of ['cmin', 'cmax']) if (s[k] != null) keep(s, k, finite(s[k], undefined));
+}
+
+/** A plot's data file (src/domain/plot-data.ts) as it can be shown: text in every place; undefined when it isn't one. */
+function conformSheet(sheet: unknown) {
+  const s = sheet as Loose, text = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+  if (!s || typeof s !== 'object' || !Array.isArray(s.heads) || !Array.isArray(s.roles) || !Array.isArray(s.rows)) return undefined;
+  return { name: text(s.name), heads: s.heads.map(text), roles: s.heads.map((_h, i) => { const r = text((s.roles as unknown[])[i]); return SHEET_ROLE.test(r) ? r : 'skip'; }), rows: s.rows.filter(Array.isArray).map((r) => (r as unknown[]).map(text)) };
+}
+
 /** Repair a shape in place against its type's freshly created defaults and the style defaults. */
 export function conformShape(shape: Shape, template: Loose, styleDefaults: Loose) {
   const s = shape as unknown as Loose;
@@ -64,6 +97,9 @@ export function conformShape(shape: Shape, template: Loose, styleDefaults: Loose
       s[key] = v === undefined ? (fallback === undefined ? null : fallback) : v;
     }
   }
+  if (s.type === 'plot' && Array.isArray(s.series)) conformPlot(s);
+  // (written into the code as \visible<…>: numbers only)
+  if (s.steps !== undefined) { const v = tidySteps(s.steps); if (v) s.steps = v; else delete s.steps; }
 }
 
 /** A named style's fields (src/core/named-styles.ts STYLE_KEYS) with values a shape can hold; the rest are left out. */

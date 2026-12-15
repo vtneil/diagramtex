@@ -2,6 +2,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { runtime as TD } from '../../runtime';
 import { t } from '../../i18n';
 import { openPopover, type PopoverHandle, paintColourButton, hsv2rgb, hexOf, setHsvaFromRgb, applyColourField } from '@diagramtex/kit';
+import { PALETTES, paletteOf } from '../../domain/palettes';
 import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../ColorPicker.svelte';
 // The colour picker (src/ui/ColorPicker.svelte) in the kit's Popover: TD.openColorPicker(anchor, opts) opens it under
 // its control, TD.closeColorPicker() closes it; it closes on Esc and on a press outside it, fading as every popover
@@ -17,6 +18,9 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   const TEX_PRESETS = ['red', 'orange', 'yellow', 'green', 'teal', 'cyan', 'blue', 'violet',
     'red!20', 'orange!20', 'yellow!20', 'green!20', 'teal!20', 'cyan!20', 'blue!20', 'violet!20',
     'magenta', 'pink', 'brown', 'olive', 'black', 'darkgray', 'gray', 'white'];
+  // the palette shown in place of the presets (src/domain/palettes.ts), remembered on this device
+  const LS_PALETTE = 'diagramtex.palette';
+  let palette: string = (() => { try { return paletteOf(localStorage.getItem(LS_PALETTE))?.key ?? ''; } catch { return ''; } })();
   const savePresets = () => { try { localStorage.setItem(LS, JSON.stringify(presets)); } catch { /* ignore */ } };
 
   function parse(c: any) {
@@ -39,12 +43,13 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   // the colour the picker shows, No Colour or not
   function colour() { const [r, g, b] = hsv2rgb(cur.h, cur.s, cur.v); return hexOf(r, g, b, cur.a); }
   // the swatches: the user's presets, or (tex) xcolor's named colours, which a block editor writes by name
-  const shown = () => (cur && cur.tex ? TEX_PRESETS.map((n) => TD.tikzColor(n) || '#000000') : presets);
+  const shown = (): string[] => paletteOf(palette)?.colours ?? (cur && cur.tex ? TEX_PRESETS.map((n) => TD.tikzColor(n) || '#000000') : presets);
   // the model from cur
   function sync() {
-    Object.assign(model, { h: cur.h, s: cur.s, v: cur.v, a: cur.a, none: !!cur.none, tab: cur.tab, editing: !!cur.editing, canEdit: !cur.tex,
+    Object.assign(model, { h: cur.h, s: cur.s, v: cur.v, a: cur.a, none: !!cur.none, tab: cur.tab, editing: !!cur.editing, canEdit: !cur.tex && !palette, palette,
+      palettes: [{ key: '', label: cur.tex ? t('color.texNames', 'LaTeX Names') : t('color.own', 'Presets') }, ...PALETTES.map((p) => ({ key: p.key, label: p.name }))],
       grad: cur.grad && JSON.parse(JSON.stringify(cur.grad)), pat: cur.pat && { ...cur.pat },
-      presets: shown().map((c: string, i: number) => ({ css: TD.css(c), title: cur.tex ? TEX_PRESETS[i] : c })) });
+      presets: shown().map((c: string, i: number) => ({ css: TD.css(c), title: cur.tex && !palette ? TEX_PRESETS[i] : c })) });
     flushSync();
   }
   function emit(final: boolean) {
@@ -72,6 +77,13 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
       emit(true);
     },
     edit() { cur.editing = !cur.editing; sync(); },
+    palette(key) {
+      if (!cur) return;
+      palette = paletteOf(key)?.key ?? '';
+      try { localStorage.setItem(LS_PALETTE, palette); } catch { /* ignore */ }
+      cur.editing = false;
+      sync();
+    },
     fill(v, final) { if (!cur || dropping) return; if (cur.tab === 'grad') cur.grad = v; else if (cur.tab === 'pat') cur.pat = v; emit(final); },
   };
   // Esc drops what is half typed in a field and gives the focus back to the control
@@ -117,7 +129,8 @@ import ColorPicker, { type ColorPickerModel, type ColorPickerActions } from '../
   TD.closeColorPicker = close;
   TD.colorPickerOpen = () => !!cur;
   // Esc closes the picker before anything under it hears it (an Export panel it was opened from, an editor)
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur) { e.preventDefault(); e.stopPropagation(); escape(); } }, true);
+  // (an open dropdown, the palette's say, takes it first)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); escape(); } }, true);
 
   // ---------------------------------------------------------------- LaTeX colours in the block editors
   // A colour field (texColour() in src/ui/editor-fields.ts, drawn by Control.svelte) is this picker's button, its value

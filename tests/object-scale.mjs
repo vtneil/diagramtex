@@ -24,7 +24,7 @@ try {
             
             // Real exports use the application export context (tested below for a rectangle).
             const scaledSvg = t.svg(s, { zoom: 1, export: true, scene: [s] });
-            results.push({ type, b, scaled, svg: !!svg, scaledSvg, handles, scaledHandles, tikz: TD.toTikz([s]) });
+            results.push({ type, b, scaled, c: t.pivot ? TD.scaleCentre(s) : { x: b.x + b.w / 2, y: b.y + b.h / 2 }, svg: !!svg, scaledSvg, handles, scaledHandles, tikz: TD.toTikz([s]) });
           }
         });
         return results;
@@ -33,7 +33,8 @@ try {
       for (const r of coverage) {
         assert(Math.abs(r.scaled.w - r.b.w * 2) < 0.01, `${name}: ${r.type} width doubles`);
         assert(Math.abs(r.scaled.h - r.b.h * 2) < 0.01, `${name}: ${r.type} height doubles`);
-        assert(Math.abs(r.scaled.x + r.scaled.w / 2 - r.b.x - r.b.w / 2) < 0.01, `${name}: ${r.type} centre stays fixed`);
+        // (a plot's own: its texts and legend don't move it)
+        assert(Math.abs(r.scaled.x + r.scaled.w / 2 - r.c.x - 2 * (r.b.x + r.b.w / 2 - r.c.x)) < 0.01, `${name}: ${r.type} centre stays fixed`);
         if (r.svg) assert(r.scaledSvg.includes('class="object-scaled"'), `${name}: ${r.type} preview is scaled`);
         assert(!/NaN|Infinity/.test(r.tikz), `${name}: ${r.type} TikZ stays finite`);
         assert(!/NaN|Infinity/.test(r.scaledSvg), `${name}: ${r.type} SVG stays finite`);

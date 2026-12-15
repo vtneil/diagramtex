@@ -839,7 +839,7 @@ export function formatXlsxNumber(v: number, fmt: string): string {
   if (/#,##/.test(f)) { const [a, b] = s.split('.'); s = a.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (b ? '.' + b : ''); }
   return s + (pct ? '\\%' : '');
 }
-export async function fromXlsx(buf: ArrayBuffer): Promise<{ table: TableModel; warnings: string[]; sheets: string[] }> {
+export async function fromXlsx(buf: ArrayBuffer): Promise<{ table: TableModel; warnings: string[]; sheets: string[]; raw: string[][] }> {
   if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot read .xlsx files');
   const files = await unzip(buf), dec = new TextDecoder(), warnings: string[] = [];
   const xml = (name: string) => { const f = files.get(name); return f ? new DOMParser().parseFromString(dec.decode(f), 'application/xml') : null; };
@@ -882,7 +882,7 @@ export async function fromXlsx(buf: ArrayBuffer): Promise<{ table: TableModel; w
     return { font: fonts[+(x.getAttribute('fontId') || 0)], fill: fills[+(x.getAttribute('fillId') || 0)], border: borders[+(x.getAttribute('borderId') || 0)],
       h: al?.getAttribute('horizontal') || '', v: al?.getAttribute('vertical') || '', wrap: al?.getAttribute('wrapText') === '1', fmt: numFmts.get(id) ?? BUILTIN_FMT[id] ?? '' };
   });
-  const grid: TCell[][] = [], hr: Record<string, Rule> = {}, vr: Record<string, Rule> = {};
+  const grid: TCell[][] = [], raw: string[][] = [], hr: Record<string, Rule> = {}, vr: Record<string, Rule> = {};
   let maxR = 0, maxC = 0;
   const wrapCols = new Set<number>();
   for (const c of els(sheet, 'c')) {
@@ -898,6 +898,8 @@ export async function fromXlsx(buf: ArrayBuffer): Promise<{ table: TableModel; w
     else if (type === 'b') t = v === '1' ? 'TRUE' : 'FALSE';
     else if (type === 'str' || type === 'e') t = plainWithMath(v);
     else if (v !== '') t = xf && xf.fmt && xf.fmt !== 'General' ? formatXlsxNumber(+v, xf.fmt) : String(+(+v).toPrecision(15));
+    // (the number itself, not as it is shown: what a plot reads)
+    if (v !== '' && !type && Number.isFinite(+v) && !/[yd]/i.test((xf?.fmt || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, ''))) (raw[r] ||= [])[k] = String(+v); else if (t) (raw[r] ||= [])[k] = t;
     const x: TCell = { t };
     if (xf) {
       if (xf.font) { if (xf.font.b) x.b = true; if (xf.font.i) x.i = true; if (xf.font.u) x.u = true; if (xf.font.color && xf.font.color !== '#000000') x.fg = xf.font.color; }
@@ -937,7 +939,7 @@ export async function fromXlsx(buf: ArrayBuffer): Promise<{ table: TableModel; w
     for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) { const [ar, ac] = own[r][c]; if (ar < r) m.hr[r][c] = 0; if (ac < c) m.vr[r][c] = 0; }
     matchPreset(m);
   }
-  return { table: m, warnings, sheets };
+  return { table: m, warnings, sheets, raw };
 }
 
 // ---------------------------------------------------------------- one entry point
@@ -977,5 +979,19 @@ export async function importFile(file: File): Promise<ImportResult> {
   const text = await file.text();
   const as = /\.tsv$|\.tab$/.test(name) ? 'tsv' : /\.csv$/.test(name) ? 'csv' : /\.(md|markdown)$/.test(name) ? 'markdown' : /\.html?$/.test(name) ? 'html' : /\.(tex|ltx)$/.test(name) ? 'latex' : undefined;
   return importText(text, as);
+}
+/** A data file's cells as they are stored (.csv, .tsv, or an .xlsx' first sheet), for a plot: src/domain/plot-data.ts. */
+export async function readCells(file: File): Promise<string[][]> {
+  const name = file.name.toLowerCase();
+  if (/\.xls$|\.ods$|\.numbers$/.test(name)) throw new Error('Save the spreadsheet as .xlsx or .csv first');
+  if (file.size > 16e6) throw new Error('The file is too large');
+  if (/\.xls[xm]$/.test(name)) { const { raw } = await fromXlsx(await file.arrayBuffer()); return Array.from(raw, (r) => Array.from(r || [], (c) => c ?? '')); }
+  return cellsOf(await file.text(), /\.(?:tsv|tab)$/.test(name));
+}
+/** The cells of delimited text: tabs, commas or semicolons, or columns set apart by spaces (a .dat file). */
+export function cellsOf(text: string, tabs = false): string[][] {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() && !/^\s*[#%]/.test(l)), head = lines.slice(0, 20);
+  if (!tabs && !head.some((l) => /[,;\t]/.test(l)) && head.some((l) => /\S\s+\S/.test(l.trim()))) return lines.map((l) => l.trim().split(/\s+/));
+  return parseDelimited(lines.join('\n'), tabs ? '\t' : guessDelimiter(lines.join('\n')));
 }
 export type { VAlign };

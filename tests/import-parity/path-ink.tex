@@ -1,0 +1,24 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\draw[line width=2pt] (0,0) -- (2,1) node[draw, right] {ab} -- node[draw, fill=yellow] {c} (4,0); \path[line width=2pt] (0,-1) node[draw, circle] {d} -- node {text} (3,-1);
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\draw[dashed] (0,0) -- (2,1) node[draw, right] {ab} -- node[draw, fill=yellow] {c} (4,0); \path[dashed] (0,-1) node[draw, circle] {d} -- node {text} (3,-1);
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\draw[rounded corners=4pt] (0,0) -- (2,1) node[draw, right] {ab} -- node[draw, fill=yellow] {c} (4,0); \path[rounded corners=4pt] (0,-1) node[draw, circle] {d} -- node {text} (3,-1);
+\end{scope}
+\begin{scope}[yshift=-12cm]
+\draw[red] (0,0) -- (2,1) node[draw, right] {ab} -- node[draw, fill=yellow] {c} (4,0); \path[red] (0,-1) node[draw, circle] {d} -- node {text} (3,-1);
+\end{scope}
+\begin{scope}[yshift=-16cm]
+\draw[opacity=.4] (0,0) -- (2,1) node[draw, right] {ab} -- node[draw, fill=yellow] {c} (4,0); \path[opacity=.4] (0,-1) node[draw, circle] {d} -- node {text} (3,-1);
+\end{scope}
+\begin{scope}[yshift=-20cm]
+\node (a) at (0,0) {a}; \node (b) at (4,0) {b}; \draw[red] (a) edge[very thick, blue] node[draw, above] {x} (b) (a) edge[bend right, dashed] node[draw, fill=white] {y} (b); \path[red] (0,2) -- node {t} (2,2); \path[draw, red] (3,2) -- node[draw, fill=white] {u} (5,2); \path[draw=blue] (0,-2) -- node[draw, fill=white] {v} (2,-2); \fill[green] (3,-2) circle (2mm) node[right, draw] {w}; \draw[blue] (0,3) -- node[draw, red, fill=white] {z} (2,3) -- node[draw=green, fill=white] {q} (4,3);
+\end{scope}
+\end{tikzpicture}

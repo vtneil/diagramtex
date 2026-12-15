@@ -291,8 +291,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   // Mirror the selection about its centre, about the given axis: 'x' mirrors top to bottom (about the X axis, key Y),
   // 'y' left to right (about the Y axis, key X). A node keeps one flip (xscale=-1, before its rotation), so a
   // mirror toggles it and turns the angle. A two-terminal part's ends are mirrored and then swapped, so its
-  // labels (placed to the left of a→b) land where the mirror puts them, and `mirror` is toggled so the
-  // drawing itself is reflected: reflect + reverse = flip along the path.
+  // labels (placed to the left of a→b) land where the mirror puts them, and `invert` is toggled so the
+  // drawing itself is reflected: reflect + reverse = flip along the path, which is circuitikz's `invert`.
   function mirrorSel(axis: any) {
     const s = sel();
     if (!s.length) return;
@@ -309,8 +309,8 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
         if (C.isWire(it)) { it.a = M(it.a); it.b = M(it.b); continue; }
         const was = it.a;
         [it.a, it.b] = [M(it.b), M(it.a)];
-        const o = (it.opts || '').split(',').map((t: any) => t.trim()).filter(Boolean), i = o.indexOf('mirror');
-        if (i >= 0) o.splice(i, 1); else o.push('mirror');
+        const o = (it.opts || '').split(',').map((t: any) => t.trim()).filter(Boolean), i = o.indexOf('invert');
+        if (i >= 0) o.splice(i, 1); else o.push('invert');
         it.opts = o.join(', ');
         // start is now the mirrored end: a wire goes where the end it was on went. One alone, mirrored along itself, has
         // its ends where they were, and its wires stay
@@ -340,6 +340,7 @@ import { planeGrid, uprightPlane } from '../ui/plane-grid';
   // ---------------------------------------------------------------- drawing
   function draw() {
     if (!E) return;
+    C.sizeAll(E.items, E.raw); // (a part just placed, or given options, takes the circuit's sizes)
     syncCode();
     const r = rect(), v = E.view, k = v.k;
     const W = r.width, H = r.height;

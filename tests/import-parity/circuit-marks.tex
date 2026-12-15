@@ -1,0 +1,7 @@
+% expect: native match>=0.97
+\usepackage{circuitikz}
+\begin{tikzpicture}
+\draw (0,0) to[R, v=$v_1$, i=$i_1$] (0,3) to[C, v^=$v_2$, i_=$i_2$] (3,3) to[L, v<=$v_3$, f=$f$] (3,0) to[V, v=$V$] (0,0);
+\draw[american] (5,0) to[V, v=$V_s$] (5,3) to[R, v=$v_4$, i>_=$i_3$] (8,3) to[cI, i=$I$] (8,0) to[R, v=$v_5$] (5,0);
+\draw (10,0) to[R, v=$v_6$, i=$i$] (13,3) to[open, v=$v_7$] (13,0) to[short, i=$i_7$] (10,0);
+\end{tikzpicture}

@@ -1,3 +1,4 @@
+import { tipKind } from './tips';
 import type { Vec3 } from './contracts';
 import type { TextSpan } from './contracts';
 import { runtime as TD } from '../runtime';
@@ -450,7 +451,7 @@ function styleOf(src: any, span: any, base?: any) {
       else if (k === 'draw') st.drawOn = true;
       else if (k === 'double') st.double = '#ffffff';
       else if (k === 'fill') st.fillOn = true;
-      else if (isArrow(k)) { const [a, b] = [k.slice(0, k.lastIndexOf('-')), k.slice(k.lastIndexOf('-') + 1)]; st.arrow0 = !!a; st.arrow = !!b; st.tip = /^[<>]$/.test(b || a) ? 'to' : null; }
+      else if (isArrow(k)) { const [a, b] = [k.slice(0, k.lastIndexOf('-')), k.slice(k.lastIndexOf('-') + 1)]; st.arrow0 = !!a; st.arrow = !!b; st.tip = tipKind(b || a); }
       else if (colorHex(k)) st.color = colorHex(k);
     } else {
       if (k === 'color') st.color = colorHex(v) || st.color;

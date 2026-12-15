@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\draw[->, rounded corners] (0,0) -- (2,0) -- (2,1.5) -- (3,0.5) -- (4,2); \draw[rounded corners=8pt, very thick, red] (0,-1) -| (2,-2) |- (4,-1);
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\draw[rounded corners=6pt, fill=blue!20] (0,0) -- (2,0) -- (2.6,1.5) -- (1,2) -- cycle; \draw[rounded corners=3mm, double] (3,0) -- (5,0) -- (4,2) -- cycle; \filldraw[rounded corners, fill=yellow, dashed] (0,-2) -- (4,-2) -- (4,-1) -- cycle;
+\end{scope}
+\begin{scope}[yshift=-10cm]
+\node[draw] at (0,0) {sharp}; \begin{scope}[rounded corners=2pt] \node[draw] (x) at (2,0) {round}; \node[draw,sharp corners] at (4,0) {sharp}; \draw (x) -- ++(0,1) -| (4,0.5); \draw[sharp corners] (x) -- ++(0,-1) -| (4,-0.5); \end{scope} \draw (0,1) -- (0,2) -- (1,2);
+\end{scope}
+\end{tikzpicture}

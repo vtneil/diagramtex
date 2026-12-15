@@ -1,4 +1,4 @@
-// Export as TikZ Code (src/domain/tikz-figure.ts): the LaTeX each choice writes, where the A4 page puts the figure,
+// Export as TikZ Code (src/domain/tikz-figure.ts): the LaTeX each choice writes, where the page puts the figure,
 // and the wrapping compiled with pdflatex (when it is on PATH and --no-tex isn't given). Also the graph spread
 // (src/domain/spread.ts): no crossings where none are needed, no edge through a node, parts apart, deterministic.
 import assert from 'node:assert/strict';
@@ -71,6 +71,30 @@ check('tikz export: the page puts the figure where LaTeX would', () => {
   assert.equal(fit.pic.w, 172.5); assert.equal(fit.pic.h, 43.125);
   const plain = F.figurePreview(small, { ...D, wrap: 'plain' });
   assert.equal(plain.at, 'inline'); assert.equal(plain.pic.x, F.PAGE.left + F.PAGE.parindent);
+});
+
+check('tikz export: pages of two columns, figure*, and a slide', () => {
+  const ieee = { ...D, page: 'ieee-conf' }, P = F.pageOf('ieee-conf'), small = { w: 200, h: 120 };
+  assert.equal(P.colW, 252); assert.equal(F.pageOf('nope').key, 'article');
+  assert.ok(Math.abs(F.pageOf('icml').colW - 234.8775) < 1e-3 && Math.abs(F.pageOf('acm').colW - 241.1475) < 1e-3);
+  for (const p of F.PAGES) assert.ok(p.left + p.textW <= p.w - 20 && (p.slide || p.top + p.textH < p.h), p.key + ' fits its paper');
+  const col = F.figurePreview(small, ieee);
+  assert.ok(col.pic.x >= P.left && col.pic.x + col.pic.w <= P.left + P.colW, 'in the first column');
+  assert.ok(col.text.some((l) => l.x >= P.left + P.colW + P.colSep), 'text in the second');
+  assert.ok(F.figurePreview({ w: 300, h: 100 }, ieee).notes.some((n) => n.key === 'widerColumn'));
+  const full = F.figurePreview({ w: 300, h: 100 }, { ...ieee, span: true });
+  assert.equal(full.over, 0); assert.equal(full.at, 'top'); assert.ok(full.notes.some((n) => n.key === 'span'));
+  assert.ok(full.text.every((l) => l.y >= P.top + 100), 'both columns start under it');
+  assert.equal(F.figurePreview({ w: 504, h: 100 }, { ...ieee, size: 'fit', width: 100, widthUnit: 'columnwidth' }).pic.w, 252);
+  assert.ok(F.figurePreview({ w: 504, h: 100 }, { ...ieee, size: 'fit', width: 100, widthUnit: 'columnwidth' }).notes.some((n) => n.key === 'textSize' && n.vars.pt === 5 && n.kind === 'warn'));
+  assert.ok(F.figureTex(SNIP, { ...ieee, span: true }).includes('\\begin{figure*}[tp]') && F.figureTex(SNIP, { ...ieee, span: true }).includes('\\end{figure*}'));
+  assert.ok(F.figureTex(SNIP, { ...ieee, span: true, placement: 'H' }).includes('\\begin{figure*}[t]'), 'figure* has no [H]');
+  assert.ok(!F.figureTex(SNIP, { ...ieee, span: true, placement: 'H' }).includes('{float}'));
+  assert.equal(F.figureTex(SNIP, { ...D, span: true }), F.figureTex(SNIP, D), 'one column: a plain figure');
+  const slide = { ...D, page: 'beamer' };
+  assert.ok(F.figureTex(SNIP, slide).includes('\\begin{figure}\n'), 'a slide’s figure does not float');
+  assert.equal(F.figurePreview(small, slide).at, 'slide');
+  assert.ok(F.figurePreview({ w: 300, h: 260 }, slide).notes.some((n) => n.key === 'tallerSlide'));
 });
 
 // ---- the spread

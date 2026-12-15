@@ -1,0 +1,17 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\path (0,0) node[draw] (a) {A} node[draw, right=of a] (b) {B} (b) node[below=1cm, rotate=45, draw] (c) {C}; \draw (a) -- (b); \begin{scope}[scale=1.5] \draw (0,-1) node[left] (p) {P} -- (2,-1) node[right] (q) {Q}; \draw (p) -- (1,-2) -- (q); \end{scope}
+\end{scope}
+\begin{scope}[yshift=-6cm]
+\node[draw] (a) at (0,0) {A}; \draw (a) -- node[above=of a] (t) {T} (2,0) node[draw, right=of t] (u) {U} coordinate[below=of u] (v) -- (v); \path node[draw] (p) at (5,0) {P} node[draw, right=of p] (q) {Q} edge (p); \draw (q) -- (p);
+\end{scope}
+\begin{scope}[yshift=-11cm]
+\node[draw] (a) at (0,0) {A}; \node[draw, circle] (b) at (3,1) {B} edge[->] (a); \node[draw, right=of b] (c) {C} edge[bend left] node[below] {e} (b) edge[->, red, bend left=60] (a); \path (1,-2) node[draw] (d) {D} edge (a) edge[thick] (c) (4,-2) edge (d); \coordinate (z) at (5,-1) edge[dashed] (c);
+\end{scope}
+\begin{scope}[yshift=-17cm]
+\begin{scope}[scale=1.5] \node[draw] (a) at (0,0) {A}; \node[draw, above right=1cm of a] (b) {B} edge[to path={-- ++(0,1) -| (\tikztotarget)}] (a) -- (3,0); \end{scope}
+\end{scope}
+\end{tikzpicture}

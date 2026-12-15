@@ -1,0 +1,17 @@
+% expect: native match>=0.99
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\begin{tikzpicture}[scale=0.7, every node/.style={transform shape}, on grid, >=Stealth]
+  \node[draw, minimum width=20em, minimum height=8em] (o) at (0,0) {};
+  \node[draw, minimum width=4em] (q) at (0,1) {$q$};
+  \node[draw, left=8em of q] (r) {$r$};
+  \node[left=4em of o.west] (x) {$x$};
+  \node[draw, circle, above=4em of o.north] (u) {$u$};
+  \draw[->] (x) -- node[above] {in} (o);
+  \draw[->] (u) -- (o);
+  \draw[->] (r) to[bend right=40] node[auto, swap] {$k$} (q);
+  \node[draw, transform shape=false] at (4.5,-1) {plain};
+  \begin{scope}[shift={(0,-4.5)}, rotate=20]
+    \draw (-3,0) node[draw] {a} -- node[below] {turned} (3,0) node[circle, draw] {b};
+  \end{scope}
+\end{tikzpicture}

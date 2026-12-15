@@ -88,7 +88,7 @@ function texText(text: string, sz: any) {
   const em = emOf(sz) / K, b = TD.textBox(t, { size: sz }), ls = t.split('\n'), n = ls.length, L = b.h / n;
   const f = TD.texLineHD ? TD.texLineHD(ls[0], em) : null, l = TD.texLineHD ? TD.texLineHD(ls[n - 1], em) : null;
   const ht0 = f ? f.ht : 0.55 * L, dp = l ? l.dp : 0.25 * L;
-  const lift = ((n - 1) * (1.2 * em - L) + (l ? l.dp : 0) - (f ? f.ht : 0.694 * em)) / 2 + 0.347 * em;
+  const lift = TD.texLift(t, { size: sz }, (f ? f.ht : 0.694 * em) + 1.2 * em * (n - 1), l ? l.dp : 0);
   return { t, lines: n, w: Math.max(0, b.w - 2) * K, ht: (ht0 + 1.2 * em * (n - 1)) * K, dp: dp * K, ht0: ht0 * K, lift: lift * K };
 }
 

@@ -1,0 +1,26 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\draw (1,-1) to (4,-1) node[midway] {1}; \draw (1,-2) to[bend left] (4,-2) node[midway] {2}; \draw (1,-3) -- (2,-3) to (4,-3) node[midway] {3}; \draw (1,-4) to[out=30,in=120] (4,-4) node[pos=.3] {4}; \draw (1,-5) .. controls (2,-4) .. (4,-5) node[midway] {5};
+\end{scope}
+\begin{scope}[yshift=-7cm]
+\draw (1,-1) -| (4,-2) node[midway] {1}; \draw (1,-3) rectangle (4,-4) node[midway] {2}; \draw (1,-5) circle (.5) node[midway] {3}; \draw (1,-6) to (2,-6) -- (4,-6) node[midway] {4}; \draw (3,-5) arc (0:90:1) node[midway] {5};
+\end{scope}
+\begin{scope}[yshift=-15cm]
+\draw (1,-1) edge[bend left] (4,-1) node[midway] {1}; \draw (1,-3) edge[bend left] node[auto] {2} (4,-3); \draw (1,-4) -- (3,-4) edge (4,-5) node[midway] {3};
+\end{scope}
+\begin{scope}[yshift=-21cm, every node/.style={auto}]
+\node (a) at (0,0) {a}; \node (b) at (3,1) {b}; \draw (a) -- node {x} (b); \draw (a) edge[bend right] node {y} (b); \draw (a) to[bend left] node[swap] {z} (b); \draw (a) -- node[right] {w} (0,-2); \draw (b) edge node[auto=right] {u} (3,-2);
+\end{scope}
+\begin{scope}[yshift=-25cm]
+\draw (0,0) -- (3,2) node[sloped] {aa}; \draw (0,-2) -- (3,0) node[midway,sloped,above] {bb}; \draw (0,-4) -- (3,-2) node[sloped,above] {cc} -- (4,-4) node[auto,pos=.5] {dd};
+\end{scope}
+\begin{scope}[yshift=-30cm]
+\node[auto] at (1,1) {aa}; \node[swap,draw] at (2,1) {bb}; \node[sloped] at (3,1) {cc}; \node[auto,anchor=west] at (1,0) {dd}; \node[auto,above] at (2,0) {ee}; \node[sloped,draw] at (3,0) {ff}; \draw (0,0) -- (3,3) node[auto,left] {gg};
+\end{scope}
+\begin{scope}[yshift=-34cm, every node/.style={fill=white,near end}]
+\draw (0,-1) -- (3,-1) node {2} node[pos=.2] {3} node[midway] {m}; \draw (0,-2) -- (3,-2) node {5}; \draw (0,-3) -- node {6} (3,-3);
+\end{scope}
+\end{tikzpicture}

@@ -1,6 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
+import { CLASSIC_TIPS, classicTip, isClassic } from './tips';
 import { num3 } from '../core/format';
 import { groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
 // State machines written with TikZ's automata library. The source is the object: a tikzpicture of
@@ -27,7 +28,6 @@ TD.FSM_DEFAULT = [
 // TikZ's sizes at 10pt
 const EM = 10 * PT, EX = 4.3 * PT;
 const INNER = 0.3333 * EM;
-const ABOVE = 0.09 * PX;         // labels above an edge sit this much lower than the text box suggests
 const LW = 0.4 * PT;
 const STATE_MIN = 2.5 * EM;      // minimum size of a state
 const DBL = 0.6 * PT;            // double distance (accepting)
@@ -37,7 +37,15 @@ const DIRS: Record<string, any> = { right: 0, 'above right': 45, above: 90, 'abo
 const LOOPS: Record<string, any> = { above: [105, 75], below: [285, 255], left: [195, 165], right: [15, -15] };
 
 // ---------------------------------------------------------------- reading the code
-const opts = (s: any) => split(s || '').map((x) => x.trim()).filter(Boolean);
+// (a comma inside a quoted label, "$1, 2$", is the label's: an item goes on to its closing quote)
+const opts = (s: any) => {
+  const out: string[] = [];
+  for (const x of split(s || '')) {
+    const last = out[out.length - 1];
+    if (last != null && /^\s*[<>]?"/.test(last) && (last.match(/"/g) || []).length % 2) out[out.length - 1] = `${last},${x}`; else out.push(x);
+  }
+  return out.map((x) => x.trim()).filter(Boolean);
+};
 const kv = (it: any) => { const m = /^([^=]+?)\s*(?:=\s*([\s\S]*))?$/.exec(it.trim()); return m ? { k: m[1].trim(), v: m[2] == null ? null : m[2].trim() } : { k: it.trim(), v: null }; };
 const stripComments = (s: any) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 const shown = (t: any) => String(t || '').replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$').replace(/\\\[([\s\S]*?)\\\]/g, '$$$1$$');
@@ -45,29 +53,59 @@ const shown = (t: any) => String(t || '').replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$
 const BREAK = /\s*\\\\(?:\[[^\]]*\])?\s*/g;
 const isMultiline = (t: any) => /\\\\/.test(String(t || ''));
 const lines = (t: any) => String(t || '').replace(BREAK, '\n');
-// TeX's height and depth of one line of text (Computer Modern), em = the font size; null when it has
-// scripts, fractions or the like, which only a measure of the drawing can tell
+// The heights and depths of Computer Modern's letters, in em: cmr10's, and for maths cmmi10's and cmsy10's, whose f goes
+// below the line and whose i and j are lower. The first class with a letter of the text in it is its height
+type Heights = [RegExp, number][];
+const TEXT_HT: Heights = [[/[()[\]/|*%$]/, 0.75], [/[bdfhkl!?'"`&#@]/, 0.69444], [/[A-Z]/, 0.68333], [/[ij]/, 0.66786], [/[0-9]/, 0.64444], [/t/, 0.61508], [/\+/, 0.58333], [/[^\s.,=]/, 0.43056], [/=/, 0.36688], [/[.,]/, 0.10555]];
+const TEXT_DP: Heights = [[/[()[\]/|]/, 0.25], [/[gjpqyQ,;#]/, 0.19444], [/\+/, 0.08333], [/[%$]/, 0.05555]];
+const MATHS_HT: Heights = [[/[()[\]/|{}]/, 0.75], [/[bdfhkl!]/, 0.69444], [/[A-Z]/, 0.68333], [/[ij]/, 0.65952], [/[0-9]/, 0.64444], [/t/, 0.61508], [/[-+]/, 0.58333], [/[<>]/, 0.5391], [/[^\s.,=]/, 0.43056], [/=/, 0.36688], [/[.,]/, 0.10555]];
+const MATHS_DP: Heights = [[/[()[\]/|{}]/, 0.25], [/[fgjpqyQ,;]/, 0.19444], [/[-+]/, 0.08333], [/[<>]/, 0.0391]];
+// (a Greek letter is as tall and as deep as one of these, in the same font)
+const GREEK: Record<string, string> = Object.fromEntries([['x', 'alpha epsilon varepsilon iota kappa nu pi varpi sigma varsigma tau upsilon omega infty'], ['A', 'Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega nabla'], ['b', 'delta theta vartheta lambda ell partial'], ['g', 'gamma eta mu rho varrho varphi chi'], ['f', 'beta zeta xi phi psi']].flatMap(([as, names]) => names.split(' ').map((n) => [n, as])));
+const FONT_CMD = /\\(?:textbf|textit|textrm|textsf|texttt|emph|mathrm|mathbf|mathit|mathsf|text|bfseries|itshape|slshape|rmfamily|sffamily|ttfamily|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)(?![A-Za-z])/g;
+// TeX's height and depth of one line of text (Computer Modern), em = the font size; null when it can't be told
 function lineHD(t: string, em: number): { ht: number; dp: number } | null {
+  // a formula is as tall as KaTeX sets it: its measures are TeX's
+  if (/\$/.test(t) && TD.math?.extent && TD.textSegments) {
+    let ht = 0, dp = 0, all = true;
+    for (const s of TD.textSegments(t)) {
+      const e = s.math ? TD.math.extent(TD.mathTex(s), !!s.display) : lineHD(String(s.s || '').replace(/\$/g, ''), 1);
+      if (!e) { all = false; break; }
+      ht = Math.max(ht, e.ht); dp = Math.max(dp, e.dp);
+    }
+    if (all) return { ht: ht * em, dp: dp * em };
+  }
   if (/\\(?:frac|dfrac|tfrac|sum|int|prod|sqrt|binom|over|begin|underbrace|overbrace|left|right|displaystyle)\b/.test(t)) return null;
-  // simple scripts at 70%: raised at least sup1 (0.413em), lowered sub1 (0.15em) or sub2 (0.247em) beside a superscript
+  // from the letters alone (where a formula can't be set): simple scripts at 70%, raised at least sup2 (0.363em) and
+  // lowered sub1 (0.15em), or sub2 (0.247em) beside a superscript
   if (/[\^_]/.test(t)) {
     const SCRIPT = /([_^])(\{(?:[^{}]|\{[^{}]*\})*\}|\\[A-Za-z]+|[^\s{}\\])/g, sup: string[] = [], sub: string[] = [];
     const base = t.replace(SCRIPT, (_m, k, s) => { (k === '^' ? sup : sub).push(s.replace(/^\{|\}$/g, '')); return ''; });
     if (/[\^_]/.test(base) || [...sup, ...sub].some((s) => /[\^_]/.test(s))) return null;
     const B = lineHD(base, em) || { ht: 0, dp: 0 }, S = (s: string) => lineHD('$' + s + '$', 0.7 * em) || { ht: 0.694 * 0.7 * em, dp: 0 };
     let { ht, dp } = B;
-    for (const s of sup) ht = Math.max(ht, 0.413 * em + S(s).ht);
+    for (const s of sup) ht = Math.max(ht, 0.363 * em + S(s).ht);
     for (const s of sub) dp = Math.max(dp, (sup.length ? 0.247 : 0.15) * em + S(s).dp);
     return { ht, dp };
   }
-  const p = t.replace(/\\(?:textbf|textit|textrm|textsf|texttt|emph|mathrm|mathbf|mathit|mathsf|text|bfseries|itshape|small|large|Large|footnotesize|scriptsize|tiny|huge)\b/g, '').replace(/\\[()]/g, '').replace(/[${}~]/g, '');
-  const greek = /\\[A-Za-z]+/.test(p), bare = p.replace(/\\[A-Za-z]+/g, '');
-  const ht = /[()[\]|/]/.test(bare) ? 0.75 : /[A-Z0-9bdfhkl!?'"`&%#@]/.test(bare) || /\\(?:[A-Z][a-z]+|beta|delta|zeta|theta|lambda|xi|phi|psi|ell|partial|infty|nabla)\b/.test(p) ? 0.694
-    : /[ijt]/.test(bare) ? 0.669 : /\S/.test(bare) || greek ? 0.431 : 0;
-  const dp = /[()[\]|/]/.test(bare) ? 0.25 : /[gjpqyQ,;]/.test(bare) || /\\(?:beta|gamma|zeta|eta|mu|xi|rho|phi|varphi|chi|psi)\b/.test(p) ? 0.194 : 0;
-  return { ht: ht * em, dp: dp * em };
+  const maths = /\$|\\[([]/.test(t), bold = /\\(?:textbf|mathbf|bfseries)(?![A-Za-z])/.test(t);
+  let p = t.replace(FONT_CMD, '').replace(/\\[()[\]]/g, '').replace(/(?<!\\)[${}]|~/g, '');
+  // (a formula's other commands: not known; a text's, \ss or \AE: a letter)
+  if (maths && [...p.matchAll(/\\([A-Za-z]+)/g)].some((m) => !GREEK[m[1]])) return null;
+  p = p.replace(/\\([A-Za-z]+)\s*/g, (_m, n) => GREEK[n] || (/^[A-Z]/.test(n) ? 'A' : 'x')).replace(/\\(?=[%$#&_{}])/g, '');
+  if (/\\(?:textit|emph|itshape)(?![A-Za-z])/.test(t) && /f/.test(p)) p += 'g'; // (an italic f goes below the line)
+  const of = (T: Heights) => T.find(([r]) => r.test(p))?.[1] ?? 0, ht = of(maths ? MATHS_HT : TEXT_HT);
+  // (cmbx10: its small letters and its capitals are a little taller)
+  return { ht: (bold ? (ht === 0.43056 ? 0.44444 : ht === 0.68333 ? 0.68611 : ht === 0.61508 ? 0.63492 : ht) : ht) * em, dp: of(maths ? MATHS_DP : TEXT_DP) * em };
 }
 TD.texLineHD = lineHD;
+// how far above its box's middle a text is drawn (px, y down: subtract from y) for its ink to be where TeX puts it: the
+// drawing is centred on its own box, TeX's node on the text's height (ht: its first line's, and the lines' skips) and its
+// last line's depth. A formula's baseline is where its drawing has it; words are drawn 0.285em below the middle
+TD.texLift = (text: string, st: any, ht: number, dp: number): number => {
+  const b = TD.textBox(text, st), n = String(text).split('\n').length;
+  return (/\$|\\\(|\\\[/.test(text) ? TD.textBase(text, st) : b.h / 2 + (0.285 + 0.6 * (n - 1)) * b.px) - b.h / 2 - (ht - dp) / 2;
+};
 // half the height TeX gives a node's text (b: its measured box; lines one under another, \baselineskip 1.2em):
 // the first line's height, the last one's depth and the skips between
 function halfH(t: string, b: any, em: number) {
@@ -76,23 +114,20 @@ function halfH(t: string, b: any, em: number) {
   const L = b.h / ls.length, fb = { ht: 0.55 * L, dp: 0.25 * L }, f = lineHD(ls[0], em) || fb, l = lineHD(ls[ls.length - 1], em) || fb;
   return (f.ht + 1.2 * em * (ls.length - 1) + l.dp) / 2;
 }
-// how far above its box's middle a text is drawn (px, y down: subtract from y). The drawing centres the text's
-// measured box, which suits a capital (height 0.694em, no depth); TeX centres the node box on the first line's
-// height and the last line's depth, so x-height letters, descenders and lines 1.2em apart sit elsewhere
-function lift(t: string, b: any, em: number) {
+// how far above its box's middle a text is drawn (px, y down: subtract from y)
+function lift(t: string, b: any, em: number, st: any = { size: em, font: 'default' }) {
   const ls = String(t || '').split('\n');
   if (!ls.some((l) => l.trim())) return 0;
   const n = ls.length, f = lineHD(ls[0], em), l = lineHD(ls[n - 1], em);
-  const ht = f ? f.ht : 0.694 * em, dp = l ? l.dp : 0;
-  return ((n - 1) * (1.2 * em - b.h / n) + dp - ht) / 2 + 0.347 * em;
+  return TD.texLift(t, st, (f ? f.ht : 0.694 * em) + (n - 1) * 1.2 * em, l ? l.dp : 0);
 }
 // where a label beside its edge goes, from the point on the edge (px, y down), (ux, uy) the side it goes to.
 // TikZ anchors it by a corner unless that side is within ~3° of an axis (tikz@auto@anchor: 0.05pt of a 1pt
 // vector), so a label of a sloping edge sits off the corner, not along the normal
-function besideAt(b: any, t: string, ux: number, uy: number, em: number, above: number) {
+function besideAt(b: any, t: string, ux: number, uy: number, em: number) {
   const sx = Math.abs(ux) > 0.05 ? Math.sign(ux) : 0, sy = Math.abs(uy) > 0.05 ? Math.sign(uy) : 0;
   const hw = (b.w - 2) / 2 + INNER, hh = halfH(t, b, em) + INNER;
-  return [sx * hw, sy * hh + (sy < 0 ? above : 0)];
+  return [sx * hw, sy * hh];
 }
 const needsAlign = (o: string[]) => !o.some((it) => /^(align|text width)$/.test(kv(it).k));
 function nextSemi(s: any, i: any) {
@@ -267,10 +302,12 @@ function write(M: any) {
 }
 
 // ---------------------------------------------------------------- options
-const TIPS: Record<string, any> = { stealth: 'stealth', "stealth'": 'stealth', latex: 'latex', "latex'": 'latex', to: 'to', '>': null, triangle: 'latex', 'triangle 45': 'latex' };
+const TIPS: Record<string, any> = { stealth: 'stealth', latex: 'latex', to: 'to', '>': null, triangle: 'latex', 'triangle 45': 'latex' };
 const tipName = (t: any) => {
-  t = unbrace(t).replace(/\[.*\]$/, '').trim().toLowerCase();
+  t = unbrace(t).replace(/\[.*\]$/, '').trim();
   if (t === '>') return '>';
+  if (CLASSIC_TIPS[t]) return CLASSIC_TIPS[t];
+  t = t.toLowerCase();
   return TIPS[t] !== undefined ? TIPS[t] : t ? 'stealth' : null;
 };
 // "->", "<->", "-Stealth", "-{Latex[round]}", "|->"
@@ -286,6 +323,15 @@ function baseStyle() {
   return { arrow: { s: null, e: null }, tip: 'to', shortenE: 0, shortenS: 0, lw: LW, color: null, dash: '', bend: null, out: null, in: null, loose: 1, loop: null, minDist: 0,
     auto: 0, swap: false, dir: null, pos: 0.5, nd: [1, 1], onGrid: false, initText: 'start', initWhere: 'left', initDist: INIT_DIST,
     stateFill: null, stateDraw: null, stateMin: STATE_MIN, textColor: null };
+}
+// What a picture says and a block leaves out of its drawing (a font, an opacity, a style of every node), listed while
+// `unread` draws it: the import reads a picture with any of it as shapes, which do hold it, instead of as the block.
+const SKIPPED: { list: string[] | null } = { list: null };
+const HARMLESS = /^(semithick|>=|initial|accepting|state|align|on grid|node distance|anchor|name|alias|as)$/;
+const passOver = (it: string, k: string) => { if (SKIPPED.list && !HARMLESS.test(k) && !/^[xy]=1cm$/.test(it.replace(/\s+/g, '')) && (/^every /.test(k) || !/\/\.(style|append style|code)$/.test(k))) SKIPPED.list.push(it); };
+function unread(src: any, draw: (src: any) => any): string[] {
+  SKIPPED.list = [];
+  try { const G = draw(src); return [...G.warnings, ...SKIPPED.list!]; } finally { SKIPPED.list = null; }
 }
 const WIDTHS: Record<string, any> = { 'ultra thin': 0.1, 'very thin': 0.2, thin: 0.4, semithick: 0.6, thick: 0.8, 'very thick': 1.2, 'ultra thick': 1.6 };
 const POS: Record<string, any> = { 'at start': 0, 'very near start': 0.125, 'near start': 0.25, midway: 0.5, 'near end': 0.75, 'very near end': 0.875, 'at end': 1 };
@@ -324,8 +370,8 @@ function applyOpts(S: any, list: any, unknown: any) {
     if (k === 'text' && v != null && TD.tikzColor) { const c = TD.tikzColor(unbrace(v)); if (c) { S.textColor = c; continue; } }
     const col = (k === 'draw' || k === 'color') && v != null ? v : v == null ? k : null;
     if (col && TD.tikzColor) { const c = TD.tikzColor(unbrace(col)); if (c) { S.color = c; continue; } }
-    if (/^(sloped|font|inner sep|outer sep|anchor|fill|text width|align|scale|transform shape|every .*|semithick|>=|initial|accepting|state|rounded corners|opacity|draw opacity|text opacity|double|double distance|align)$/.test(k) || /\/\.(style|append style|code)$/.test(k)) continue;
-    if (unknown) unknown.push(it);
+    if (/^(sloped|font|inner sep|outer sep|anchor|fill|text width|align|scale|transform shape|every .*|semithick|>=|initial|accepting|state|rounded corners|opacity|draw opacity|text opacity|double|double distance|align)$/.test(k) || /\/\.(style|append style|code)$/.test(k)) { passOver(it, k); continue; }
+    if (unknown) unknown.push(it); else passOver(it, k);
   }
   return S;
 }
@@ -348,8 +394,8 @@ function applyNodeOpts(S: any, list: any, unknown: any) {
     if (WIDTHS[k] != null && v == null) { S.lw = WIDTHS[k] * PT; continue; }
     if (k === 'line width' && v != null) { const w = cm(v); if (isFinite(w)) S.lw = w * PX; continue; }
     if (v == null && TD.tikzColor && TD.tikzColor(k)) { S.stateDraw = S.textColor = TD.tikzColor(k); continue; }
-    if (/^(font|inner sep|outer sep|align|text width|scale|on grid|node distance|anchor)$/.test(k)) continue;
-    if (unknown) unknown.push(it);
+    if (/^(font|inner sep|outer sep|align|text width|scale|on grid|node distance|anchor)$/.test(k)) { passOver(it, k); continue; }
+    if (unknown) unknown.push(it); else passOver(it, k);
   }
   return S;
 }
@@ -464,7 +510,7 @@ function build(src: any) {
       const line = polyline([p0, p1]);
       arrowed(line, { ...P0, arrow: { s: null, e: '>' }, color: P0.color }, paths, tips, 'init:' + n.name);
       if (S.initText) {
-        const t = shown(S.initText), b = TD.textBox(t, TEXT), d = INNER + Math.abs(ux) * ((b.w - 2) / 2) + Math.abs(uy) * halfH(t, b, EM) - Math.max(0, -uy) * ABOVE;
+        const t = shown(S.initText), b = TD.textBox(t, TEXT), d = INNER + Math.abs(ux) * ((b.w - 2) / 2) + Math.abs(uy) * halfH(t, b, EM);
         texts.push({ t, x: p0[0] + ux * d, y: p0[1] + uy * d - lift(t, b, EM), b });
       }
     }
@@ -499,7 +545,7 @@ function build(src: any) {
       for (let k = 0; k <= 48; k++) pts.push(bezAt(bez, k / 48));
     }
     const P = polyline(pts);
-    arrowed(P, G, paths, tips, idx);
+    arrowed(P, G, paths, tips, idx, bez);
     // the label: on the path at pos, beside it (auto) or by its anchor
     let label = null;
     if ((e as any).t) {
@@ -516,7 +562,7 @@ function build(src: any) {
         // left of the direction of travel (y down on screen)
         ux = (tan[1] / tl) * side; uy = (-tan[0] / tl) * side;
       }
-      const [dx, dy] = T.dir || T.auto ? besideAt(b, t, ux, uy, EM, ABOVE) : [0, 0];
+      const [dx, dy] = T.dir || T.auto ? besideAt(b, t, ux, uy, EM) : [0, 0];
       label = { t, x: p[0] + dx, y: p[1] + dy - lift(t, b, EM), b, color: T.textColor || T.color };
       texts.push(label);
     }
@@ -525,8 +571,9 @@ function build(src: any) {
   // bounding box
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const ext = (a: any, b: any, c: any, d: any) => { x1 = Math.min(x1, a); y1 = Math.min(y1, b); x2 = Math.max(x2, c); y2 = Math.max(y2, d); };
+  for (const p of paths) for (const [x, y] of p.pts || []) ext(x - p.sw / 2, y - p.sw / 2, x + p.sw / 2, y + p.sw / 2); // (a curve's own points)
   for (const p of paths) for (const m of p.d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)) { const x = +m[1], y = +m[2], h = p.sw / 2; ext(x - h, y - h, x + h, y + h); }
-  for (const p of tips) for (const m of p.d.matchAll(/[MLQ](-?[\d.]+),(-?[\d.]+)/g)) ext(+m[1], +m[2], +m[1], +m[2]);
+  for (const p of tips) for (const m of p.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)) ext(+m[1], +m[2], +m[1], +m[2]);
   for (const c of circles) { const h = c.r + c.sw / 2; ext(c.x - h, c.y - h, c.x + h, c.y + h); }
   for (const t of texts) ext(t.x - t.b.w / 2, t.y - t.b.h / 2, t.x + t.b.w / 2, t.y + t.b.h / 2);
   for (const n of nodes.values()) ext(n.x, n.y, n.x, n.y);
@@ -542,12 +589,25 @@ const bezTan = (b: any, t: any) => { const m = 1 - t; return [0, 1].map((k) => 3
 function tipSize(kind: any, lw: any) {
   if (kind === 'to') return { len: 1.6 * PT + 2.2 * lw, inset: 0, w: 1.6 * PT + 2.2 * lw };
   if (kind === 'latex') { const l = 3 * PT + 4.5 * lw; return { len: l, inset: 0, w: 0.75 * l }; }
+  if (isClassic(kind)) { const T = classicTip(kind, lw); return { len: T.len, inset: T.len - T.back, w: 2 * T.half }; }
   const l = 3 * PT + 4.5 * lw; return { len: l, inset: 0.325 * l, w: 0.75 * l }; // Stealth
 }
-function arrowed(P: any, G: any, paths: any, tips: any, edge: any) {
+// (bez: its Bezier, when it is one. pgf moves a curve's end straight back towards its control point, for a tip or a
+// shorten, and leaves the control points; a tip points along the curve's end)
+function arrowed(P: any, G: any, paths: any, tips: any, edge: any, bez: any = null) {
   const L = P.len, kindOf = (k: any) => (k === '>' ? G.tip : k);
   let s0 = G.shortenS, s1 = L - G.shortenE;
   const heads = [];
+  if (bez) {
+    const q = bez.map((p: any) => p.slice());
+    for (const [i, j, k, short] of [[0, 1, G.arrow.s, G.shortenS], [3, 2, G.arrow.e, G.shortenE]]) {
+      const E = bez[i], C = Math.hypot(E[0] - bez[j][0], E[1] - bez[j][1]) > 1e-9 ? bez[j] : bez[3 - i], l = Math.hypot(E[0] - C[0], E[1] - C[1]) || 1, ux = (E[0] - C[0]) / l, uy = (E[1] - C[1]) / l;
+      let back = short;
+      if (k) { const kind = kindOf(k) || 'to', z = tipSize(kind, G.lw); heads.push({ kind, z, x: E[0] - ux * short, y: E[1] - uy * short, ux, uy }); back += kind === 'to' ? G.lw / 2 : z.len - z.inset; }
+      q[i] = [E[0] - ux * back, E[1] - uy * back];
+    }
+    paths.push({ d: `M${r2(q[0][0])},${r2(q[0][1])}C${q.slice(1).map((p: any) => `${r2(p[0])},${r2(p[1])}`).join(' ')}`, sw: G.lw, dash: G.dash, color: G.color, edge, pts: P.pts });
+  } else {
   for (const [end, k] of [['s', G.arrow.s], ['e', G.arrow.e]]) {
     if (!k) continue;
     const kind = kindOf(k) || 'to', z = tipSize(kind, G.lw);
@@ -560,9 +620,13 @@ function arrowed(P: any, G: any, paths: any, tips: any, edge: any) {
     if (end === 'e') s1 = tipAt - cutBy; else s0 = tipAt + cutBy;
   }
   if (s1 > s0) paths.push({ d: ptsD(cut(P, s0, s1)), sw: G.lw, dash: G.dash, color: G.color, edge });
+  }
   for (const h of heads) {
     const { x, y, ux, uy, z } = h, nx = -uy, ny = ux, bx = x - ux * z.len, by = y - uy * z.len, w = z.w / 2;
-    if (h.kind === 'to') {
+    if (isClassic(h.kind)) {
+      const T = classicTip(h.kind, G.lw);
+      tips.push({ d: T.path((a, b) => `${r2(x - ux * a + nx * b)},${r2(y - uy * a + ny * b)}`), color: G.color, ...(T.open ? { stroke: true, sw: T.stroke } : T.stroke ? { edge: T.stroke } : {}) });
+    } else if (h.kind === 'to') {
       const cx = x - ux * z.len * 0.35, cy = y - uy * z.len * 0.35;
       tips.push({ d: `M${r2(bx + nx * w)},${r2(by + ny * w)}Q${r2(cx + nx * w * 0.2)},${r2(cy + ny * w * 0.2)} ${r2(x)},${r2(y)}Q${r2(cx - nx * w * 0.2)},${r2(cy - ny * w * 0.2)} ${r2(bx - nx * w)},${r2(by - ny * w)}`, stroke: true, sw: G.lw, color: G.color });
     } else if (h.kind === 'latex') {
@@ -712,7 +776,7 @@ function draw(s: any, ctx: any) {
   }
   for (const t of Lo.tips) {
     out += t.stroke ? `<path d="${t.d}" fill="none" stroke="${col(t.color)}" stroke-width="${r2(t.sw)}" stroke-linecap="round" stroke-linejoin="round"/>`
-      : `<path d="${t.d}" fill="${col(t.color)}" stroke="none"/>`;
+      : `<path d="${t.d}" fill="${col(t.color)}" ${t.edge ? `stroke="${col(t.color)}" stroke-width="${r2(t.edge)}" stroke-linejoin="round"` : 'stroke="none"'}/>`;
   }
   for (const t of Lo.texts) out += TD.textSvg(t.t, TEXT, t.color || s.color || '#000000', t.x, t.y, ctx);
   const bb = Lo.bb;
@@ -797,7 +861,7 @@ function fan(bundle: any[], a: string, last?: any) {
     if (t) e.o.unshift(`bend ${t > 0 ? 'left' : 'right'}${Math.abs(t) !== 30 ? `=${Math.abs(t)}` : ''}`);
   });
 }
-TD.fsm = { parse, write, layout, fan, lines, isMultiline, draw, along, kv, opts, unbrace, fullCode, shown, num, autoLayout, isInitial, isAccepting, applyNodeOpts, baseStyle, DIRS, LOOPS, TEXT, libsOf };
+TD.fsm = { unread: (src: any) => unread(src, build), parse, write, layout, fan, lines, isMultiline, draw, along, kv, opts, unbrace, fullCode, shown, num, autoLayout, isInitial, isAccepting, applyNodeOpts, baseStyle, DIRS, LOOPS, TEXT, libsOf };
 // Application integration belongs to the block, alongside its model and panel.
 TD.blocks.register("automata", {
   menu: { order: 9, group: 'computing', label: "Automaton", title: "State machine (TikZ automata)", icon: "<svg viewBox=\"0 0 32 24\"><circle cx=\"9\" cy=\"14\" r=\"4.5\"/><circle cx=\"24\" cy=\"14\" r=\"4.5\" class=\"a1\"/><circle cx=\"24\" cy=\"14\" r=\"2.6\"/><path d=\"M13.5 14h6M17.5 12l2 2-2 2\"/><path d=\"M1 14h3.5M2.8 12.2l1.8 1.8-1.8 1.8\"/><path d=\"M7.4 9.8C5.5 3.5 12.5 3.5 10.6 9.8\"/></svg>" },
@@ -807,4 +871,4 @@ TD.blocks.register("automata", {
 });
 export { layout, libsOf, fullCode };
 // shared with the Graph block (src/domain/graph.ts)
-export { fan, fanAngles, lines, isMultiline, halfH, lift, besideAt, close, split, opts, kv, unbrace, stripComments, shown, skip, nextSemi, cm, coord, num, applyOpts, baseStyle, polyline, along, cut, ptsD, unit, bezAt, bezTan, arrowed, tipSize, DIRS, LOOPS, TEXT, WIDTHS, POS };
+export { fan, fanAngles, lines, isMultiline, halfH, lift, besideAt, close, split, opts, kv, unbrace, stripComments, shown, skip, nextSemi, cm, coord, num, applyOpts, baseStyle, polyline, along, cut, ptsD, unit, bezAt, bezTan, arrowed, tipSize, passOver, unread, DIRS, LOOPS, TEXT, WIDTHS, POS };

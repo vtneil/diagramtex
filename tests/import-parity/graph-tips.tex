@@ -1,0 +1,6 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows,graphs}
+\begin{tikzpicture}[>=latex', thick]
+\graph[nodes={draw,circle}, grow right=2cm] { a -> b ->[bend left] c };
+\end{tikzpicture}

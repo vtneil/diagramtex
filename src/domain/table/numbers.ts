@@ -3,6 +3,7 @@
 // marker) and drawn the same way on screen. Rounding happens here, not in siunitx, so the preview and the PDF
 // show the same digits whatever siunitx version compiles them.
 import type { TNum } from './model';
+import { longUnits } from '../si-units';
 
 export interface Num {
   neg: boolean;
@@ -304,7 +305,7 @@ const UNIT: Record<string, string> = {
 };
 /** A unit for the preview: \kilo\gram\per\metre\squared → kg/m², m.s^{-1} → m·s⁻¹ (as TeX maths text). */
 export function unitTex(u: string) {
-  const s = String(u || '').trim();
+  const s = longUnits(String(u || '').trim());
   if (!s) return '';
   if (!s.includes('\\')) {
     // literal: . and ~ are products, ^ powers

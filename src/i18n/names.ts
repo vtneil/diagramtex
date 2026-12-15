@@ -13,6 +13,8 @@ const DASH: Names = {
 };
 const TIP: Names = {
   none: () => t('tip.none', 'None'), to: () => t('tip.to', 'To (open)'),
+  stealthc: () => t('tip.stealthc', 'Stealth, small'), latexc: () => t('tip.latexc', 'Latex, small'), toc: () => t('tip.toc', 'To, small'),
+  stealthp: () => t('tip.stealthp', 'Stealth, curved'), latexp: () => t('tip.latexp', 'Latex, curved'),
   stealthr: () => t('tip.stealthr', 'Stealth, reversed'), latexr: () => t('tip.latexr', 'Latex, reversed'), tor: () => t('tip.tor', 'To, reversed'),
   stealth2: () => t('tip.stealth2', 'Double stealth'), latex2: () => t('tip.latex2', 'Double latex'), to2: () => t('tip.to2', 'Double to'),
   harpoon: () => t('tip.harpoon', 'Harpoon (left)'), harpoonr: () => t('tip.harpoonr', 'Harpoon (right)'),

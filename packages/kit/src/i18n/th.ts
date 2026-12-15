@@ -22,6 +22,8 @@ export const thai: Record<string, string> = {
   "kit.tx.noneText": "ว่าง · $math$",
   "ui.colour": "สี",
   "color.none": "ไม่มีสี",
+  "color.palette": "ชุดสี",
+  "color.own": "สีสำเร็จรูป",
   "color.presets": "สีสำเร็จรูป",
   "color.editDone": "เสร็จสิ้น (คลิกช่องสีเพื่อแทนที่)",
   "color.editPresets": "เปลี่ยนสีที่ตั้งไว้",

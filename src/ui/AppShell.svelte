@@ -381,6 +381,14 @@
           <Button id="zoomFit" title={t("ui.zoom.to.fit.the.whole.drawing", "Zoom to fit the whole drawing", {}, $locale)}>{t("ui.fit", "Fit", {}, $locale)}</Button>
           <Button id="zoomFitW" title={t("ui.zoom.to.fit.the.width.from.the.top", "Fit to width", {}, $locale)}>{t("ui.fit.width", "Fit Width", {}, $locale)}</Button>
         </div>
+        <!-- a drawing that builds up over a slide's steps: one step, or all of them -->
+        <span class="vb-sep" id="stepSep" aria-hidden="true" hidden></span>
+        <div class="zoom" id="stepBar" role="group" aria-label={t("step.title", "Slide Steps", {}, $locale)} hidden>
+          <span class="vb-lab">{t("step.bar", "step", {}, $locale)}</span>
+          <Button id="stepPrev" title={t("step.prev", "Previous step", {}, $locale)}>‹</Button>
+          <Button id="stepVal" title={t("step.showAll", "Show every step", {}, $locale)}></Button>
+          <Button id="stepNext" title={t("step.next", "Next step", {}, $locale)}>›</Button>
+        </div>
       </div>
       <div id="hint" hidden></div>
       <div id="emptyHint" hidden>
@@ -430,6 +438,7 @@
         <Select id="tikzScope" title={t("ui.what.the.code.holds", "What the code holds", {}, $locale)} aria-label={t("ui.code.for", "Code for", {}, $locale)} options={[{ value: 'pic', label: t("ui.tikz.picture", "TikZ picture", {}, $locale) }, { value: 'standalone', label: t("ui.standalone.document", "Standalone document", {}, $locale) }, { value: 'doc', label: t("ui.whole.document", "Whole document", {}, $locale) }]} />
         <Select id="tikzEngine" title={t("ui.latex.engine.title", "LaTeX engine: XeLaTeX for system fonts and Thai", {}, $locale)} aria-label={t("ui.latex.engine", "LaTeX engine", {}, $locale)} options={[{ value: 'pdflatex', label: 'pdfLaTeX' }, { value: 'xelatex', label: 'XeLaTeX' }]} />
         <span id="tikzSelWrap"><Checkbox id="tikzSelOnly">{t("ui.selection.only.variant1", " Selection only", {}, $locale).trim()}</Checkbox></span>
+        <span id="tikzStepsWrap" hidden><Checkbox id="tikzSteps" checked title={t("tikz.steps.title", "Show shapes step by step with Beamer’s \\visible; off: everything at once", {}, $locale)}>{t("tikz.steps", "Slide steps", {}, $locale)}</Checkbox></span>
         <Spacer />
         <Button id="tikzCompile" title={t("ui.compile.title", "Compile with pdfLaTeX in the browser", {}, $locale)}>{t("ui.compile", "Compile", {}, $locale)}</Button>
         <Button id="tikzDownload" title={t("ui.the.latex.alone", "The LaTeX alone", {}, $locale)}>{t("ui.download.tex", "Download .tex", {}, $locale)}</Button>

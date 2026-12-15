@@ -8,6 +8,9 @@
   const near = (a, b, msg, eps = 0.05) => T.ok(Math.abs(a - b) < eps, `${msg}: ${a} vs ${b}`);
   const texts = (L) => L.items.filter((x) => x.k === 'text');
   const textAt = (L, t) => texts(L).find((x) => x.text === t);
+  // (a number's node is centred (ht − dp)/2 over its baseline, 3.47pt with a % and 3.22pt without, its drawn text 2.85pt:
+  // the text is that much lower; a capital is centred 3.42pt over it)
+  const LOW = 0.62, FIGURES = 0.37, CAPITAL = 0.57;
   // (a text's measured width has 2px of slack round the glyphs: TeX's width is without it)
 
   T.test('import pgf-pie: a \\pie is a Pie chart with pgf-pie\'s options, its slices, numbers and labels where pdflatex puts them', () => {
@@ -21,7 +24,7 @@
     // pgf's arc pieces' handles and half the thick line: the bounding box's left, bottom and right
     near(L.bb[0], -64.231, 'left'); near(L.bb[1], -64.231, 'bottom'); near(L.bb[2], 57.305, 'right');
     const n = textAt(L, '30\\%');
-    near(n.x, 17.82, 'the number inside (x)'); near(n.y, 24.52, 'the number inside (y)');
+    near(n.x, 17.82, 'the number inside (x)'); near(n.y + LOW, 24.52, 'the number inside (y)');
     // the label hangs by its south west corner off the empty node on the rim: its text starts at 37.51pt
     const a = textAt(L, 'A'), w = (TD.textBox('A', { size: 'normalsize' }).w - 2) * TD.PT_PER_PX;
     near(a.x - w / 2, 37.51, 'label A\'s left', 0.1);
@@ -32,13 +35,13 @@
     const sh = shapesOf(doc('\\pie[text=legend, rotate=30, explode={0.2,0}]{25/A, 35/B, 40/C}'));
     T.eq(kept(sh), [], 'nothing kept');
     const p = sh.find((s) => s.type === 'pie'), L = TD.pgfPie.layout(p);
-    near(textAt(L, '25\\%').x, 14.327, 'the exploded slice\'s number (x)'); near(textAt(L, '25\\%').y, 53.468, '(y)');
+    near(textAt(L, '25\\%').x, 14.327, 'the exploded slice\'s number (x)'); near(textAt(L, '25\\%').y + LOW, 53.468, '(y)');
     const boxes = L.items.filter((x) => x.k === 'box');
     T.eq(boxes.length, 3, 'a box per slice');
     boxes.forEach((b, k) => { near(b.x, 116.478, 'box ' + k + ' x', 0.1); near(b.y, [22.355, 8.129, -6.098][k], 'box ' + k + ' y', 0.1); });
     const a = textAt(L, 'A'), w = (TD.textBox('A', { size: 'normalsize' }).w - 2) * TD.PT_PER_PX;
     near(a.x - w / 2, 127.494 - 3.75, 'legend label A\'s left', 0.1);
-    near(a.y, 22.355, 'beside its box');
+    near(a.y + CAPITAL, 22.355, 'beside its box');
     T.ok(!textAt(L, 'B') || textAt(L, 'B').x > 120, 'no labels on the rim');
   });
 
@@ -47,7 +50,7 @@
     T.eq(kept(sh), [], 'nothing kept');
     const L = TD.pgfPie.layout(sh.find((s) => s.type === 'pie'));
     // no % (the sum is not 100); each slice a third of the turn, its radius √value
-    [['10', 17.071, 29.568], ['20', -48.284, 0.002], ['40', 34.138, -59.139]].forEach(([t, x, y]) => { const n = textAt(L, t); T.ok(n, t); near(n.x, x, t + ' x'); near(n.y, y, t + ' y'); });
+    [['10', 17.071, 29.568], ['20', -48.284, 0.002], ['40', 34.138, -59.139]].forEach(([t, x, y]) => { const n = textAt(L, t); T.ok(n, t); near(n.x, x, t + ' x'); near(n.y + FIGURES, y, t + ' y'); });
     near(L.bb[2], 85.756, 'right');
   });
 

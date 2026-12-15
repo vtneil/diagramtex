@@ -65,15 +65,18 @@ import { runtime as TD } from '../runtime';
       g.line(X(right), 0, X(bx), 0);
       if (neg) g.line(X(0.9 * right), 0, X(bx), 0.3 * up);
       g.width(1).rect(X(-bx), -up, X(bx), up);
-      if (label) g.text(X(0), 0, label, FS);
+      // $\ge 1$ and $=1$ are set as maths: a relation .778em wide, then its space, then the 1
+      if (label.length === 2) g.text(X(-0.1367), 0, label[0], FS).text(X(0.1856), 0, label[1], FS);
+      else if (label) g.text(X(0), 0, label, FS);
     };
     return { pins, draw };
   }
 
-  // American not/buffer and the Schmitt triggers: width 1, height .8 (bipoles/not port), circle .15;
+  // American not/buffer and the Schmitt triggers: width and height 1 (what bipoles/not port holds in a document, as
+  // measured with 1.8.7), circle .15;
   // the triangle spans .7 × left .. .7 × right, centre anchor at the middle.
   function triangle(neg: any, schmitt: any) {
-    const right = 0.5 * RLEN, up = 0.4 * RLEN, cw = 0.15 * right, tip = neg ? 0.7 * right - cw : 0.7 * right;
+    const right = 0.5 * RLEN, up = 0.5 * RLEN, cw = 0.15 * right, tip = neg ? 0.7 * right - cw : 0.7 * right;
     const pins = { in: [-right, 0], out: [right, 0] };
     const draw = (g: any) => {
       g.width(THIN).line(-right, 0, -0.7 * right, 0).line(right, 0, 0.7 * right, 0);
@@ -132,7 +135,7 @@ import { runtime as TD } from '../runtime';
   // All are .7 × Rlen squares (0.98 cm); s = half side (\pgf@circ@res@step). Box at bipole thickness,
   // inner symbols at the wire width.
   const W = 0.98, S = W / 2; // .7 × Rlen
-  const box = (g: any) => g.width(1).rect(-S, -S, S, S).width(THIN);
+  const box = (g: any) => g.width(1).rect(-S, -S, S, S).width(THIN).upright();
   // one sine period across ±.5s, amplitude .25s, at y = ys·s; crossed with a short slash
   const sine = (g: any, ys: any, crossed: any) => {
     g.curve((t: any) => [(t - 0.5) * S, ys * S + 0.25 * S * Math.sin(2 * Math.PI * t)]);
@@ -182,7 +185,7 @@ import { runtime as TD } from '../runtime';
   B('gen', 'ngenerator', 'Generic Generator', 'ngenerator', (g: any) => { box(g); sine(g, 0.5, false); }, null, 'generator generic signal sine');
 
   // signal & DSP
-  const conv = (a: any, b: any) => (g: any) => { box(g); split(g); g.text(-0.45 * S, 0.45 * S, a, FS).text(0.45 * S, -0.45 * S, b, FS); };
+  const conv = (a: any, b: any) => (g: any, swap: any) => { box(g); split(g); g.text(-0.45 * S, 0.45 * S, swap ? b : a, FS).text(0.45 * S, -0.45 * S, swap ? a : b, FS); };
   B('dsp', 'adc', 'A/D Converter', 'adc', conv('A', 'D'), null, 'adc analog digital converter');
   B('dsp', 'dac', 'D/A Converter', 'dac', conv('D', 'A'), null, 'dac digital analog converter');
   B('dsp', 'dsp', 'DSP', 'dsp', (g: any) => { box(g); g.text(0, 0, 'DSP', FS); }, null, 'dsp digital signal processor');
@@ -221,7 +224,7 @@ import { runtime as TD } from '../runtime';
   B('dsp', 'register', 'Register', 'register', (g: any) => { box(g); g.line(-S, 0.7 * S, -0.6 * S, 0.5 * S, -S, 0.3 * S); }, { clk: [-S, 0.5 * S] }, 'register clock latch');
   // detector: a thin axis plus the empty diode (bipoles/diode .4 × .5) scaled by 2up / Rlen / .8
   B('dsp', 'detector', 'Detector', 'detector', (g: any) => {
-    box(g);
+    g.width(1).rect(-S, -S, S, S); // (its diode turns with the path)
     g.width(0.4).line(-0.75 * S, 0, 0.75 * S, 0);
     const k = (2 * S) / RLEN / 0.8, dx = 0.2 * RLEN * k, dy = 0.25 * RLEN * k;
     g.width(0.8).poly(-dx, dy, dx, 0, -dx, -dy).line(dx, -dy, dx, dy);
@@ -241,7 +244,7 @@ import { runtime as TD } from '../runtime';
     box(g); g.width(0.6).line(-0.55 * S, -0.4 * S, 0, -0.4 * S, 0, 0.4 * S, 0.55 * S, 0.4 * S);
   }, null, 'comparison comparator all or nothing step');
   B('dsp', 'fiber', 'Optical fibre', 'fiber', (g: any) => {
-    box(g);
+    g.width(1).rect(-S, -S, S, S).width(THIN);
     for (const x of [-0.2, 0, 0.2]) g.circle(x * S, 0.4 * S, 0.4 * S);
     g.line(-S, 0, S, 0);
   }, null, 'optical fiber fibre');
@@ -259,10 +262,10 @@ import { runtime as TD } from '../runtime';
     side(S, outK, 'out', three && outK === 'ac');
     return p;
   };
-  const C = (key: any, name: any, tikz: any, up: any, down: any, pins: any, kw: any) => B('power', key, name, tikz, (g: any) => { box(g); split(g); up(g); down(g); }, pins, kw);
-  const dcU = (g: any) => dc(g, -0.5, 0.5), dcD = (g: any) => dc(g, 0.5, -0.5);
-  const acU = (g: any) => ac(g, -0.45, 0.5), acD = (g: any) => ac(g, 0.45, -0.5);
-  const tacU = (g: any) => tac(g, -0.45, 0.5), tacD = (g: any) => tac(g, 0.45, -0.5);
+  // (the input's half is the upper left one, but the lower right on a path that runs back or up: swap)
+  const C = (key: any, name: any, tikz: any, up: any, down: any, pins: any, kw: any) => B('power', key, name, tikz, (g: any, swap: any) => { box(g); split(g); up(g, swap); down(g, !swap); }, pins, kw);
+  const half = (f: any, x: any) => (g: any, low: any) => (low ? f(g, x, -0.5) : f(g, -x, 0.5));
+  const dcU = half(dc, 0.5), dcD = dcU, acU = half(ac, 0.45), acD = acU, tacU = half(tac, 0.45), tacD = tacU;
   C('dcdc', 'DC/DC converter', 'sdcdc', dcU, dcD, io('dc', 'dc'), 'dc dc converter power');
   C('acdc', 'AC/DC converter', 'sacdc', acU, dcD, io('ac', 'dc'), 'ac dc converter rectifier power');
   C('dcac', 'DC/AC converter', 'sdcac', dcU, acD, io('dc', 'ac'), 'dc ac converter inverter power');

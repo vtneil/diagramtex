@@ -56,6 +56,8 @@ const TREES = ['tikz.sty', 'pgf.revision.tex', 'pgfplots.sty', 'pgfplots.revisio
   'caption.sty', 'subcaption.sty', 'float.sty', 'hyperref.sty', 'url.sty', 'microtype.sty', 'lmodern.sty', 'fontenc.sty', 'textcomp.sty',
   'times.sty', 'bm.sty', 'newtxtext.sty', 'newpxtext.sty', 'newtxmath.sty', 'newpxmath.sty', 'newtxsf.sty', 'tgheros.sty',
   // what labels' maths may need (TD.lint.mathNeeds: the commands the maths engines draw)
+  // Beamer: the LaTeX window's slide (TD.toTikz steps 'beamer'), its \visible steps compiled as Beamer compiles them
+  'beamer.cls', 'translator.sty',
   'mhchem.sty', 'nicefrac.sty', 'xfrac.sty', 'tensor.sty', 'slashed.sty', 'centernot.sty', 'upgreek.sty', 'euscript.sty',
   // every package an export loads by itself for a command it uses (src/domain/package-commands.ts: TD.lint.mathNeeds)
   ...PACKAGE_COMMANDS.map(([pkg]) => pkg + '.sty')];
@@ -78,6 +80,16 @@ const EXTRA = String.raw`\documentclass{article}
 \begin{circuitikz}\draw (0,0) to[R] (2,0);\end{circuitikz}
 \begin{tikzcd} A \arrow[r] & B \end{tikzcd}
 \chemfig{A-B} \begin{tcolorbox}x\end{tcolorbox}
+\end{document}
+`;
+// A Beamer slide as the app writes it (src/domain/steps.ts): what the class and its default theme open
+const BEAMER = String.raw`\documentclass[aspectratio=169]{beamer}
+\usepackage{tikz}
+\begin{document}
+\begin{frame}[fragile]{Steps}
+\begin{tikzpicture}\visible<2->{\draw (0,0) -- (1,1);}\begin{visibleenv}<3>\node {$x^2$ \textbf{b} \textit{i}};\end{visibleenv}\end{tikzpicture}
+\pause $\alpha$ \alert{a} \structure{s}
+\end{frame}
 \end{document}
 `;
 // Fonts the documents' text and maths use, as Type 1 (fonts/type1/…) with their metrics (fonts/tfm/…).
@@ -199,9 +211,9 @@ ${use}
 \end{document}
 ` }));
 // the documents the app writes for XeLaTeX mark where Thai lines may break (thaiBreaks)
-const docsFor = (engine) => [{ name: 'extra-packages', src: EXTRA, files: {} }, ...fontDocs(engine), ...symbolDocs(), ...corpus, ...packageDocs()] // (those that must compile first)
+const docsFor = (engine) => [{ name: 'extra-packages', src: EXTRA, files: {} }, { name: 'extra-beamer', src: BEAMER, files: {} }, ...fontDocs(engine), ...symbolDocs(), ...corpus, ...packageDocs()] // (those that must compile first)
   .map((d) => engine === 'xetex' ? { ...d, src: thaiBreaks(d.src) } : d);
-const must = (name) => name === 'extra-packages' || name.startsWith('fonts-') || name.startsWith('symbols-');
+const must = (name) => name === 'extra-packages' || name === 'extra-beamer' || name.startsWith('fonts-') || name.startsWith('symbols-');
 
 // ---- a local server: the engines, the page that drives them, and TeX Live through kpsewhich (the engines' own
 // protocol: GET texlive/<pdftex|xetex>/<kpathsea format>/<name>, the file's name in a fileid header, 301 when there is none)

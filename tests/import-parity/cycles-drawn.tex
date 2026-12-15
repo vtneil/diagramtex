@@ -1,0 +1,17 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\path[draw] (0,0) -- (2,1); \path[draw,thick] (0,1) rectangle (1,2); \path[draw] (3,0) circle (.5); \path[draw, blue] (4,0) -- (5,1);
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\draw[fill=yellow] (0,0) .. controls (0,1) and (1,2) .. (2,2) .. controls (3,1) and (1,0) .. cycle; \draw (4,0) -- (5,1) to[bend left] cycle; \draw (6,0) -- (7,1) -| cycle; \draw (8,0) -- (9,1) |- cycle;
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\draw (0,0) rectangle (2,0); \draw[thick] (3,0) rectangle (3,1);
+\end{scope}
+\begin{scope}[yshift=-10cm]
+\node[draw] (a) {a}; \path[->] (a) edge[loop above=60] node {x} (); \path (a) edge[loop right=2] node {y} (a);
+\end{scope}
+\end{tikzpicture}

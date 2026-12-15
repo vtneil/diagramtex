@@ -1,0 +1,17 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\begin{scope}[scale=2] \node[draw] (a) at (0,0) {A}; \node[draw, right=of a] (b) {B}; \node[draw, below=5mm of b] (c) {C}; \node[above right=2mm and 4mm of c] (d) {D}; \draw (a) -- (b) -- (c) -- (d) -- (a); \end{scope} \draw (a) -- (c);
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\begin{scope}[rotate=40] \node[draw] (a) at (0,0) {A}; \node[draw, right=of a] (b) {B}; \node[draw, below of=b] (c) {C}; \node[draw, above right=1 and 0.5 of a, circle] (d) {D}; \draw (a) -- (b) -- (c) (d) -- (a); \node[above right=2mm and 1mm] at (0,2) {far}; \end{scope}
+\end{scope}
+\begin{scope}[yshift=-15cm]
+\begin{scope}[x=2cm, y=5mm, xscale=1.5] \node[draw] (a) at (0,0) {A}; \node[draw, right=1 of a] (b) {B}; \node[draw, below=2 of a] (c) {C}; \draw (a) -- (b) (a) -- (c); \end{scope}
+\end{scope}
+\begin{scope}[yshift=-20cm, node distance=1cm and 2cm]
+\node[draw] (a) at (0,0) {A}; \node[draw, above right=1cm of a] (b) {B}; \node[draw, below right=1cm and 2cm of a] (c) {C}; \node[draw, node distance=2cm, below left=of a] (d) {D}; \node[draw, above left=15mm] (e) at (0,0) {E}; \node[draw, below right=1 of c, on grid] (f) {F}; \node[draw, below of=a, anchor=west] {G}; \draw (a) -- (b) (a) -- (c) (a) -- (d) (a) -- (e);
+\end{scope}
+\end{tikzpicture}

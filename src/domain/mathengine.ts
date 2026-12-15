@@ -280,6 +280,22 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
     if (result.error && opts.throwOnError) throw new Error(result.error);
     return markup(engine, result, prepared, display);
   }
+  // how tall and deep a formula is, in em, as TeX sets it: KaTeX works it out from the fonts and writes it in the strut
+  // of each part of the line. null when it can't be read (a command neither it nor the document has)
+  const extents = new Map<string, { ht: number; dp: number } | null>();
+  function extent(tex: any, display = false): { ht: number; dp: number } | null {
+    if (!lib('katex')) return null;
+    const source = String(tex), key = resultKey('katex', source, display), had = extents.get(key);
+    if (had !== undefined) return had;
+    const kept = queue.cached(key), M = macros('katex');
+    const r: { html: string; error?: string } = kept || compileResult({ engine: 'katex', tex: docPrelude + rewriteMath(ownAccents('katex', ownText(colors(source))), ownMacro), display, macros: M, ...(font !== 'cm' && !locked('katex') ? { font } : {}) });
+    let ht = 0, dp = 0, found = false;
+    for (const m of r.error ? [] : r.html.matchAll(/class="(?:katex-)?strut" style="height:([\d.]+)em;(?:vertical-align:(-?[\d.]+)em;)?"/g)) { const d = -(m[2] || 0); found = true; ht = Math.max(ht, +m[1] - d); dp = Math.max(dp, d); }
+    const out = found ? { ht, dp } : null;
+    if (extents.size > 4000) extents.clear();
+    extents.set(key, out);
+    return out;
+  }
   function preview<T>(draw: () => T, defer = false): T {
     if (!previewDepth) syncSpent = 0; // each outermost draw has its own budget
     previewDepth++; if (defer) deferDepth++;
@@ -392,7 +408,7 @@ import { installKatexFont, katexFontCss } from './katex-font-install';
 
   TD.xcolorExpr = xcolorExpr;
   TD.math = {
-    render, set, exportStyle, forXml, ENGINES, preview, synchronous, isPending, cleanPreview, pendingIds, liveMarkup,
+    render, extent, set, exportStyle, forXml, ENGINES, preview, synchronous, isPending, cleanPreview, pendingIds, liveMarkup,
     get previewing() { return previewDepth > 0; },
     get finalizing() { return finalDepth > 0; },
     get pending() { return queue.pending + viewWork.size; },

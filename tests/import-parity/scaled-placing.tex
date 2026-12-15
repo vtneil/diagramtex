@@ -1,0 +1,18 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm, node distance=2.5cm, scale=0.6, every node/.style={scale=0.6}]
+\node[draw, circle] (A) {a}; \node[draw, circle] (B) [above of=A] {b}; \node[draw, circle] (C) [right of=B, label=$s$] {c}; \draw (A) -- (B) -- (C);
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\node[draw] (A) {a}; \node[draw, right=2cm of A, scale=.5] (B) {b}; \node[draw, scale=.5, right=2cm of B] (C) {c}; \node[draw, rotate=30, right=2cm of C] (D) {d}; \node[draw, above=1cm of A, rotate=30] (E) {e}; \draw (A) -- (B) -- (C) -- (D) (A) -- (E);
+\end{scope}
+\begin{scope}[yshift=-8cm, xscale=.6, transform shape]
+\draw (0,0) -- (8,0); \node[draw, minimum width=3cm, minimum height=5mm] at (2,1) {}; \node[draw, circle, minimum size=1cm] at (6,1) {}; \node[fill=red, minimum size=3mm] at (4,2) {};
+\end{scope}
+\begin{scope}[yshift=-12cm, yscale=.6, transform shape]
+\draw (0,0) -- (4,0); \node[draw, minimum width=3cm, minimum height=1cm, rounded corners] (a) at (2,1) {}; \draw (a.north) -- (2,4);
+\end{scope}
+\end{tikzpicture}

@@ -1,0 +1,6 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\tikzset{every picture/.style={scale=0.6, line width=0.75pt}, every path/.style={rounded corners=2pt}}
+\begin{tikzpicture}[xshift=1cm]
+\draw (0,0) rectangle (2,1); \draw[->] (0,2) -- (3,2); \node[draw] (a) at (3,1) {a}; \node at (1,.5) {text}; \draw (a) -- (2,0); \draw (4,0) circle (5mm);
+\end{tikzpicture}

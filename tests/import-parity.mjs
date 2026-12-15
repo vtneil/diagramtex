@@ -30,7 +30,7 @@ if (!fixtures.length) throw new Error('no fixtures match ' + filter);
 fs.mkdirSync(CACHE, { recursive: true });
 
 // a standalone page: the fixture's libraries and picture, plus the registration dots at the frame's corners
-const LIBS = /\\usetikzlibrary\{[^}]*\}|\\usepackage(?:\[[^\]]*\])?\{[^}]*\}|\\definecolor\{[^}]*\}\{[^}]*\}\{[^}]*\}|\\tikzset\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g;
+const LIBS = /\\usetikzlibrary\{[^}]*\}|\\usepgfplotslibrary\{[^}]*\}|\\pgfplotsset\{compat=[^}]*\}|\\usepackage(?:\[[^\]]*\])?\{[^}]*\}|\\definecolor\{[^}]*\}\{[^}]*\}\{[^}]*\}|\\tikzset\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g;
 function page(code, frame) {
   const pre = (code.match(LIBS) || []).filter((l) => !l.startsWith('\\tikzset')).join('\n');
   const pic = code.slice(code.indexOf('\\begin{tikzpicture}'));

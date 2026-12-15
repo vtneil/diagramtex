@@ -267,7 +267,7 @@
 \end{tikzpicture}
 \end{document}`);
     for (const nm of ['x', 'm-1-1', 'm-2-2', '2', '3', 't']) T.ok(code.includes(`(${nm}) at`), nm + ' made:\n' + code);
-    for (const nm of ['q', 'p1']) T.ok(code.includes(`(${nm}) {`), nm + ' made (its path kept as written):\n' + code);
+    for (const nm of ['q', 'p1']) T.ok(new RegExp(`\\(${nm}\\)(?: at \\([^)]*\\))? \\{`).test(code), nm + ' made:\n' + code);
     T.ok(code.indexOf('(t) at') < code.indexOf('(t.south west)'), 'the background statement after the node it names:\n' + code);
     T.tex('export-compiles-edited-made-names', code);
   });

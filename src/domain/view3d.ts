@@ -283,14 +283,16 @@ import { runtime as TD } from '../runtime';
       } else if (it.k === 'line') {
         const c = V3.hex(it.stroke), la = alphaOf(it, it.stroke);
         const n = it.pts.length, q = it.pts.map(px), stealth = it.tip !== 'to';
+        // (3D geometry names its tips; a figure's own arrows are the export's Stealth[length=4pt])
+        const named = (a: any, b: any) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return TD.tip(it.tip, b, { x: (b.x - a.x) / l, y: (b.y - a.y) / l }, it.w, c); };
         // like TikZ, the shaft stops inside a stealth head (at its notch) instead of running to the tip
-        const cut = (i: any, j: any) => { const L = Math.hypot(q[i].x - q[j].x, q[i].y - q[j].y), t = Math.min(1, ARROW_CUT / (L || 1)); q[i] = { x: q[i].x + (q[j].x - q[i].x) * t, y: q[i].y + (q[j].y - q[i].y) * t }; };
+        const cut = (i: any, j: any) => { const L = Math.hypot(q[i].x - q[j].x, q[i].y - q[j].y), t = Math.min(1, (it.tip ? named(q[j], q[i]).back : ARROW_CUT) / (L || 1)); q[i] = { x: q[i].x + (q[j].x - q[i].x) * t, y: q[i].y + (q[j].y - q[i].y) * t }; };
         if (stealth && n > 1 && it.arrow) cut(n - 1, n - 2);
         if (stealth && n > 1 && it.arrow0) cut(0, 1);
         const dq = q.map((p: any, i: any) => `${i ? 'L' : 'M'}${r2(p.x)},${r2(p.y)}`).join('');
         let g = `<path d="${dq}" fill="none" stroke="${c}" stroke-width="${r2(it.w)}" stroke-linejoin="round" stroke-linecap="${stealth && (it.arrow || it.arrow0) ? 'butt' : it.cap || 'round'}"${it.dash ? ' ' + (it.dash === 'dot' ? dotted : dash) : ''}/>`;
         // tip 'to': TikZ's default open barb (->); otherwise a filled stealth head
-        const head = (a: any, b: any) => (it.tip === 'to' ? `<path d="${toHead(a, b, it.w)}" fill="none" stroke="${c}" stroke-width="${r2(it.w)}" stroke-linecap="round" stroke-linejoin="round"/>` : `<path d="${arrowHead(a, b, it.w)}" fill="${c}"/>`);
+        const head = (a: any, b: any) => (it.tip === 'to' ? `<path d="${toHead(a, b, it.w)}" fill="none" stroke="${c}" stroke-width="${r2(it.w)}" stroke-linecap="round" stroke-linejoin="round"/>` : it.tip ? named(a, b).svg : `<path d="${arrowHead(a, b, it.w)}" fill="${c}"/>`);
         if (it.arrow && n > 1) g += head(px(it.pts[n - 2]), px(it.pts[n - 1]));
         if (it.arrow0 && n > 1) g += head(px(it.pts[1]), px(it.pts[0]));
         out += la < 1 ? `<g opacity="${f(la)}">${g}</g>` : g;

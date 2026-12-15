@@ -919,7 +919,7 @@ export async function runBrowserUI(page, filter = '') {
   });
   await test('LaTeX window: the "can\'t restore exactly" note shows only for code that would come back as TikZ', async () => {
     await page.locator('#kindSeg button', { hasText: 'Classic' }).first().click();
-    for (const [type, tool, want] of [['ellipse', 'ellipse', false], ['plot', 'plot:function', true]]) {
+    for (const [type, tool, want] of [['ellipse', 'ellipse', false], ['plot', 'plot:line', false], ['plot', 'plot:heatmap', true]]) {
       await page.evaluate(([type, tool]) => {
         const s = { ...TD.TYPES[type].create({ x: 0, y: 0 }, TD.state.defaults, tool), id: 'one', w: 120, h: 80 };
         TD.app.newDoc('Restore ' + type, [s]);
@@ -928,7 +928,7 @@ export async function runBrowserUI(page, filter = '') {
       await page.locator('#btnTikz').click();
       await page.waitForTimeout(300);
       const note = await page.locator('#tikzLint .lint.warn').count();
-      assert.equal(note > 0, want, `${type}: note ${want ? 'shown' : 'not shown'}`);
+      assert.equal(note > 0, want, `${tool}: note ${want ? 'shown' : 'not shown'}`);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(200);
     }
@@ -958,6 +958,20 @@ export async function runBrowserUI(page, filter = '') {
     await page.waitForTimeout(100);
     assert.match(await code(), /\\caption\{A shape\}/, 'the caption is written');
     assert.equal(await page.locator('#tikzFig .tzx-cap').textContent(), 'Figure 1: A shape', 'and set on the page');
+    // the page it is for: two columns on an IEEE page, figure* across both, no placement on a slide
+    await page.evaluate(() => { const s = document.querySelector('#tzxPage'); s.value = 'ieee-conf'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator('#tikzFig .tzx-textarea').count(), 2, 'the page has two columns');
+    await page.locator('#tikzFig .seg-ctl button', { hasText: 'Set Size' }).click();
+    assert.match(await code(), /\\resizebox\{1?\\linewidth\}/, 'Set Size starts at the column\'s width');
+    await page.locator('#tikzFig label', { hasText: 'figure*' }).click();
+    await page.waitForTimeout(100);
+    assert.match(await code(), /\\begin\{figure\*\}\[tp\]/, 'across both columns');
+    await page.evaluate(() => { const s = document.querySelector('#tzxPage'); s.value = 'beamer'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(100);
+    assert.match(await code(), /\\begin\{figure\}(?!\[)/, 'a slide: no placement');
+    assert.ok(await page.locator('#tzxPlace').isDisabled(), 'and none to choose');
+    await page.evaluate(() => { const s = document.querySelector('#tzxPage'); s.value = 'article'; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.locator('#tikzScope').selectOption('standalone');
     await page.waitForTimeout(100);
     assert.ok(await page.locator('#tikzFig').isHidden(), 'a standalone document: no panel');
@@ -1402,6 +1416,182 @@ export async function runBrowserUI(page, filter = '') {
       await language('en');
       await page.locator('#engineBox [data-engine="katex"]').click();
     }
+  });
+  await test('Colour picker: a palette takes the place of the presets, is remembered, and its menu closes before the picker does', async () => {
+    const plot = () => page.evaluate(() => TD.state.doc.shapes[0]);
+    await page.evaluate(() => {
+      localStorage.removeItem('diagramtex.palette');
+      const s = { ...TD.TYPES.plot.create({ x: 0, y: 0 }, TD.state.defaults, 'plot:function'), id: 'one', w: 240, h: 160 };
+      TD.app.newDoc('Palettes', [s]); TD.app.cmd.setMode('diagram'); TD.state.sel = new Set(['one']); TD.app.render(); TD.app.renderProps();
+    });
+    const menu = page.locator('.cp .cp-palette select'), swatch = page.locator('.cp .cp-presets button');
+    await page.locator('#props .cbtn').nth(1).click();
+    await menu.waitFor();
+    const own = await swatch.count();
+    assert(await page.locator('.cp .cp-edit').count(), 'the presets can be changed');
+    await menu.click();
+    const row = page.locator('.selmenu [role="option"]', { hasText: 'Okabe' });
+    await row.waitFor();
+    await page.keyboard.press('Escape');
+    await row.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => TD.colorPickerOpen()), true, 'Esc closes the list, not the picker');
+    await menu.click(); await row.click();
+    assert.equal(await swatch.count(), 8, 'the palette’s colours stand in the presets’ place');
+    assert.equal(await page.locator('.cp .cp-edit').count(), 0, 'and can’t be changed');
+    await swatch.nth(1).click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !TD.colorPickerOpen());
+    assert(JSON.stringify(await plot()).includes('#d55e00'), 'a press on a swatch takes its colour');
+    await page.locator('#props .cbtn').nth(1).click();
+    await menu.waitFor();
+    assert.equal(await menu.inputValue(), 'okabe-ito', 'the palette is remembered');
+    await menu.selectOption('');
+    assert.equal(await swatch.count(), own, 'the presets are back as they were');
+    await page.keyboard.press('Escape');
+    // a plot's series take a palette together, as one step
+    const colours = async () => (await plot()).series.map((s) => s.color), before = await colours();
+    await page.locator('#props [data-p="palette"]').selectOption('tol-bright');
+    assert.deepEqual(await colours(), ['#4477aa', '#ee6677']);
+    await page.evaluate(() => TD.app.cmd.undo());
+    assert.deepEqual(await colours(), before, 'one undo brings the colours back');
+  });
+  await test('My Macros: kept on the device, added to a file on request, and filled from one', async () => {
+    const R = '\\newcommand{\\R}{\\mathbb{R}}', E = '\\newcommand{\\E}{\\mathbb{E}}', mine = () => page.evaluate(() => JSON.parse(localStorage.getItem('diagramtex.macros') || '""'));
+    const file = () => page.evaluate(() => TD.state.doc.page.macros ?? '');
+    const box = page.locator('.tdd-box'), field = box.locator('textarea'), fill = box.locator('[data-fill]');
+    const run = async (name) => { await page.evaluate(() => document.activeElement?.blur?.()); await page.keyboard.press('ControlOrMeta+k'); await page.keyboard.type(name); await page.locator('[role="option"]', { hasText: name }).first().waitFor(); await page.keyboard.press('Enter'); };
+    await page.evaluate(() => { localStorage.removeItem('diagramtex.macros'); TD.app.newDoc('Macros one', []); TD.app.cmd.setMode('diagram'); });
+    // none yet: nothing to add, so no button and no command for it
+    await run('Macros…');
+    await field.waitFor();
+    assert.equal(await fill.count(), 0, 'no Add My Macros while there are none');
+    await field.fill(R);
+    await box.locator('button', { hasText: 'Save' }).click();
+    await box.waitFor({ state: 'detached' });
+    assert.equal(await file(), R);
+    // the personal set takes the file's
+    await run('My Macros…');
+    await field.waitFor();
+    assert.equal(await field.inputValue(), '', 'empty at first');
+    assert.equal(await fill.textContent(), 'Add This File’s');
+    await fill.click();
+    assert.equal(await field.inputValue(), R, 'the file’s macros are in the field');
+    assert.match(await box.textContent(), /1 macro/, 'and counted under it');
+    await field.fill(R + '\n' + E);
+    await box.locator('button', { hasText: 'Save' }).click();
+    await box.waitFor({ state: 'detached' });
+    assert.equal(await mine(), R + '\n' + E);
+    assert.equal(await file(), R, 'the file is as it was');
+    // Add My Macros: only what the file lacks, and one undo takes it out
+    await run('Add My Macros');
+    await page.waitForFunction(() => (TD.state.doc.page.macros ?? '').includes('\\E'));
+    assert.equal(await file(), R + '\n' + E);
+    await page.evaluate(() => TD.app.cmd.undo());
+    assert.equal(await file(), R);
+    // a new file has none until asked
+    await page.evaluate(() => { TD.app.newDoc('Macros two', []); TD.app.cmd.setMode('diagram'); });
+    assert.equal(await file(), '', 'a new file starts without them');
+    await run('Macros…');
+    await field.waitFor();
+    await fill.click();
+    assert.equal(await field.inputValue(), R + '\n' + E, 'the file’s own dialog can take them too');
+    await page.keyboard.press('Escape');
+    await box.waitFor({ state: 'detached' });
+    assert.equal(await file(), '', 'and Cancel leaves the file alone');
+    await page.evaluate(() => localStorage.removeItem('diagramtex.macros'));
+  });
+  await test('Plot panels: added from the menu beside and under a plot, in one group that exports as one groupplot', async () => {
+    await page.evaluate(() => {
+      const p = { ...TD.TYPES.plot.create({ x: 0, y: 0 }, TD.state.defaults, 'function'), id: 'p', x: 0, y: 0, w: 200, h: 150, title: 'One' };
+      TD.app.newDoc('Panels', [p]); TD.app.cmd.setMode('diagram');
+      TD.state.sel = new Set(['p']); TD.app.render(); TD.app.renderProps(); TD.app.cmd.ctxAct('fit');
+    });
+    const add = async (id, way) => {
+      const at = await page.evaluate((id) => { const r = document.querySelector(`#content > [data-id="${id}"] .hitfill`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, id);
+      await page.mouse.click(at.x, at.y, { button: 'right' });
+      await page.locator('#ctxMenu [role="menuitem"]', { hasText: 'Add Panel' }).hover();
+      await page.locator('[role="menuitem"]', { hasText: way }).last().click();
+    };
+    const plots = () => page.evaluate(() => TD.state.doc.shapes.map((s) => [s.x, s.y, s.g === TD.state.doc.shapes[0].g && !!s.g]));
+    const tex = () => page.evaluate(() => TD.toTikz(TD.state.doc.shapes));
+    await add('p', 'To the Right');
+    const gap = await page.evaluate(() => { const s = TD.state.doc.shapes[0], b = TD.bbox(s), f = (v) => Math.max(40, Math.ceil((v + 8) / 10) * 10); return [f(b.w - s.w), f(b.h - s.h)]; });
+    assert.ok(gap[0] >= 40 && gap[1] > 40, 'room for the labels and the numbers');
+    assert.deepEqual(await plots(), [[0, 0, true], [200 + gap[0], 0, true]], 'to its right, in one group');
+    assert.equal(await page.evaluate(() => [...TD.state.sel].join() === TD.state.doc.shapes[1].id), true, 'the new one is selected, to be changed');
+    await add('p', 'Below');
+    assert.deepEqual(await plots(), [[0, 0, true], [200 + gap[0], 0, true], [0, 150 + gap[1], true]]);
+    assert.match(await tex(), /\\begin\{groupplot\}\[\s+group style=\{group size=2 by 2, horizontal sep=[\d.]+cm, vertical sep=[\d.]+cm\}/);
+    await page.keyboard.press('Control+z');
+    assert.equal((await plots()).length, 2, 'one undo takes one panel away');
+    // the group's plots share what is set for all of them
+    await page.evaluate(() => { TD.state.sel = new Set(TD.state.doc.shapes.map((s) => s.id)); TD.app.render(); TD.app.renderProps(); });
+    assert.equal(await page.evaluate(() => TD.app.cmd.hasPanelPlot()), true, 'the whole group can take one more');
+    await page.evaluate(() => { TD.state.doc.shapes.length = 1; delete TD.state.doc.shapes[0].g; TD.state.sel = new Set(); TD.app.render(); TD.app.renderProps(); });
+    assert.equal(await page.evaluate(() => TD.app.cmd.hasPanelPlot()), false, 'nothing selected: no panel to add');
+  });
+  await test('Slide steps: set from the menu, stepped through on the canvas, and written for Beamer', async () => {
+    await page.evaluate(() => {
+      const box = (id, x) => ({ ...TD.TYPES.rect.create({ x, y: 0 }, TD.state.defaults), id, x, y: 0, w: 60, h: 40 });
+      TD.app.newDoc('Steps', [box('a', 0), box('b', 100), box('c', 200)]); TD.app.cmd.setMode('diagram');
+      TD.state.sel = new Set(['b']); TD.app.render(); TD.app.renderProps(); TD.app.cmd.ctxAct('fit');
+    });
+    const bar = page.locator('#stepBar'), val = page.locator('#stepVal'), drawn = () => page.evaluate(() => [...document.querySelectorAll('#content > [data-id]')].map((e) => e.dataset.id).sort().join(''));
+    const steps = () => page.evaluate(() => TD.state.doc.shapes.map((s) => s.steps ?? ''));
+    assert.equal(await bar.isVisible(), false, 'a drawing without steps has no step control');
+    assert.equal(await page.locator('#props [data-steps]').count(), 0, 'nor a row for them');
+    // the menu starts it
+    const at = await page.evaluate(() => { const r = document.querySelector('#content > [data-id="b"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 1 }; });
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    await page.locator('#ctxMenu [role="menuitem"]', { hasText: 'Slide Steps' }).hover();
+    await page.locator('[role="menuitem"]', { hasText: 'From Step 2' }).last().click();
+    assert.deepEqual(await steps(), ['', '2-', '']);
+    assert.equal(await val.textContent(), 'All');
+    // the panel's field takes a Beamer specification, tidied; a wrong one is refused and put back
+    await page.evaluate(() => { TD.state.sel = new Set(['c']); TD.app.render(); TD.app.renderProps(); });
+    const row = page.locator('#props [data-steps]');
+    await row.fill('<3>'); await row.press('Enter');
+    assert.deepEqual(await steps(), ['', '2-', '3']);
+    await row.fill('later'); await row.press('Enter');
+    assert.deepEqual(await steps(), ['', '2-', '3'], 'not steps: nothing changes');
+    assert.equal(await row.inputValue(), '3');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.ly-steps')].map((e) => e.textContent)), ['3', '2-'], 'Layers says them');
+    // stepping: what is on another step is gone, not only unseen
+    const x0 = (await page.locator('#stepNext').boundingBox()).x;
+    await page.locator('#stepNext').click();
+    assert.equal(await val.textContent(), '1 of 3'); assert.equal(await drawn(), 'a');
+    assert.equal(await page.evaluate(() => TD.state.sel.size), 0, 'and no longer selected');
+    assert.equal((await page.locator('#stepNext').boundingBox()).x, x0, 'the arrows stay put');
+    await page.mouse.click(at.x, at.y);
+    assert.equal(await page.evaluate(() => TD.state.sel.size), 0, 'nor can it be clicked');
+    await page.locator('#stepNext').click(); assert.equal(await drawn(), 'ab');
+    await page.locator('#stepNext').click(); assert.equal(await drawn(), 'abc');
+    assert(await page.locator('#stepNext').isDisabled(), 'the last step');
+    // a picture is the step shown, in the whole drawing's frame
+    const svg = () => page.evaluate(() => { const s = TD.app.svgOf(TD.state.doc.shapes); return { box: /viewBox="([^"]*)"/.exec(s)[1], rects: (s.match(/<rect/g) || []).length }; });
+    const all = await svg();
+    await page.locator('#stepPrev').click();
+    const two = await svg();
+    assert.equal(two.box, all.box); assert(two.rects < all.rects, 'fewer shapes, the same frame');
+    // Layers brings a shape back by showing every step
+    await page.locator('#layers .ly-row[data-id="c"]').click();
+    assert.equal(await val.textContent(), 'All');
+    assert.equal(await page.evaluate(() => [...TD.state.sel].join()), 'c');
+    // one undo a change; with the last steps gone the control goes too
+    await page.evaluate(() => { TD.app.cmd.undo(); TD.app.cmd.undo(); });
+    assert.deepEqual(await steps(), ['', '', '']);
+    assert.equal(await bar.isVisible(), false);
+    await page.evaluate(() => { TD.app.cmd.redo(); TD.app.cmd.redo(); });
+    // the LaTeX window: with Beamer's \visible, or everything at once
+    await page.locator('#btnTikz').click();
+    await page.locator('#tikzOut').waitFor();
+    const code = () => page.evaluate(() => document.querySelector('#tikzOut').textContent);
+    assert.match(await code(), /\\visible<2->/);
+    await page.locator('#tikzStepsWrap label, #tikzStepsWrap').first().click();
+    assert.doesNotMatch(await code(), /\\visible/);
+    await page.locator('#tikzStepsWrap label, #tikzStepsWrap').first().click();
+    assert.match(await code(), /\\visible<3>/);
+    await page.keyboard.press('Escape');
   });
   await test('guide language links remain clickable', async () => {
     const guide = await page.context().newPage();

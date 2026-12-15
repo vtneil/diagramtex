@@ -1,0 +1,18 @@
+% expect: native match>=0.99
+% node text over several lines of source, \\ between lines of text, maths over a line end
+\usepackage{tikz}
+\begin{tikzpicture}
+  \node[draw] at (0,0) {one
+    two};
+  \node[draw, align=center] at (4,0) {one
+    two three \\ four
+    five};
+  \draw (0,-2) -- node[above] {six
+    seven} (4,-2);
+  \draw (0,-3.5) -- node[above, sloped] {nine
+    ten} (4,-2.5);
+  \node[draw, label=above:{up
+    there}] at (7,-2) {x};
+  \node at (7,0) {a $x
+    + y$ b};
+\end{tikzpicture}

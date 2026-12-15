@@ -933,6 +933,7 @@ import { createDocHistory } from './doc-history';
     const m = (e.target! as Element).closest('[data-pgm]');
     if (m) { const v = +(m as HTMLElement).dataset.pgm!; setPage({ mt: v, mb: v, ml: v, mr: v }); }
     if ((e.target! as Element).closest('[data-pgmacros]')) app.cmd.editMacros();
+    if ((e.target! as Element).closest('[data-pgmymacros]')) app.cmd.editMyMacros();
   });
 
   const autosize = (ta: any) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 4 + 'px'; };

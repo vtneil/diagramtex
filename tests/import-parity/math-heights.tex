@@ -1,0 +1,12 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[label=below:{$\bot$}] (B) at (0,0) {$\mathscr{C}$}; \node[label=below:{$\bot$}] (B) at (2,0) {$C$}; \node[draw, label=below:{$\bot$}] (B) at (4,0) {$\mathscr{B}$};
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\node[draw] at (0,0) {$\underset{(1)} {STEP1}$}; \node[draw] at (3,0) {$\underset{x} {A}$}; \node[draw] at (5,0) {$\overset{x}{A}$}; \node[draw] at (7,0) {$\stackrel{a}{=}$}; \node[draw] at (0,-2) {$\underbrace{xy}_{n}$}; \node[draw] at (2,-2) {$\sum_{i=1}^n$}; \node[draw] at (4,-2) {$\displaystyle\sum_{i=1}^n$}; \node[draw] at (6,-2) {$\max_x$}; \node[draw] at (8,-2) {$\underline{x}$};
+\end{scope}
+\end{tikzpicture}

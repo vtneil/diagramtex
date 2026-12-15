@@ -1,0 +1,6 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows,automata,positioning}
+\begin{tikzpicture}[->,>=stealth',auto,node distance=2cm,semithick]
+\node[state] (a) {a}; \node[state] (b) [right=of a] {b}; \path (a) edge[bend left] node {x} (b) edge[loop above] node {y} () (b) edge node {z} (a);
+\end{tikzpicture}

@@ -521,7 +521,7 @@ function build(src: any, files: Record<string, string>) {
       }
       const lc: V2 = [at[0] + off[0], at[1] + off[1]];
       const cpx = mul(m, lc); // the label's centre, mapped with the vertex
-      const L = { t: txt, st, color: tc, x: c[0] * PT + cpx[0], y: -(c[1] * PT + cpx[1]), b, scale, m, rot: numOr(VS.TextRotation, 0), op: numOr(VS.TextOpacity, 1), lift: lift(txt, b, size), hw: hw * scale, hh: hh * scale };
+      const L = { t: txt, st, color: tc, x: c[0] * PT + cpx[0], y: -(c[1] * PT + cpx[1]), b, scale, m, rot: numOr(VS.TextRotation, 0), op: numOr(VS.TextOpacity, 1), lift: lift(txt, b, size, st), hw: hw * scale, hh: hh * scale };
       n.label = L;
       fg.push({ text: L });
     }
@@ -603,7 +603,7 @@ function build(src: any, files: Record<string, string>) {
       }
       const cL: V2 = [q[0] + off[0], q[1] + off[1]], c = P(cL), lm = shapeT ? EM : I2;
       const fc = g('fontcolor') ? colour(g('fontcolor'), rgb, local) : null;
-      const L = { t: txt, st, color: fc || G.line, x: c[0], y: c[1], b: bx, scale, m: lm, r: r * PT, fill: colour(ES.TextFillColor, false, local) || '#ffffff', fop: numOr(ES.TextFillOpacity, 1), op: numOr(ES.TextOpacity, 1) * (g('opacity') ? numOr(g('opacity'), 1) : 1), lift: lift(txt, bx, size), rot: numOr(ES.TextRotation, 0) };
+      const L = { t: txt, st, color: fc || G.line, x: c[0], y: c[1], b: bx, scale, m: lm, r: r * PT, fill: colour(ES.TextFillColor, false, local) || '#ffffff', fop: numOr(ES.TextFillOpacity, 1), op: numOr(ES.TextOpacity, 1) * (g('opacity') ? numOr(g('opacity'), 1) : 1), lift: lift(txt, bx, size, st), rot: numOr(ES.TextRotation, 0) };
       e.label = L;
       layerOut.push({ elabel: L });
     }
@@ -673,7 +673,7 @@ function build(src: any, files: Record<string, string>) {
     const color = colour(g('color') || TS.TextColor, rgb && !!g('color'), local) || '#000000';
     const boxed = G.draw || G.line || G.fill || G.shade;
     const box = boxed ? { circ, hw: circ ? R : hw, hh: circ ? R : hh, fill: G.noFill ? null : G.fill, fop: G.fillOpacity, stroke: G.noDraw || !(G.draw || G.line) ? null : G.line || color, sop: G.drawOpacity, lw: G.lw, dash: G.dash, shade: G.shade } : null;
-    const L = { t, st, color: G.text || color, x: c[0] * PT + lc[0], y: -(c[1] * PT + lc[1]), b, scale: 1, m, rot: numOr(g('rotation') || TS.TextRotation, 0), op: numOr(g('opacity') || TS.TextOpacity, 1), gop: G.opacity, lift: lift(t, b, size), hw: box ? box.hw : hw, hh: box ? box.hh : hh, box };
+    const L = { t, st, color: G.text || color, x: c[0] * PT + lc[0], y: -(c[1] * PT + lc[1]), b, scale: 1, m, rot: numOr(g('rotation') || TS.TextRotation, 0), op: numOr(g('opacity') || TS.TextOpacity, 1), gop: G.opacity, lift: lift(t, b, size, st), hw: box ? box.hw : hw, hh: box ? box.hh : hh, box };
     texts.push({ src, label: L, layer: lay });
     fg.push({ text: L });
   }

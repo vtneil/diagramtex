@@ -43,7 +43,10 @@ import { runtime as TD } from '../runtime';
     if (s.type === 'ellipse') return [rot(s, ellRing(s.cx, s.cy, s.rx, s.ry))];
     if (s.type === 'ball' || s.type === 'dot') return [ellRing(s.cx, s.cy, s.r, s.r)];
     if (s.type === 'poly' && s.closed) {
-      if (!s.smooth || s.pts.length < 3) return [s.pts.map((p: any) => [p[0], p[1]])];
+      if (!s.smooth || s.pts.length < 3) {
+        const A = s.pts.map((p: any) => ({ x: p[0], y: p[1] }));
+        return [TD.polyCorners(s, A).flatMap((c: any, i: number) => (c ? Array.from({ length: 9 }, (_, k) => cubic([c[0].x, c[0].y], [c[1].x, c[1].y], [c[2].x, c[2].y], [c[3].x, c[3].y], k / 8)) : [[A[i].x, A[i].y]]))];
+      }
       const P = s.pts.map((p: any) => ({ x: p[0], y: p[1] })), R = [];
       let prev = s.pts[0];
       for (const [a, b, c] of TD.polySegs(P, s)) {

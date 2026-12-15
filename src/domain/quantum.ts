@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { parseMacros } from '../core/doc-macros';
 import { layoutCache } from './layout-cache';
-import { groupEnd as close, skipSpace as skipWs } from '../core/tex-scan';
+import { groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // Quantum circuits written in quantikz. The source is the object: it is drawn here as vectors
 // (an approximation of quantikz2's layout, or of the old library's when its document loaded that: s.lib) and exported
 // unchanged inside \begin{quantikz}.
@@ -899,7 +899,7 @@ TD.TYPES.qc = {
     const b = layout(s).bb;
     // the block's text size and font, as the canvas lays it out (a font switch the circuit's text inherits)
     const fo = TD.textOpts({ size: s.size, font: s.font }, X);
-    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{shadings}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\shade[ball color=red] (0,0) circle (.5); \draw[ball color=red] (2,0) circle (.5); \shadedraw[ball color=blue,draw=green] (4,0) circle (.5);
+\end{scope}
+\begin{scope}[yshift=-2cm]
+\shade (0,0) rectangle (1,1); \shadedraw[top color=red,bottom color=yellow] (2,0) rectangle (3,1); \shadedraw (4,0) -- (5,1) -- (6,0) -- cycle;
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\shade[left color=red,right color=blue] (0,0) circle (1); \shade[top color=red] (2,0) rectangle (3,1); \shade[top color=red,bottom color=blue] (4,0) -- (5,1) -- (6,0) -- cycle; \shade[left color=red] plot[smooth cycle] coordinates {(7,0) (8,1) (9,0)}; \shade[left color=red] (10,0) circle (2pt);
+\end{scope}
+\end{tikzpicture}

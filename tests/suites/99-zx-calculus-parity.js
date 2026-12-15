@@ -117,10 +117,10 @@
     const t = L.texts.find((x) => /Bell/.test(x.t));
     T.ok(t && !/\$/.test(t.t), 'in text, not maths: ' + (t && t.t));
     // measured: G.north 24.391 above the box's centre, the picture's top 38.357: the label's baselines 32.391 and
-    // 26.391 (1.8pt inner sep, 0.2pt outer sep, no depth); drawn lines are centred 0.347 × 6pt over their middle baseline
+    // 26.391 (1.8pt inner sep, 0.2pt outer sep, no depth); drawn lines are centred 0.285 × 6pt over their middle baseline
     const box = L.nodes.find((n) => n.shape === 'rect');
     T.eq(L.warnings, [], 'drawn: ' + L.warnings.join('; ')); near(box.h * K, 48.781, 'the box');
-    near((box.y - t.y) * K - 0.347 * 6, 29.391, 'the middle baseline', 0.25);
+    near((box.y - t.y) * K - 0.285 * 6, 29.391, 'the middle baseline', 0.25);
   });
   T.test('zx parity: a \\zxGateMulti reaching past the diagram is named, and a huge one is laid out at once', () => {
     const t0 = Date.now();

@@ -2,6 +2,7 @@ import { measurementElement } from './measurement';
 import { runtime as TD } from '../runtime';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
+import { CLASSIC_TIPS, classicTip } from './tips';
 import { num3 } from '../core/format';
 import { groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
 // UML class diagrams written for pgf-umlcd. The source is the object: a tikzpicture of class, interface,
@@ -869,7 +870,17 @@ function tipOf(kind: string, lw: number) {
     const r = (deg * Math.PI) / 180, tip = -10 * a * Math.cos(r);
     return { R: tip + 1.28 * lw, pts: [[tip, 0], [tip + 10 * a * Math.cos(r), 10 * a * Math.sin(r)], [tip + 10 * a * Math.cos(r), -10 * a * Math.sin(r)]], closed: true, fill: !open };
   }
-  // stealth, latex and their arrows.meta cousins: filled
+  // stealth and latex, filled (lengths in pt here; a curve as points along it)
+  if (CLASSIC_TIPS[kind] && kind !== 'to') {
+    const T = classicTip(CLASSIC_TIPS[kind], lw * PT), pts: number[][] = [];
+    for (const m of T.path((a, b) => `${T.back / PT - a / PT},${b / PT}`).matchAll(/([MLC])([^MLCZ]+)/g)) {
+      const q = m[2].trim().split(' ').map((p) => p.split(',').map(Number)), p0 = pts[pts.length - 1];
+      if (m[1] !== 'C') { pts.push(q[0]); continue; }
+      for (let k = 1; k <= 8; k++) { const t = k / 8, u = 1 - t; pts.push([0, 1].map((i) => u ** 3 * p0[i] + 3 * u * u * t * q[0][i] + 3 * u * t * t * q[1][i] + t ** 3 * q[2][i])); }
+    }
+    return { R: T.back / PT, pts, closed: true, fill: true, bare: true };
+  }
+  // their arrows.meta cousins
   const l = 3 + 4.5 * lw;
   return { R: lw / 2, pts: [[0, 0], [-l, 0.375 * l], [-0.675 * l, 0], [-l, -0.375 * l]], closed: true, fill: true };
 }
@@ -887,7 +898,7 @@ function arrowed(L: any, where: any[]) {
     const P = [E[0] - ux * T.R, E[1] - uy * T.R];
     pts[i] = P;
     const poly = T.pts.map(([x, y]: number[]) => [P[0] + ux * x - uy * y, P[1] + uy * x + ux * y]);
-    tipList.push({ poly, closed: T.closed, fill: T.fill });
+    tipList.push({ poly, closed: T.closed, fill: T.fill, bare: T.bare });
     L.tipsPts.push(...poly);
   }
   L.d = pts;
@@ -913,7 +924,7 @@ function lineSvg(w: any, ctx: any, ink: string) {
   let out = `<path d="${L.d.map((p: number[], i: number) => `${i ? 'L' : 'M'}${X(p[0])},${Y(p[1])}`).join('')}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="miter"${dashOf(S.dash, S.lw)}/>`;
   for (const t of w.tips) {
     const d = t.poly.map((p: number[], i: number) => `${i ? 'L' : 'M'}${X(p[0])},${Y(p[1])}`).join('') + (t.closed ? 'Z' : '');
-    out += `<path d="${d}" fill="${t.fill ? c : 'none'}" stroke="${c}" stroke-width="${sw}" stroke-linejoin="miter" stroke-linecap="${t.closed ? 'butt' : 'round'}"/>`;
+    out += `<path d="${d}" fill="${t.fill ? c : 'none'}" ${t.bare ? 'stroke="none"' : `stroke="${c}" stroke-width="${sw}" stroke-linejoin="miter" stroke-linecap="${t.closed ? 'butt' : 'round'}"`}/>`;
   }
   return out;
 }

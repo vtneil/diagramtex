@@ -1,4 +1,5 @@
 import { runtime as TD } from '../runtime';
+import { tightLead } from '../core/tex-scan';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 // Bloch sphere block: the code of a blochsphere environment is the object. It is read here and drawn
@@ -581,7 +582,7 @@ TD.TYPES.bloch = {
   tikz(s: any, X: any) {
     X.pkgs.add('blochsphere');
     const b = layout(s).bb;
-    return `\\node[inner sep=0pt] at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node[inner sep=0pt] at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

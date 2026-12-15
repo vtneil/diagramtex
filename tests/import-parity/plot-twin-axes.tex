@@ -1,0 +1,13 @@
+% expect: native match>=0.95
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\begin{tikzpicture}
+\begin{axis}[axis y line*=left, xlabel=time, ylabel=left one, ymin=0, ymax=4]
+\addplot[blue, mark=*] coordinates {(0,1) (1,3) (2,2)};
+\addlegendimage{red, dashed}
+\legend{here,there}
+\end{axis}
+\begin{axis}[axis y line*=right, axis x line=none, ylabel=right one, ymin=0, ymax=400]
+\addplot[red, dashed] coordinates {(0,100) (1,50) (2,200)};
+\end{axis}
+\end{tikzpicture}

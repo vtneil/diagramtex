@@ -1,0 +1,15 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\matrix [draw] at (0,0) { \node[draw, fill=blue!15, label=right:Process] {}; \\ \node[draw, label=right:Machine] {}; \\ \node[draw, label=above:Up, label=left:Wide] {x}; \\ };
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\matrix [draw, row sep=2mm, column sep=3mm] at (0,0) { \node[circle, fill, inner sep=2pt, label=right:$a$] {}; & \node[circle, fill, inner sep=2pt, label=below:$b$] {}; \\ \node[draw, pin=above:pin] {q}; & \node {z}; \\ };
+\end{scope}
+\begin{scope}[yshift=-9cm]
+\matrix [matrix of nodes, draw, nodes={draw}] at (0,0) { a & |[label=above:lab]| b \\ c & d \\ };
+\end{scope}
+\end{tikzpicture}

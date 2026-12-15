@@ -1,0 +1,22 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\newcommand{\bd}{15}
+\begin{scope}[yshift=0cm]
+\draw (0,0) to[out=north, in=west] (2,1) (3,0) to[out=north east, in=up] (5,0) (0,-2) -- (right:2) -- +(south west:1) -- ++(up:1); \draw (6,0) to[out=-120,in=south] (7,0);
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\node[draw] (A) {A}; \node[draw, below right=2cm of A] (B) {B} edge[out=west,in=east] (A.east); \node (box) [fit=(A)(B), draw, inner sep=0.75cm] {}; \draw (5,0) -- node[draw] (p) {pp} (7,0) node[circle, draw] (q) {q}; \node[fit=(p)(q), draw, dashed] {};
+\end{scope}
+\begin{scope}[yshift=-9cm]
+\draw (0,0) node (a) {text} -- (2,1) node[right] (b) {more text}; \node[fit=(a)(b), draw] (f) {}; \draw (0,-2) coordinate (x) -- (2,-3) coordinate (y); \node[fit=(x)(y), draw, inner sep=4pt] {};
+\end{scope}
+\begin{scope}[yshift=-14cm]
+\draw (0,0) rectangle coordinate (m) (3,2); \fill (m) circle (2pt); \draw (4,0) rectangle node {in} (6,2); \draw (0,-3) rectangle (2,-1) node[midway] {mid} coordinate[pos=.2] (q); \fill (q) circle (1pt); \draw (4,-3) rectangle node[pos=.25, draw] {p} node[above] {u} (6,-1); \draw (7,-3) rectangle node[auto] {au} node[sloped, below] {sl} (10,-1);
+\end{scope}
+\begin{scope}[yshift=-19cm]
+\draw (0,0) to[bend left=\bd] (3,0) (0,-1) to[bend right=2*\bd] (3,-1); \draw (4,0) -- node[pos=\bd/60, above] {p} (7,0); \node[rotate=2*\bd, draw] at (5,-1) {r};
+\end{scope}
+\end{tikzpicture}

@@ -1,0 +1,11 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[draw] (a) {a}; \node[draw,circle,minimum size=2cm] (b) at (4,1) {b}; \draw[->,shorten >=5pt] (a) -- node[above] {x} (b); \draw[->,shorten >=3pt,shorten <=2pt] (a) to[bend left] node[auto] {x} (b); \draw[->,shorten >=4pt] (a) -- (4,-1) node[midway,auto] {w};
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\node[draw] (a) {a}; \path[->] (a) edge[loop above=60] node {x} (); \path (a) edge[loop right=2] node {y} (a);
+\end{scope}
+\end{tikzpicture}

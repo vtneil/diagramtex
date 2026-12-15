@@ -146,17 +146,20 @@ import { runtime as TDRegistry } from '../runtime';
 
   // MOS (width .7, gate height .35, base height .5, base width .5, gate width .62)
   const ML = -0.7 * R, MB = 0.5 * ML, MG = 0.62 * ML, MGH = 0.35 * UP, MBH = 0.5 * UP;
-  function mos(g: any, p: any) {
+  // arrow: \ctikzset{tripoles/mos style/arrows} puts a currarrow (the current arrow) on the source, .6 of the way from the
+  // gate's x on an nmos and .4 of the way to it on a pmos
+  function mos(g: any, p: any, arrow: any) {
     wire(g, 0, UP, 0, MGH, MB, MGH);
     wire(g, MB, -MGH, 0, -MGH, 0, -UP);
     thick(g, MB, MBH, -MBH);
     thick(g, MG, MGH, -MGH);
     wire(g, MG, 0, ML, 0);
+    if (arrow) { const W = R / 16, d = p ? -1 : 1, x = 0.4 * MG, y = p ? MGH : -MGH; g.width(THIN).poly(x - d * 0.7 * W, y - 0.8 * W, x + d * W, y, x - d * 0.7 * W, y + 0.8 * W).ink(); }
     if (p) { const r = 0.04 * R; g.width(THIN).circle(MG - r, 0, r).ink(); }
   }
   const MOS = { D: [0, UP], G: [ML, 0], S: [0, -UP] }, PMOS = { D: [0, -UP], G: [ML, 0], S: [0, UP] };
-  T('nmos', 'NMOS transistor', 'nmos', MOS, (g: any) => mos(g, false), 'mosfet field effect');
-  T('pmos', 'PMOS transistor', 'pmos', PMOS, (g: any) => mos(g, true), 'mosfet field effect');
+  T('nmos', 'NMOS transistor', 'nmos', MOS, (g: any, arrow: any) => mos(g, false, arrow), 'mosfet field effect');
+  T('pmos', 'PMOS transistor', 'pmos', PMOS, (g: any, arrow: any) => mos(g, true, arrow), 'mosfet field effect');
 
   // HEMT (base width .5; GaN hemt: base height .6, gate height .5, gate asym -.1, split gate, source arrow)
   function hemt(g: any, gan: any) {
@@ -245,8 +248,10 @@ import { runtime as TDRegistry } from '../runtime';
   function opamp(g: any) {
     g.width(1).poly(OX, OU, -OX, 0, OX, -OU);
     wire(g, OL, OIH, OX, OIH).line(OL, -OIH, OX, -OIH).line(-OL, 0, -OX, 0);
-    const fs = 10 / 72.27 * 2.54; // 10pt bold
-    g.text(OX + 0.04, OIH, '−', fs, { bold: true, anchor: 'w' }).text(OX + 0.04, -OIH, '+', fs, { bold: true, anchor: 'w' });
+    // a bold $-$ and $+$ set from the body's edge, after a word space (3.33pt): lines 0.61pt wide, 7.01 and 7.65pt long, in
+    // glyphs 8.94pt wide
+    const pt = 2.54 / 72.27, cx = OX + (3.333 + 4.472) * pt, m = (7.01 - 0.61) / 2 * pt, h = (7.65 - 0.61) / 2 * pt;
+    g.width(0.61 / 0.8).line(cx - m, OIH, cx + m, OIH).line(cx - h, -OIH, cx + h, -OIH).line(cx, -OIH - h, cx, -OIH + h);
   }
   const OA = { '-': [OL, OIH], '+': [OL, -OIH], out: [-OL, 0] };
   P({ key: 'opamp:3', name: 'Op-amp', cat: 'opamp', kind: 'node', tikz: 'op amp', pins: OA, keywords: 'operational amplifier opamp', draw: opamp });

@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { unbraceOnce as unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
-import { skipSpace as skipWs } from '../core/tex-scan';
+import { skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // Commutative diagrams written with tikz-cd. The source is the object: it is drawn here as vectors,
 // following the package's own sizes (cells, separations, arrow tips, labels), and exported unchanged
 // inside \begin{tikzcd}. The visual editor (js/cdeditor.ts) rewrites the code cell by cell.
@@ -376,7 +376,8 @@ const HK = 0.68;
 const TXT_DY = 1.4, BB_DY = 0.2, LAB_PAD = 1.2; // text lower, drawing within TeX's picture box (whose label nodes keep their inner sep)
 const strutH = (b: any) => { const m = /katex-strut" style="height:([\d.]+)em/.exec(b.html || ''); return m ? +m[1] * (b.mathPx || b.px) : HK * b.h; };
 // (an end of line in maths is a space, which maths ignores)
-const mathOf = (t: any) => { t = texColors(String(t)); return /\$/.test(t) ? t : `$${t.replace(/\s*\n\s*/g, ' ')}$`; };
+// (amsmath puts a thin space after dots that a $ follows; in a cell or a label it is a command of tikz-cd's that does)
+const mathOf = (t: any) => { t = texColors(String(t)); return /\$/.test(t) ? t : `$${t.replace(/\s*\n\s*/g, ' ').replace(/(\\(?:[cl]dots|dots[bcmo]?))\s*$/, '$1\\relax')}$`; };
 const cached = layoutCache((s: any) => srcKey(s, s.minCell || 0, s.tex?.preamble || ''), (s: any) => build(s));
 function layout(s: any) {
   if (s.arrows) upgrade(s);
@@ -750,6 +751,13 @@ function build(s: any, PR?: any) {
   for (const n of nodes) ext(n.x - n.w / 2, n.y + n.oy - n.h / 2, n.x + n.w / 2, n.y + n.oy + n.h / 2);
   const ARROW = (a: any) => {
     const pts = [];
+    if (!PR && a.route) {
+      // (a to path's corners, rounded or not, with half its line's width; its tips at the ends)
+      const ends = [a.route[0].p, a.route[a.route.length - 1].q], H = LW / 2;
+      for (const e of a.route) for (const p of [e.p, e.v || e.p, e.q]) ext(p.x - H, p.y - H, p.x + H, p.y + H);
+      for (const p of ends) ext(p.x - 2 * PT, p.y - 2 * PT, p.x + 2 * PT, p.y + 2 * PT);
+      return;
+    }
     if (a.route) for (const e of a.route) for (let i = 0; i <= 8; i++) { const t = i / 8, v = e.v || { x: (e.p.x + e.q.x) / 2, y: (e.p.y + e.q.y) / 2 }; pts.push({ x: (1 - t) * (1 - t) * e.p.x + 2 * t * (1 - t) * v.x + t * t * e.q.x, y: (1 - t) * (1 - t) * e.p.y + 2 * t * (1 - t) * v.y + t * t * e.q.y }); }
     else if (!PR && a.seg && a.seg.c1 && (a.A.loop || a.A.bend != null || a.A.inA != null || a.A.outA != null)) {
       // a TikZ curve: pgf's picture size takes its control points, half a line width round (and the node's outer sep
@@ -993,7 +1001,7 @@ TD.TYPES.cd = {
     if (/\b(curve\s*=|between\s*=|nfold|tail reversed|2tail|no body|coil|multimap)/.test(s.src)) X.pkgs.add('quiver');
     if (/squig/.test(s.src)) X.libs.add('decorations.pathmorphing');
     const b = layout(s).bb;
-    return `\\node at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

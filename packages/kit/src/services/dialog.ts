@@ -39,18 +39,20 @@ export interface DialogOptions {
   choiceNotes?: (Text | null)[];
   /** a second way to answer: a plain button at the left (askDialog) */
   alt?: Text;
+  /** a plain button at the left of a prompt that changes what its field holds (Add My Macros, say); the dialog stays open */
+  fill?: { label: Text; with: (value: string) => string };
 }
 export type DialogOverrides = Partial<Omit<DialogOptions, 'title' | 'message' | 'choices'>>;
 
 let open: { finish(yes: boolean | 'alt'): void } | null = null; // the dialog on screen; a new one cancels it
 
 /** The general dialog the others are made from; what it resolves to depends on what it holds (see above). */
-export function openDialog({ title, message = '', input = null, multiline = false, ok = msg('ui.ok', 'OK'), cancel = msg('ui.cancel', 'Cancel'), danger = false, readonly = false, placeholder = '', preview = null, notes = false, choices = undefined, alt = undefined, choiceLabel = undefined, choiceNotes = undefined }: DialogOptions): Promise<boolean | string | number | null | undefined> {
+export function openDialog({ title, message = '', input = null, multiline = false, ok = msg('ui.ok', 'OK'), cancel = msg('ui.cancel', 'Cancel'), danger = false, readonly = false, placeholder = '', preview = null, notes = false, choices = undefined, alt = undefined, choiceLabel = undefined, choiceNotes = undefined, fill }: DialogOptions): Promise<boolean | string | number | null | undefined> {
   if (open) open.finish(false);
   const prev = document.activeElement;
   const root = document.createElement('div');
   root.className = 'td-dialog';
-  const component = mountFrame(root, Dialog, { title, message, input, multiline, ok, cancel, danger, readonly, placeholder, preview: !!preview, notes, choices, choiceLabel, choiceNotes, alt });
+  const component = mountFrame(root, Dialog, { title, message, input, multiline, ok, cancel, danger, readonly, placeholder, preview: !!preview, notes, choices, choiceLabel, choiceNotes, alt, fill: fill?.label });
   document.body.appendChild(root);
   const box = root.firstElementChild, inp = root.querySelector<HTMLInputElement | HTMLTextAreaElement>('.tdd-in'), pv = root.querySelector('.tdd-pv');
   if (preview && inp && pv) {
@@ -73,6 +75,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
     root.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('[data-r]');
       const r = b && b.dataset.r;
+      if (fill && inp && (e.target as Element).closest('[data-fill]')) { inp.value = fill.with(inp.value); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); return; }
       if (r) finish(r === '2' ? 'alt' : r === '1');
     });
     // a press on the scrim does nothing (as with a native modal); stop it reaching the page's click-outside handlers,
@@ -87,6 +90,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
       if (e.key === 'Escape') { e.preventDefault(); finish(!cancel); return; }
       if (e.key === 'Enter' && !(multiline && e.target === inp && !(e.metaKey || e.ctrlKey))) {
         e.preventDefault();
+        if ((e.target as Element).closest?.('[data-fill]')) { (e.target as HTMLElement).click(); return; }
         finish(e.target === cancelBtn ? false : altBtn && e.target === altBtn ? 'alt' : e.target === okBtn || e.target === inp || !danger ? true : false);
         return;
       }

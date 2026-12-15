@@ -118,7 +118,7 @@ T.test('bytefield: fills, rotated text and the manual\'s \\color{…}\\rule{\\wi
   T.eq(Lo.fills[1].c, 'lightgray');
   T.ok(Lo.texts.some((t) => t.rot === 90), 'rotated');
   const svg = BF.draw(bf(TD.BYTEFIELD_DEFAULT), { export: true });
-  T.ok(/<path/.test(svg) && /Version/.test(svg), 'draws');
+  T.ok(/<path/.test(svg) && /Version/.test(svg.replace(/<\/?span[^>]*>/g, '')), 'draws'); // (a kerned letter is in a span)
 });
 
 T.test('bytefield: the export writes the code in a node with the package; import reads it back', () => {

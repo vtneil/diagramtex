@@ -1,0 +1,24 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usepackage{amsmath,amssymb,mathrsfs}
+\usetikzlibrary{calc,positioning,fit,matrix,arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm, every node/.style={scale=.6}]
+\node[draw, circle, label=below:$v$] (a) at (0,0) {ab}; \node[draw, label=right:lab] (b) at (2,0) {c}; \node[label=above:up] (c) at (4,0) {text}; \node[draw, label=30:ang] at (6,0) {d};
+\end{scope}
+\begin{scope}[yshift=-3cm, every node/.style={draw}]
+\node[draw, circle, label=below:$v$] (a) at (0,0) {ab}; \node[draw, label=right:lab] (b) at (2,0) {c}; \node[label=above:up] (c) at (4,0) {text}; \node[draw, label=30:ang] at (6,0) {d};
+\end{scope}
+\begin{scope}[yshift=-6cm, every node/.style={inner sep=1pt}]
+\node[draw, circle, label=below:$v$] (a) at (0,0) {ab}; \node[draw, label=right:lab] (b) at (2,0) {c}; \node[label=above:up] (c) at (4,0) {text}; \node[draw, label=30:ang] at (6,0) {d};
+\end{scope}
+\begin{scope}[yshift=-9cm, every node/.style={circle}]
+\node[draw, circle, label=below:$v$] (a) at (0,0) {ab}; \node[draw, label=right:lab] (b) at (2,0) {c}; \node[label=above:up] (c) at (4,0) {text}; \node[draw, label=30:ang] at (6,0) {d};
+\end{scope}
+\begin{scope}[yshift=-13cm]
+\node[draw, circle, scale=.6, label=below:$v$] (a) at (0,0) {ab}; \node[draw, scale=1.5, label=right:lab] (b) at (2,0) {c}; \node[scale=.6, label=above:up] (c) at (4,0) {text}; \node[draw, rotate=30, label=right:lab] at (6,0) {dd}; \node[draw, xshift=2mm, label=30:ang] at (8,0) {d};
+\end{scope}
+\begin{scope}[yshift=-17cm]
+\path node at (0,0) [scale=.6,draw,circle,label=90:$\alpha_2$] (six) {$ $} node at (1,0) [scale=.6, draw, circle, label=0: $\,\,\alpha_1$] (one) {$ $};
+\end{scope}
+\end{tikzpicture}

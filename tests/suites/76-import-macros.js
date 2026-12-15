@@ -34,10 +34,10 @@ T.test('import macros: \\def values place circles, nodes, arcs and lines', () =>
   // (very thick is the picture's: the circle is a shape, and so is the q0 arc, its ends pulled in by its shorten keys)
   T.ok(sh.some((s) => s.type === 'ellipse' && near(s.rx, 1.5 * CM)), 'the circle (\\radius) is a shape');
   T.ok(sh.some((s) => s.type === 'arc' && near(s.r, 0.75 * 1.5 * CM) && s.a1 > 40 && s.a2 < 140), 'the shortened arc is a shape');
-  // an edit of kept code (a sloped label keeps it) previews with the macro it uses
+  // an edit of kept code (a postaction keeps it) previews with the macro it uses
   const kept = TD.importLatex(String.raw`\begin{tikzpicture}
   \def\radius{1.5}
-  \draw (140:0.75*\radius) arc (140:40:0.75*\radius) node[midway, sloped, above] {$q_0$};
+  \draw[postaction={draw=red}] (140:0.75*\radius) arc (140:40:0.75*\radius) node[midway, sloped, above] {$q_0$};
 \end{tikzpicture}`).blocks[0].shapes;
   const c = kept.find((s) => s.type === 'tikz' && /arc \(140:40:0\.75\*\\radius\)/.test(s.code || ''));
   T.ok(c && c.macros && c.macros.radius === '1.5', 'the code object carries \\radius');

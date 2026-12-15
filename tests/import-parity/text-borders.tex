@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[rotate=30] (a) at (0,0) {long text}; \draw (a) -- (2,0); \draw (a) -- (0,-2); \node[scale=.5] (b) at (4,0) {long text}; \draw (b) -- (6,0); \draw (b) -- (4,-2); \draw (a.north east) circle (2pt);
+\end{scope}
+\begin{scope}[yshift=-4cm, scale=1.5,transform shape,rotate=10]
+\node (a) at (0,0) {long text}; \draw (a) -- (2,0); \draw (0,2) -- (2,2) node[draw] (c) {box} (4,2) node (d) {text}; \draw (c) -- (d); \draw (d) -- (4,0); \draw (c) -- (a);
+\end{scope}
+\begin{scope}[yshift=-9cm, shift={(1,1)}]
+\begin{scope}[transform shape,scale=.5] \draw (0,2) -- (2,2) node[draw] (c) {box} (4,2) node[rotate=40] (d) {text}; \draw (c) -- (d); \draw (d) -- (4,0); \end{scope} \draw (c) -- (0,0); \draw (d) -- (3,0);
+\end{scope}
+\end{tikzpicture}

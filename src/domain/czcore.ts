@@ -38,12 +38,14 @@ import { runtime as TD } from '../runtime';
   // and a line width factor (1 = the component line width).
   function ctx() {
     const subs: any[] = [], texts: any[] = [];
-    let cur: any = null, lw = 1;
-    const sub = () => { cur = { segs: [], paint: 'stroke', lw, closed: false }; subs.push(cur); return cur; };
+    let cur: any = null, lw = 1, up = false;
+    const sub = () => { cur = { segs: [], paint: 'stroke', lw, closed: false, ...(up ? { up } : {}) }; subs.push(cur); return cur; };
     const g = {
       subs, texts,
       // line width factor for the subpaths that follow (e.g. 2 for a thick plate)
       width(k = 1) { lw = k; return g; },
+      // what is drawn from here on stays upright when the part turns with its path (the symbol in a two-port block)
+      upright() { up = true; return g; },
       M(x: any, y: any) { sub().segs.push(['M', x, y]); return g; },
       L(x: any, y: any) { cur.segs.push(['L', x, y]); return g; },
       C(x1: any, y1: any, x2: any, y2: any, x: any, y: any) { cur.segs.push(['C', x1, y1, x2, y2, x, y]); return g; },
@@ -90,20 +92,23 @@ import { runtime as TD } from '../runtime';
       arrow(x1: any, y1: any, x2: any, y2: any, len: any, half: any) { g.line(x1, y1, x2, y2); return g.head(x2, y2, x2 - x1, y2 - y1, len, half); },
       // text centred at (x,y); size in cm (cap height ≈ 0.7 × size); o: { italic, bold, anchor: 'c'|'w'|'e', over }
       // `over` draws a bar over the text (Q̄). Text is preview only: circuitikz draws its own.
-      text(x: any, y: any, str: any, size = 0.25, o = {}) { texts.push({ x, y, str, size, ...o }); return g; },
+      text(x: any, y: any, str: any, size = 0.25, o = {}) { texts.push({ x, y, str, size, ...(up ? { up } : {}), ...o }); return g; },
     };
     return g;
   }
   CZ.ctx = ctx;
 
-  // A part drawn in its own frame: { subs, texts, pins, box: {x1,y1,x2,y2} } (cm, y up).
+  // A part drawn in its own frame: { subs, texts, pins, box: {x1,y1,x2,y2} } (cm, y up). swap: as it is drawn on a path
+  // that runs back or up, for a part that then changes its halves over (draw(g, true): a converter's input and output), or
+  // an nmos or pmos with its arrow.
   const cache = new Map();
-  CZ.geom = function (key: any) {
+  CZ.geom = function (part: any, swap = false) {
+    const key = swap ? part + '\n' : part;
     if (cache.has(key)) return cache.get(key);
-    const def = (CZ.parts as Record<string, any>)[key];
+    const def = (CZ.parts as Record<string, any>)[part];
     if (!def) return null;
     const g = ctx();
-    def.draw(g);
+    def.draw(g, swap);
     let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
     const grow = (x: any, y: any) => { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); };
     for (const s of g.subs) for (const q of s.segs) for (let i = 1; i < q.length; i += 2) grow(q[i], q[i + 1]);
@@ -127,24 +132,25 @@ import { runtime as TD } from '../runtime';
       return o;
     }).join('')).join('');
   };
-  // SVG for a geometry under mapping m; st: { stroke, width (px), paper, grey, scale (px per cm, for text) }
+  // SVG for a geometry under mapping m; st: { stroke, width (px), paper, grey, scale (px per cm, for text), up (the
+  // mapping for what stays upright, when it isn't m) }
   CZ.svg = function (G: any, m: any, st: any) {
     const col = st.stroke || '#000', paper = st.paper || '#fff', grey = st.grey || '#d4d4d4';
-    const byLw = new Map();
+    const byLw = new Map(), map = (s: any) => (s.up && st.up) || m;
     let out = '';
     // filled parts first (paper / grey outlined, ink solid), then plain strokes grouped by width
     for (const s of G.subs) {
       if (s.paint === 'stroke') { const k = s.lw; if (!byLw.has(k)) byLw.set(k, []); byLw.get(k).push(s); continue; }
-      const d = CZ.pathD([s], m), w = r2(st.width * s.lw);
+      const d = CZ.pathD([s], map(s)), w = r2(st.width * s.lw);
       if (s.paint === 'ink') out += `<path d="${d}" fill="${col}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
       else out += `<path d="${d}" fill="${s.paint === 'grey' ? grey : paper}" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
     }
     let strokes = '';
-    for (const [k, list] of byLw) strokes += `<path d="${CZ.pathD(list, m)}" fill="none" stroke="${col}" stroke-width="${r2(st.width * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const [k, list] of byLw) strokes += `<path d="${list.map((s: any) => CZ.pathD([s], map(s))).join('')}" fill="none" stroke="${col}" stroke-width="${r2(st.width * k)}" stroke-linejoin="round" stroke-linecap="round"/>`;
     // strokes under the fills, so a filled body hides the lead behind it
     out = strokes + out;
     for (const t of G.texts) {
-      const [X, Y] = m(t.x, t.y), fs = r2(t.size * (st.scale || 40));
+      const [X, Y] = map(t)(t.x, t.y), fs = r2(t.size * (st.scale || 40));
       const anc = t.anchor === 'w' ? 'start' : t.anchor === 'e' ? 'end' : 'middle';
       out += `<text x="${r2(X)}" y="${r2(Y)}" font-size="${fs}" font-family="'Latin Modern Roman','CMU Serif','Times New Roman',serif"${t.italic ? ' font-style="italic"' : ''}${t.bold ? ' font-weight="bold"' : ''} text-anchor="${anc}" dominant-baseline="central" fill="${col}"${t.over ? ' text-decoration="overline"' : ''}>${String(t.str).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`;
     }

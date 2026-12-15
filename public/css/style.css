@@ -284,6 +284,9 @@ body.guides-editable #rulerY { cursor: ew-resize; }
 #viewBar .vb-angle { width: 5ch; margin-left: 2px; }
 #viewBar .vb-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--rule); }
 #viewBar .zoom { display: flex; align-items: center; gap: 2px; }
+#viewBar [hidden] { display: none; }
+#viewBar .vb-lab { padding: 0 4px 0 6px; }
+#viewBar #stepVal { min-width: 8ch; } /* "All", "12 of 14": one width, so ‹ and › stay put */
 #viewBar .zoom button { height: var(--ctl); min-width: var(--ctl); padding: 0 8px; border: 0; border-radius: var(--r); background: transparent; font: inherit; color: var(--graphite); }
 #viewBar .zoom button:hover { background: var(--well); color: var(--ink); }
 /* the canvas's LaTeX text editor (src/ui/TextDock.svelte): docked along the stage's bottom, from the ruler to the
@@ -455,6 +458,7 @@ body.mode-doc #layersWin { display: none; }
 .ly-th.ly-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ly-row .nm { padding-left: 4px; } /* rows: the kit's ListRow (.list-row), with Layers' own look below and above */
 .ly-grp .nm { font-weight: 600; }
+.ly-row .ly-steps { font-family: var(--font-mono); padding-right: 4px; }
 .ly-row small { color: var(--pencil); font-size: var(--fs-small); padding-right: 2px; }
 .ly-row .list-row-ed { flex: 1; min-width: 0; height: 24px; margin: 0; padding: 0 4px; border: 1px solid var(--rule-strong); border-radius: var(--r-sm); background: var(--sheet-raised); box-shadow: none; font: inherit; color: var(--ink); }
 .ly-empty { list-style: none; }
@@ -692,19 +696,19 @@ iframe.tex-print { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px
 .tzx-sheet { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; background: var(--paper); border-right: 1px solid var(--rule); }
 .tzx-paper-cap { flex: none; font-size: var(--fs-small); color: var(--pencil); text-align: center; }
 .tzx-fit { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
-.tzx-page { position: relative; width: min(100cqw, calc(100cqh * 597.5 / 845)); aspect-ratio: 597.5 / 845; background: var(--canvas); box-shadow: var(--shadow-page); overflow: hidden; container-type: inline-size; }
+.tzx-page { position: relative; width: min(100cqw, calc(100cqh * var(--pw) / var(--ph))); aspect-ratio: var(--pw) / var(--ph); background: var(--canvas); box-shadow: var(--shadow-page); overflow: hidden; container-type: inline-size; }
 /* the text area: a construction line, in blue pen */
 .tzx-textarea { position: absolute; border: 1px dashed color-mix(in srgb, var(--bluepen) 35%, transparent); pointer-events: none; }
-.tzx-line { position: absolute; height: calc(5 / 597.5 * 100cqw); border-radius: 1px; background: color-mix(in srgb, var(--canvas-pencil) 22%, var(--canvas)); }
+.tzx-line { position: absolute; height: calc(5 / var(--pw) * 100cqw); border-radius: 1px; background: color-mix(in srgb, var(--canvas-pencil) 22%, var(--canvas)); }
 .tzx-pic { position: absolute; transition: left .2s var(--ease), top .2s var(--ease), width .2s var(--ease), height .2s var(--ease); }
 .tzx-pic > svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .tzx-pic.over { outline: 1px dashed var(--redpen); outline-offset: 1px; }
-.tzx-cap { position: absolute; overflow: hidden; font-family: var(--font-tex); color: var(--canvas-ink); font-size: calc(10 / 597.5 * 100cqw); line-height: 1.2; text-align: justify; overflow-wrap: anywhere; transition: top .2s var(--ease); }
+.tzx-cap { position: absolute; overflow: hidden; font-family: var(--font-tex); color: var(--canvas-ink); font-size: calc(var(--ps) / var(--pw) * 100cqw); line-height: 1.2; text-align: justify; overflow-wrap: anywhere; transition: top .2s var(--ease); }
 .tzx-cap.one { text-align: center; white-space: nowrap; }
-.tzx-folio { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-tex); color: var(--canvas-pencil); font-size: calc(10 / 597.5 * 100cqw); }
+.tzx-folio { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-tex); color: var(--canvas-pencil); font-size: calc(var(--ps) / var(--pw) * 100cqw); }
 @media (prefers-reduced-motion: reduce) { .tzx-pic, .tzx-cap { transition: none; } }
 /* where it went, and what to know: room kept for three lines so the page above never jumps */
-.tzx-notes { flex: none; min-height: calc(3 * 1.45em); font-size: var(--fs-label); line-height: 1.45; color: var(--graphite); }
+.tzx-notes { flex: none; min-height: calc(4 * 1.45em); font-size: var(--fs-label); line-height: 1.45; color: var(--graphite); }
 .tzx-where { color: var(--ink); }
 .tzx-note.warn { color: var(--redpen); }
 .tzx-code { min-width: 0; min-height: 0; overflow: auto; padding: 12px 16px 12px 0; font: var(--fs-label)/1.6 var(--font-mono); color: var(--ink); background: var(--sheet); white-space: pre; user-select: text; cursor: text; outline: none; }

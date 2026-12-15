@@ -46,6 +46,7 @@ import { PACKAGE_COMMANDS } from './package-commands';
     ['mindmap', /\bmindmap\b/],
     ['spy', /\bspy using\b|\\spy\b/],
     // pgfplots' libraries (written as \usepgfplotslibrary, after pgfplots: TD.preamble)
+    ['pgfplots.groupplots', /\\begin\{groupplot\}/],
     ['pgfplots.fillbetween', /\bfill between\b|\\tikzfillbetween\b|\bintersection segments\b|\bsoft clip\b/],
     ['pgfplots.groupplots', /\\begin\{groupplot\}|\\nextgroupplot\b|\bgroup style\b/],
     ['pgfplots.polar', /\\begin\{polaraxis\}/],

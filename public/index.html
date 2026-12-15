@@ -690,6 +690,17 @@
           <!---->
 <button type="button" class="press" id="zoomFitW" title="Fit to width"><!--[-1--><!--]--><!---->Fit Width<!----></button><!---->
         </div>
+        
+        <span class="vb-sep" id="stepSep" aria-hidden="true" hidden=""></span>
+        <div class="zoom" id="stepBar" role="group" aria-label="Slide Steps" hidden="">
+          <span class="vb-lab">step</span>
+          <!---->
+<button type="button" class="press" id="stepPrev" title="Previous step"><!--[-1--><!--]--><!---->‹<!----></button><!---->
+          <!---->
+<button type="button" class="press" id="stepVal" title="Show every step"><!--[-1--><!--]--><!----></button><!---->
+          <!---->
+<button type="button" class="press" id="stepNext" title="Next step"><!--[-1--><!--]--><!---->›<!----></button><!---->
+        </div>
       </div>
       <div id="hint" hidden=""></div>
       <div id="emptyHint" hidden="">
@@ -764,6 +775,8 @@
 <!></select><!--]--><!---->
         <span id="tikzSelWrap"><!---->
 <!--[0--><label class="chk"><input type="checkbox" id="tikzSelOnly"/><!---->Selection only<!----></label><!--]--><!----></span>
+        <span id="tikzStepsWrap" hidden=""><!---->
+<!--[0--><label class="chk" title="Show shapes step by step with Beamer’s \visible; off: everything at once"><input type="checkbox" checked="" id="tikzSteps"/><!---->Slide steps<!----></label><!--]--><!----></span>
         <!---->
 <span class="spacer"></span><!---->
         <!---->

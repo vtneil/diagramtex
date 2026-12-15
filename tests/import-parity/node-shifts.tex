@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\fill (0,0) circle (1pt); \begin{scope}[scale=2] \node[xshift=5mm] at (1,0) {text}; \node[above, yshift=3mm] at (2,0) {up}; \node[rotate=30, right] at (3,0) {turn}; \end{scope}
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\fill (0,0) circle (1pt); \begin{scope}[scale=2] \node[draw, xshift=5mm] at (1,0) {text}; \node[draw, above, yshift=3mm] at (2,0) {up}; \end{scope}
+\end{scope}
+\begin{scope}[yshift=-10cm]
+\fill (0,0) circle (1pt); \begin{scope}[rotate=90] \node[draw, xshift=5mm] at (1,0) {text}; \node[above, yshift=3mm] at (2,0) {up}; \draw (0,-1) node[right, xshift=3mm] {p} -- (2,-1); \end{scope}
+\end{scope}
+\end{tikzpicture}

@@ -1,4 +1,6 @@
+import { STEP_PAGES, bothSteps, hasOverlays, onStep, otherSteps, plainSteps, readSteps, stepCount, tidySteps, wrapSteps } from './steps';
 import { measurementElement } from './measurement';
+import { classicTip, isClassic } from './tips';
 import { labelImage, onLabelFontsChange, prepareLabelFont } from './label-image';
 import { runtime as TD } from '../runtime';
 import { objectFont, docFontPreamble, docFont, mathFontOf, matchingMathFont, mathFontPreamble, MATH_FONTS, hasThai, thaiFallback, finishThai, THAI_BREAK_DEF, THAI_PDF, type TexEngine } from '../core/doc-fonts';
@@ -9,12 +11,13 @@ import { inlineEnvs, logicalLines, mathEnvAt } from '../core/tex-envs';
 import { textModeMath } from './math-rewrite';
 import { escapeHtml } from '../core/html';
 import { katexTextFace } from './katex-fonts';
+import { CM_KERNS } from './katex-cm-kerns';
 let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each drawing
 // Shape definitions: geometry, handles, SVG rendering and TikZ export.
 // Units: world coordinates are SVG px (y down). 40px = 1cm in TikZ (y up).
 (function () : any {
   TD.unsaved = TD.unsaved || []; // checks that say an open editor holds edits not yet applied
-  TD.VERSION = '1.63.0'; // app version: bump with each release tag (shown in the sidebar footer)
+  TD.VERSION = '1.64.0'; // app version: bump with each release tag (shown in the sidebar footer)
   const PX = (TD.PX_PER_CM = 40);
   const K = (TD.PT_PER_PX = 28.4528 / PX); // pt per px
   TD.GRID = 10;
@@ -79,10 +82,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   };
   const css = TD.css;
 
-  // Arrow tips: [key, name, TikZ arrows.meta spec]
+  // Arrow tips: [key, name, TikZ's name for it: arrows.meta's, but the small and curved ones, which came before it (tips.ts)]
   const TIP_DEFS = [
     ['none', 'None', ''],
     ['stealth', 'Stealth', 'Stealth'], ['latex', 'Latex', 'Latex'], ['to', 'To (open)', 'To'],
+    ['stealthc', 'Stealth, small', 'stealth'], ['latexc', 'Latex, small', 'latex'], ['toc', 'To, small', 'to'], ['stealthp', 'Stealth, curved', "stealth'"], ['latexp', 'Latex, curved', "latex'"],
     ['stealthr', 'Stealth, reversed', 'Stealth[reversed]'], ['latexr', 'Latex, reversed', 'Latex[reversed]'], ['tor', 'To, reversed', 'To[reversed]'],
     ['stealth2', 'Double stealth', 'Stealth[] Stealth[]'], ['latex2', 'Double latex', 'Latex[] Latex[]'], ['to2', 'Double to', 'To[] To[]'],
     ['harpoon', 'Harpoon (left)', 'Straight Barb[harpoon]'], ['harpoonr', 'Harpoon (right)', 'Straight Barb[harpoon, swap]'],
@@ -98,6 +102,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   TD.TIPS = TIP_DEFS.map(([k, n]) => [k, n]);
   const TIKZ_TIP = Object.fromEntries<any>(TIP_DEFS.filter((d) => d[2]).map(([k, , t]) => [k, t]));
   TD.TIKZ_TIP = TIKZ_TIP;
+  // (stealth' and latex' are the arrows library's, the other small ones TikZ's own)
+  const tipLibs = (X: any, tips: any[]) => { for (const t of tips) if (t && t !== 'none' && !/^(stealth|latex|to)c$/.test(t)) X.libs.add(isClassic(t) ? 'arrows' : 'arrows.meta'); };
   // line decorations
   TD.SHAFTS = [['single', 'Single'], ['double', 'Double'], ['wave', 'Wavy'], ['ticks', 'Ticked']];
   TD.CROSSES = [['none', 'None'], ['hop', 'Hop over lines below'], ['gap', 'Gap (white halo)']];
@@ -186,6 +192,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const n = { x: -u.y, y: u.x };
     const at = (a: any, b: any) => ({ x: P.x - u.x * a + n.x * b, y: P.y - u.y * a + n.y * b });
     const W = 0.375 * L;
+    if (isClassic(type)) {
+      const T = classicTip(type, w);
+      return { svg: `<path d="${T.path((a, b) => pt(at(a, b)))}" fill="${T.open ? 'none' : color}"${T.stroke ? ` stroke="${color}" stroke-width="${T.stroke}" stroke-linejoin="round" stroke-linecap="round"` : ''}/>`, back: T.back };
+    }
     const cmTo = (d: any, dir: any) => cmArrow(P, u, w, color, (1.6 + 2.2 * lw) / K, d, dir);
     switch (type) {
       case 'stealth':
@@ -354,7 +364,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const mt = ext(s, 'midTip');
     if (mt !== 'none') marks.push(`mark=at position 0.5 with {\\arrow{${TIKZ_TIP[mt]}}}`);
     if (s.bpTip && s.bpTip !== 'none' && fr) for (const p of fr) marks.push(`mark=at position ${f(p)} with {\\arrow{${TIKZ_TIP[s.bpTip]}}}`);
-    if (marks.length) { o.push(`postaction={decorate, decoration={markings, ${marks.join(', ')}}}`); X.libs.add('decorations.markings'); X.libs.add('arrows.meta'); }
+    if (marks.length) { o.push(`postaction={decorate, decoration={markings, ${marks.join(', ')}}}`); X.libs.add('decorations.markings'); tipLibs(X, [mt, s.bpTip]); if (mt === 'none' && !s.bpTip) X.libs.add('arrows.meta'); }
     return o;
   }
   // Crossing hops: where this straight-segment path crosses shapes drawn below it.
@@ -397,7 +407,21 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return hops.some((h: any) => h.length) ? { hops, r } : null;
   }
   // straight path through P with hops → SVG d and TikZ path
-  function hopPaths(P: any, H: any, X?: any) {
+  // rounded corners as pgf rounds them (\pgfprocessround): each corner left from `r` before it to `r` after it along a
+  // Bézier curve, however short the pieces are. → [from, control, control, to] for the corner B between A and C
+  const roundAt = (A: any, B: any, C: any, r: number) => {
+    const u = norm(sub(A, B)), v = norm(sub(C, B)), k = r * (1 - 0.5522847), at = (w: any, t: number) => ({ x: B.x + w.x * t, y: B.y + w.y * t });
+    return [at(u, r), at(u, k), at(v, k), at(v, r)];
+  };
+  // a polyline's corner radius: only its straight form has corners (TikZ's rounded corners)
+  const cornerR = (s: any) => (!s.smooth && s.radius > 0 && s.pts.length > 2 ? +s.radius : 0);
+  // a polyline (its points A) with its corners rounded, as [from, control, control, to] for each corner, in order; a
+  // closed one's first corner comes first
+  TD.polyCorners = (s: any, A: any[]) => {
+    const r = cornerR(s), n = A.length;
+    return A.map((B, i) => (r && (s.closed || (i > 0 && i < n - 1)) ? roundAt(A[(i + n - 1) % n], B, A[(i + 1) % n], r) : null));
+  };
+  function hopPaths(P: any, H: any, X?: any, corner = 0) {
     const { hops, r } = H;
     let d = 'M' + pt(P[0]), tz = X ? X.c(P[0].x, P[0].y) : '';
     for (let i = 0; i + 1 < P.length; i++) {
@@ -408,8 +432,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         d += `L${pt(p1)}A${r2(r)},${r2(r)} 0 0,1 ${pt(p2)}`;
         if (X) { const th = (Math.atan2(-u.y, u.x) * 180) / Math.PI; tz += ` -- ${X.c(p1.x, p1.y)} arc[start angle=${f(th + 180)}, end angle=${f(th)}, radius=${X.len(r)}]`; }
       }
-      d += 'L' + pt(B);
-      if (X) tz += ` -- ${X.c(B.x, B.y)}`;
+      // (a rounded corner is written as its curve: rounded corners would also round where a hop's arc meets the line)
+      const c = corner && i + 2 < P.length ? roundAt(A, B, P[i + 2], corner) : null;
+      d += 'L' + pt(c ? c[0] : B) + (c ? `C${c.slice(1).map(pt).join(' ')}` : '');
+      if (X) tz += c ? ` -- ${X.c(c[0].x, c[0].y)} .. controls ${X.c(c[1].x, c[1].y)} and ${X.c(c[2].x, c[2].y)} .. ${X.c(c[3].x, c[3].y)}` : ` -- ${X.c(B.x, B.y)}`;
     }
     return { d, tz };
   }
@@ -647,12 +673,35 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   const spaceVar = (bf: boolean, it: boolean) => (bf ? 1 : 0) + (it ? 2 : 0);
   // `it`: the text around is italic, so \emph turns it upright, as LaTeX does; `pt`: the size a switch round it set;
   // `bf`: bold; `cm`: in the Computer Modern face (not \texttt's or \textsf's system fonts), whose spaces are TeX's
-  function proseHtml(nodes: any, it = false, pt: number | null = null, bf = false, cm = true): string {
+  // TeX's kerns between two letters of one Computer Modern font (To, We, av), which KaTeX's faces don't have: as the
+  // space after the first. kf: the text's own face, which \textbf and the like (bf, it) are against, as in texSpaces
+  type KernFace = { base: 'Main' | 'SansSerif'; bold: boolean; italic: boolean };
+  const kernTable = (kf: KernFace, bf: boolean, it: boolean) => {
+    const b = kf.bold || bf, i = kf.italic || it;
+    return CM_KERNS[`${kf.base}-${b ? (i ? 'BoldItalic' : 'Bold') : i ? 'Italic' : 'Regular'}`] || CM_KERNS[`${kf.base}-${b ? 'Bold' : 'Regular'}`];
+  };
+  function kernText(html: string, table: Record<string, Record<string, number>>) {
+    return html.replace(/(<[^>]*>|&[^;\s]+;)|[^<&]+/g, (run: string, tag: string) => {
+      if (tag) return run;
+      let out = '', held = '', by = 0; // (held: letters with the same kern after each)
+      const put = () => { if (held) out += `<span style='letter-spacing:${by}em'>${held}</span>`; held = ''; };
+      for (let n = 0; n < run.length; n++) {
+        const k = table[run.charCodeAt(n)]?.[run.charCodeAt(n + 1)] || 0;
+        if (k !== by || !k) put();
+        by = k;
+        if (k) held += run[n]; else out += run[n];
+      }
+      put();
+      return out;
+    });
+  }
+  function proseHtml(nodes: any, it = false, pt: number | null = null, bf = false, cm = true, kf: KernFace | null = null): string {
     const k = spaceVar(bf, it), ws = cm ? `word-spacing:var(--tw${k})` : 'word-spacing:normal';
     return nodes.map((n: any) => {
       if (typeof n === 'string') {
-        if (!cm || !/[.?!:]/.test(n)) return ligatures(esc(n));
-        return ligatures(esc(n.replace(SENTENCE_END, '$1$2\uE102'))).replace(/\uE102/g, `<span style='word-spacing:calc(var(--tw${k}) + var(--tx${k}))'> </span>`);
+        const kern = (h: string) => (kf ? kernText(h, kernTable(kf, bf, it)) : h);
+        if (!cm || !/[.?!:]/.test(n)) return kern(ligatures(esc(n)));
+        return kern(ligatures(esc(n.replace(SENTENCE_END, '$1$2\uE102')))).replace(/\uE102/g, `<span style='word-spacing:calc(var(--tw${k}) + var(--tx${k}))'> </span>`);
       }
       if (n.sym) return PROSE_SYMS[n.sym];
       if (n.acc !== undefined) return esc(n.acc);
@@ -662,16 +711,17 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       if (n.raw !== undefined) return rawHtml(n.raw);
       if (n.size) { // (word-spacing again: an inherited one is the outer size's length)
         const to = PROSE_SIZES[n.size], em = Math.round((pt ? to / pt : to / 10) * 1e5) / 1e5;
-        return `<span style='font-size:${pt ? `${em}em` : `calc(var(--txn,1)*${em}em)`};${ws}'>${proseHtml(n.kids, it, to, bf, cm)}</span>`;
+        return `<span style='font-size:${pt ? `${em}em` : `calc(var(--txn,1)*${em}em)`};${ws}'>${proseHtml(n.kids, it, to, bf, cm, kf)}</span>`;
       }
-      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'};${cm ? `word-spacing:var(--tw${spaceVar(bf, !it)})` : ws}'>${proseHtml(n.kids, !it, pt, bf, cm)}</span>`;
-      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it, pt, bf, cm)}</span>` : proseHtml(n.kids, it, pt, bf, cm); }
+      if (n.cmd === 'emph') return `<span style='font-style:${it ? 'normal' : 'italic'};${cm ? `word-spacing:var(--tw${spaceVar(bf, !it)})` : ws}'>${proseHtml(n.kids, !it, pt, bf, cm, kf)}</span>`;
+      if (n.spec !== undefined) { const c = TD.tikzColor?.(n.spec); return c ? `<span style='color:${c}'>${proseHtml(n.kids, it, pt, bf, cm, kf)}</span>` : proseHtml(n.kids, it, pt, bf, cm, kf); }
       const kit = /^(textit|textsl)$/.test(n.cmd) ? true : /^(textup|textnormal)$/.test(n.cmd) ? false : it;
       const kbf = n.cmd === 'textbf' ? true : /^(textmd|textnormal)$/.test(n.cmd) ? false : bf;
+      const kkf = !kf || !/^(texttt|textsf|textrm|textnormal)$/.test(n.cmd) ? kf : n.cmd === 'texttt' ? null : { ...kf, base: n.cmd === 'textsf' ? 'SansSerif' as const : 'Main' as const };
       const kcm = /^(texttt|textsf)$/.test(n.cmd) ? false : /^(textrm|textnormal)$/.test(n.cmd) ? true : cm;
-      if ((!n.cmd || !PROSE_CMDS[n.cmd]) && kcm === cm) return proseHtml(n.kids, kit, pt, kbf, kcm);
+      if ((!n.cmd || !PROSE_CMDS[n.cmd]) && kcm === cm) return proseHtml(n.kids, kit, pt, kbf, kcm, kkf);
       const kws = kcm ? `word-spacing:var(--tw${spaceVar(kbf, kit)})` : 'word-spacing:normal';
-      return `<span style='${PROSE_CMDS[n.cmd]};${kws}'>${proseHtml(n.kids, kit, pt, kbf, kcm)}</span>`;
+      return `<span style='${PROSE_CMDS[n.cmd]};${kws}'>${proseHtml(n.kids, kit, pt, kbf, kcm, kkf)}</span>`;
     }).join('');
   }
   // nodes → source, with `escStr` deciding how plain characters are written
@@ -728,8 +778,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // `size`: the LaTeX size the text is drawn at (textStyle's mathSize). Its formulas are drawn with that size's command
   // in a box at 10pt: both engines' size tables are LaTeX's (\small maths has 6pt and 5pt scripts, \large 8pt and 6pt),
   // and each size is drawn in TeX's design for it (KaTeX: katex-scripts-td3.css; Temml: mathml-svg.ts)
-  function textHtml(text: any, size = '') {
-    const pt = size && TD.math ? PROSE_SIZES[size] : 0, cacheKey = pt ? text + '\u0000' + size : text;
+  // kf: the face its plain text is kerned in (a drawing's: the document's own text is the browser's to set)
+  function textHtml(text: any, size = '', kf: KernFace | null = null) {
+    const pt = size && TD.math ? PROSE_SIZES[size] : 0, cacheKey = pt || kf ? text + '\u0000' + (pt ? size : '') + (kf ? `\u0000${kf.base}${+kf.bold}${+kf.italic}` : '') : text;
     if (htmlCache.has(cacheKey)) return htmlCache.get(cacheKey);
     const render = (tex: string) => (pt ? `<span class="td-msz" style="font-size:${Math.round((10 / pt) * 1e5) / 1e5}em;--td-lh:${Math.round(1.2 * (pt / 10) * 1e5) / 1e5};--td-lh0:${Math.round(0.5 * (pt / 10) * 1e5) / 1e5}">${TD.math.render(`\\${size} ${tex}`)}</span>` : TD.math.render(tex));
     // The text round the formulas is read as one (\textbf{a $x$ b}, {$x$}: a group or command may hold formulas), each
@@ -743,7 +794,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         // siunitx's and mhchem's commands in text (\SI{10}{\kilo\ohm} with no $) are drawn as the formulas they make
         return textModeMath(seg.s, (n) => TD.math?.ownMacro?.(n)).map((p) => (p.math && TD.math ? hold(render(p.s)) : p.s.replace(/[\uE100\uE101]/g, ''))).join('');
       }).join('');
-      return proseHtml(parseProse(prose)).replace(/\uE100(\d+)\uE101/g, (_: string, n: string) => maths[+n] ?? '') || '&#8203;';
+      return proseHtml(parseProse(prose), false, null, false, true, kf).replace(/\uE100(\d+)\uE101/g, (_: string, n: string) => maths[+n] ?? '') || '&#8203;';
     });
     const html = lines.map((l) => `<div>${l}</div>`).join('');
     if (!TD.math.isPending(html)) htmlCache.set(cacheKey, html);
@@ -835,7 +886,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const mathSize = named && size !== 'normalsize' && PROSE_SIZES[size] ? size : '';
     const face = (n !== 10 ? `TDScript_${kind}${n}, ` : '') + fam;
     const key = !st || !st.font || st.font === 'default' ? df.key : st.font;
-    return { px, mathSize, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}${textInMaths(key, fam)}` };
+    const roman = /^KaTeX_(Main|SansSerif)\b/.exec(fam), kern: KernFace | null = roman ? { base: roman[1] as KernFace['base'], bold: !!st?.bold, italic: !!st?.italic } : null;
+    return { px, mathSize, kern, css: `font-size:${r2(px)}px;font-family:${face.replace(/"/g, "'")};${st && st.bold ? 'font-weight:bold;' : ''}${st && st.italic ? 'font-style:italic;' : ''}${texSpaces(fam, !!st?.bold, !!st?.italic, n)}${textInMaths(key, fam)}` };
   }
   TD.textStyle = textStyle;
   // a wrapping text is exactly its text width wide (the TikZ text width), so resizing it keeps its edges
@@ -937,26 +989,43 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     let box = sizeCache.get(key);
     if (cachedGeometryDepth && box?.html != null) return { ...box, px, mathPx, css: ts.css };
     if (box?.pending && TD.math.finalizing) box = undefined;
-    if (!box && TD.math.previewing && previewSizes.has(key) && TD.math.isPending(textHtml(text, ts.mathSize))) {
-      const next = textHtml(text, ts.mathSize), previous = previewSizes.get(key);
+    if (!box && TD.math.previewing && previewSizes.has(key) && TD.math.isPending(textHtml(text, ts.mathSize, ts.kern))) {
+      const next = textHtml(text, ts.mathSize, ts.kern), previous = previewSizes.get(key);
       const markers = TD.math.pendingIds(next).map((id: number) => `<!--td-math-pending:${id}-->`).join('');
       // Keep a whole label's already-rendered preview until all of its
       // formulae are ready, instead of repeatedly generating mixed-engine images.
       box = { ...previous, pending: true, html: TD.math.cleanPreview(previous.html) + markers };
       sizeCache.set(key, box);
     }
-    if (!box && batch) { batch.set(key, { css: ts.css, text, tw: st.tw, mathSize: ts.mathSize }); box = { w: 10, h: 10 }; } // measured with the rest, then drawn again
+    if (!box && batch) { batch.set(key, { css: ts.css, text, tw: st.tw, mathSize: ts.mathSize, kern: ts.kern }); box = { w: 10, h: 10 }; } // measured with the rest, then drawn again
     else if (!box) {
       const m = measurementElement();
       const scale = measureStyle(m!, ts.css);
-      m!.innerHTML = textHtml(text, ts.mathSize);
+      m!.innerHTML = textHtml(text, ts.mathSize, ts.kern);
       const measured = measuredBox(m!, scale, st.tw > 0);
-      box = { w: boxW(st, measured.w), h: measured.h, pending: TD.math.isPending(textHtml(text, ts.mathSize)), html: textHtml(text, ts.mathSize) };
+      box = { w: boxW(st, measured.w), h: measured.h, pending: TD.math.isPending(textHtml(text, ts.mathSize, ts.kern)), html: textHtml(text, ts.mathSize, ts.kern) };
       sizeCache.set(key, box);
     }
-    return { ...box, px, mathPx, css: ts.css, html: box.pending && !TD.math.finalizing ? box.html : textHtml(text, ts.mathSize) };
+    return { ...box, px, mathPx, css: ts.css, html: box.pending && !TD.math.finalizing ? box.html : textHtml(text, ts.mathSize, ts.kern) };
   }
   TD.textBox = textBox;
+  // how far below the top of its box a text's baseline is (px; the last line's), where TeX hangs it from: formulas
+  // and words sit at different heights in their boxes. Measured once per text and style, as the box is.
+  const baseCache = new Map<string, number>();
+  TD.textBase = (text: any, st: any): number => {
+    const b = textBox(text, st), key = b.css + '|' + b.html, had = baseCache.get(key);
+    if (had != null) return had;
+    if (batch || b.pending || b.html == null) return b.h / 2 + 0.285 * b.px; // (drawn again once it can be measured)
+    const m = measurementElement()!, scale = measureStyle(m, b.css), mark = document.createElement('span');
+    m.innerHTML = b.html;
+    mark.className = 'measure-base'; // (measurement.ts: an empty box on the baseline)
+    (m.lastElementChild?.tagName === 'DIV' ? m.lastElementChild : m).append(mark);
+    const base = (mark.getBoundingClientRect().bottom - m.getBoundingClientRect().top) / scale;
+    mark.remove();
+    if (baseCache.size > 4000) baseCache.clear();
+    baseCache.set(key, base);
+    return base;
+  };
 
   // Measuring a text forces the page's layout, and with thousands of labels on the canvas each one costs
   // milliseconds. measureBatch(fn) runs fn noting every text it has no size for, measures them all in one
@@ -977,13 +1046,13 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const d = document.createElement('div');
       d.className = m!.className;
       const scale = measureStyle(d, 'position:absolute;left:-10000px;top:0;visibility:hidden;' + it.css);
-      d.innerHTML = textHtml(it.text, it.mathSize);
+      d.innerHTML = textHtml(it.text, it.mathSize, it.kern);
       frag.appendChild(d); els.push([key, d, scale]);
     }
     host!.appendChild(frag);
     for (const [key, d, scale] of els) {
       const measured = measuredBox(d, scale, miss.get(key).tw > 0);
-      sizeCache.set(key, { w: boxW(miss.get(key), measured.w), h: measured.h, pending: TD.math.isPending(d.innerHTML), html: textHtml(miss.get(key).text, miss.get(key).mathSize) });
+      sizeCache.set(key, { w: boxW(miss.get(key), measured.w), h: measured.h, pending: TD.math.isPending(d.innerHTML), html: textHtml(miss.get(key).text, miss.get(key).mathSize, miss.get(key).kern) });
     }
     for (const [, d] of els) d.remove();
     return fn();
@@ -1021,10 +1090,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
 
   // Escape text for TikZ node contents (outside math only). An empty line is \mbox{}: in a node with a text width its
   // \\ ends a paragraph, so a second \\ straight after it (or one first) stops LaTeX ("There's no line here to end").
-  function tikzText(text: any) {
+  function tikzText(text: any, font?: string) {
     const lines = logicalLines(String(text));
     const tex = lines.map((line) => lines.length > 1 && !line.trim() ? '\\mbox{}' :
-      segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : escapeSpecials(seg.s))).join(''));
+      segments(line).map((seg) => (seg.math ? `$${mathTex(seg)}$` : escapeSpecials(seg.s, font === 'cmtt' || font === 'courier'))).join(''));
     return tex.map((line, i) => (i ? guardStart(line) : line)).join(' \\\\ ');
   }
 
@@ -1065,7 +1134,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     o.push(`pos=${r2(s.labelPos ?? 0.5)}`);
     o.push(...textOpts(s, X));
     if (textBreaks(s.label)) o.push('align=center'); // (its lines, centred as the canvas draws them)
-    return ` node[${o.join(', ')}] {${tikzText(s.label)}}`;
+    return ` node[${o.join(', ')}] {${tikzText(s.label, s.font)}}`;
   }
 
   // ---------- TikZ helpers ----------
@@ -1159,7 +1228,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     if (arrows) {
       const a = s.startTip && s.startTip !== 'none' ? `{${TIKZ_TIP[s.startTip]}}` : '';
       const b = s.endTip && s.endTip !== 'none' ? `{${TIKZ_TIP[s.endTip]}}` : '';
-      if (a || b) { o.push(`${a}-${b}`); X.libs.add('arrows.meta'); }
+      if (a || b) { o.push(`${a}-${b}`); tipLibs(X, [s.startTip, s.endTip]); }
     }
     if (TD.LINEISH.has(s.type)) o.push(...decoOpts(s, X, bends));
     else if (s.stroke && s.shaft === 'double') o.push(`double, double distance=${X.pt(doubleGap(s))}`); // a closed shape's double outline
@@ -1463,8 +1532,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const us = norm(sub(P0, { x: s.cx1, y: s.cy1 }), norm(sub(P0, P1)));
       const te = tip(s.endTip, P1, ue, s.width, col), ts = tip(s.startTip, P0, us, s.width, col);
       const c = { ...s };
-      c.x1 -= us.x * ts.back; c.y1 -= us.y * ts.back; c.cx1 -= us.x * ts.back; c.cy1 -= us.y * ts.back;
-      c.x2 -= ue.x * te.back; c.y2 -= ue.y * te.back; c.cx2 -= ue.x * te.back; c.cy2 -= ue.y * te.back;
+      c.x1 -= us.x * ts.back; c.y1 -= us.y * ts.back; // (as pgf does: the end comes back, its control point stays)
+      c.x2 -= ue.x * te.back; c.y2 -= ue.y * te.back;
       const dOf = (q: any) => `M${r2(q.x1)},${r2(q.y1)}C${r2(q.cx1)},${r2(q.cy1)} ${r2(q.cx2)},${r2(q.cy2)} ${r2(q.x2)},${r2(q.y2)}`;
       const L = this.labelAt(s);
       return wrap(s, strokeSvg(s, dOf(c), dOf(s)) + ts.svg + te.svg) + hit(dOf(s), ctx) + labelSvg(s, L.P, L.u, ctx);
@@ -1561,9 +1630,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   }
 
   // a polyline's path through points A (straight, or smooth through them), closed with Z when the shape is
-  const polyD = (s: any, A: any) => (s.smooth && A.length > 2
-    ? 'M' + pt(A[0]) + polySegs(A, s).map(([a, b, c]) => `C${pt(a)} ${pt(b)} ${pt(c)}`).join('')
-    : A.map((p: any, i: any) => (i ? 'L' : 'M') + pt(p)).join('')) + (s.closed ? 'Z' : '');
+  const polyD = (s: any, A: any) => {
+    if (s.smooth && A.length > 2) return 'M' + pt(A[0]) + polySegs(A, s).map(([a, b, c]) => `C${pt(a)} ${pt(b)} ${pt(c)}`).join('') + (s.closed ? 'Z' : '');
+    const C = TD.polyCorners(s, A);
+    // (a closed one starts where its first corner's curve ends, and that curve closes it)
+    const curve = (c: any) => `C${c.slice(1).map(pt).join(' ')}`;
+    return A.map((p: any, i: any) => (i ? 'L' + pt(C[i] ? C[i][0] : p) + (C[i] ? curve(C[i]) : '') : 'M' + pt(C[0] ? C[0][3] : p))).join('')
+      + (C[0] ? 'L' + pt(C[0][0]) + curve(C[0]) : '') + (s.closed ? 'Z' : '');
+  };
   T.poly = {
     name: 'Polyline',
     create: (p: any, d: any) => ({ type: 'poly', pts: [[p.x, p.y], [p.x, p.y]], closed: false, ...lineStyle(d), fill: d.fill || null, startTip: 'none', endTip: 'none', ...TD.LINE_EXTRA, bpTip: 'none' }),
@@ -1604,7 +1678,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const dOf = (A: any) => polyD(s, A);
       const fillHit = s.closed && s.fill;
       const H = !s.smooth && hopsFor(s, s.closed ? [...Q, Q[0]] : Q, ctx.scene);
-      const dQ = H ? hopPaths(s.closed ? [...Q, Q[0]] : Q, H).d + (s.closed ? 'Z' : '') : dOf(Q);
+      const dQ = H ? hopPaths(s.closed ? [...Q, Q[0]] : Q, H, null, cornerR(s)).d + (s.closed ? 'Z' : '') : dOf(Q);
       return wrap(s, strokeSvg(s, dQ, dOf(P), polyBends(s, P), s.closed) + tips) + hit(dOf(P), ctx) +
         (fillHit && !ctx.export ? `<path class="hitfill" d="${dOf(P)}"/>` : '');
     },
@@ -1614,8 +1688,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       const sh = TD.shadowTikz?.(s, X) ?? [];
       const c = cmd(s, s.closed) || (sh.length ? '\\path' : null);
       if (!c) return '';
-      const style = () => [...styleOpts(s, X, { fill: s.closed, arrows: !s.closed, bends: polyBendFractions(s) }), ...sh];
-      let path;
+      let path, round = cornerR(s);
+      const style = () => [...styleOpts(s, X, { fill: s.closed, arrows: !s.closed, bends: polyBendFractions(s) }), ...(round ? [`rounded corners=${X.pt(round)}`] : []), ...sh];
       if (s.smooth && s.pts.length > 2) {
         const P = s.pts.map((p: any) => ({ x: p[0], y: p[1] }));
         const n = P.length, straight = (i: number) => s.curv && s.corner && (s.corner[i] || (!s.closed && i === 0)) && (s.corner[(i + 1) % n] || (!s.closed && i + 1 === n - 1));
@@ -1630,7 +1704,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       } else {
         const P = s.pts.map((p: any) => ({ x: p[0], y: p[1] }));
         const H = hopsFor(s, s.closed ? [...P, P[0]] : P, X.scene);
-        path = H ? hopPaths(s.closed ? [...P, P[0]] : P, H, X).tz + (s.closed ? ' -- cycle' : '')
+        const hopped = H && hopPaths(s.closed ? [...P, P[0]] : P, H, X, round).tz;
+        if (H) round = 0; // (its corners are in the path)
+        path = hopped ? hopped + (s.closed ? ' -- cycle' : '')
           : s.pts.map((p: any) => X.c(p[0], p[1])).join(' -- ') + (s.closed ? ' -- cycle' : '');
       }
       return `${c}${opts(style())} ${path};`;
@@ -1734,9 +1810,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     },
   };
 
-  function shade(hex: any, k: any) { // k<1 darker
+  function mix(hex: any, k: number, other: number) { // k of the colour, the rest of white (255) or black (0)
     const n = parseInt(hex.slice(1), 16);
-    const ch = (v: any) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0');
+    const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * k + other * (1 - k)))).toString(16).padStart(2, '0');
     return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
   }
   T.ball = {
@@ -1752,9 +1828,11 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     samples: (s: any) => [{ x: s.cx - s.r, y: s.cy - s.r }, { x: s.cx + s.r, y: s.cy + s.r }],
     svg(s: any, ctx: any) {
       const id = 'bg-' + ++ballDrawn; // unique to this drawing: url(#id) finds the first copy in the page, which may not be rendered
-      const c = TD.parseColor(s.ballColor).hex;
-      return wrap(s, `<defs><radialGradient id="${id}" cx="0.42" cy="0.38" r="0.7" fx="0.3" fy="0.25">` +
-        `<stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, 0.35)}"/></radialGradient></defs>` +
+      // (pgf's own ball: circles from a point two fifths of the radius up and to the left out to twice the radius; its
+      // colours mix the ball's with white, then with black: tikz.code.tex)
+      const c = TD.parseColor(s.ballColor).hex, stops: [number, string][] = [[0, mix(c, 0.15, 255)], [0.18, mix(c, 0.75, 255)], [0.36, mix(c, 0.7, 0)], [0.5, mix(c, 0.5, 0)], [1, '#000000']];
+      return wrap(s, `<defs><radialGradient id="${id}" cx="0.5" cy="0.5" r="1" fx="0.3" fy="0.3">` +
+        `${stops.map(([at, v]) => `<stop offset="${at}" stop-color="${v}"/>`).join('')}</radialGradient></defs>` +
         `<circle cx="${r2(s.cx)}" cy="${r2(s.cy)}" r="${r2(s.r)}" fill="url(#${id})"/>`) +
         (ctx.export ? '' : `<circle class="hitfill" cx="${r2(s.cx)}" cy="${r2(s.cy)}" r="${r2(s.r)}"/>`);
     },
@@ -2080,7 +2158,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         const vb = L.dy > 0 && s.valign === 'bottom', vm = L.dy > 0 && s.valign === 'middle';
         o.push(vb ? 'anchor=south west' : vm ? 'anchor=west' : 'anchor=north west');
         const ny = vb ? F.y + F.h - L.p : vm ? F.y + F.h / 2 : F.y + L.p;
-        return frame + `\\node${opts(o)} at ${X.c(F.x + L.p, ny)} {${tikzText(s.text)}};`;
+        return frame + `\\node${opts(o)} at ${X.c(F.x + L.p, ny)} {${tikzText(s.text, s.font)}};`;
       }
       if (s.boxed) o.push(...frameOpts());
       if (s.tw > 0) o.push(`text width=${X.len(s.tw)}cm`, `align=${alignOr(s.align, 'left')}`, `inner sep=${s.boxed ? X.pt(textPad(s)) : '0pt'}`);
@@ -2091,9 +2169,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
       if ((s.valign === 'top' || s.valign === 'bottom') && (textBreaks(s.text) || s.tw > 0) && !s.angle) {
         const b = textBox(s.text, s), sep = s.tw > 0 && !s.boxed ? 0 : textPad(s), dn = s.valign === 'top' ? -1 : 1;
         o.push(dn < 0 ? 'anchor=north' : 'anchor=south');
-        return `\\node${opts(o)} at ${X.c(s.x, s.y + dn * (b.h / 2 + sep))} {${tikzText(s.text)}};`;
+        return `\\node${opts(o)} at ${X.c(s.x, s.y + dn * (b.h / 2 + sep))} {${tikzText(s.text, s.font)}};`;
       }
-      return `\\node${opts(o)} at ${X.c(s.x, s.y)} {${tikzText(s.text)}};`;
+      return `\\node${opts(o)} at ${X.c(s.x, s.y)} {${tikzText(s.text, s.font)}};`;
     },
   };
 
@@ -2286,11 +2364,13 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
   // Imported shapes carry s.tex (src/domain/tikzimport.ts importPicture): the statement they came from and a signature of
   // the shape as imported. While a statement's shapes are all there, in order and unchanged, it exports as it was
   // written (comments and formatting included); a picture with nothing changed exports exactly as written.
-  const SIG_SKIP = new Set(['id', 'tex', 'name', 'gname', 'g', 'scopeGroup', 'locked', 'hidden', 'ex']);
+  const SIG_SKIP = new Set(['id', 'tex', 'name', 'gname', 'g', 'scopeGroup', 'locked', 'hidden', 'ex', 'steps']);
   // round: numbers to 1e-4 px (the signature a move and a move back do not change)
   const stable = (v: any, R: any) => (Array.isArray(v) ? `[${v.map((q) : any => stable(q, R)).join(',')}]` : v && typeof v === 'object'
     ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) : any => JSON.stringify(k) + ':' + stable(v[k], R)).join(',')}}`
     : R && typeof v === 'number' ? JSON.stringify(Math.round(v * 1e4) / 1e4 || 0) : JSON.stringify(v));
+  TD.hasSteps = (shapes: any[]) => shapes.some((s: any) => s.steps || (s.tex?.src && hasOverlays(s.tex.src)));
+  TD.steps = { tidySteps, onStep, stepCount, bothSteps, otherSteps, readSteps, plainSteps };
   TD.texSig = function (s: any, round: any) {
     const c: Record<string, any> = {};
     for (const k of Object.keys(s)) if (!SIG_SKIP.has(k) && k[0] !== '_') c[k] = s[k];
@@ -2300,6 +2380,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     return h.toString(36) + '.' + str.length.toString(36);
   };
   const unchanged = (s: any) => !!(s.tex && s.tex.sig && s.tex.sig === TD.texSig(s));
+  // the steps of a slide it shows on (src/domain/steps.ts) are still its source's
+  const sameSteps = (s: any) => (s.steps || '') === (s.tex?.on || '');
   // what code written as-is needs: the packages and libraries the shapes would ask for
   function needs(list: any, X: any) {
     const Y = makeX(); Y.scene = X.scene || list;
@@ -2474,6 +2556,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     }
     return { own, every };
   }
+  // the point a node is placed from, for s.pos: its middle (null for a shape whose middle isn't its node's centre)
+  const placeRef = (r: any) => (r.type === 'text' || r.type === 'coord' ? { x: r.x, y: r.y } : r.type === 'ellipse' ? { x: r.cx, y: r.cy } : r.type === 'rect' ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null);
+  TD.placeRef = placeRef;
   // a node placed with the positioning library (s.pos = { k: 'right', v: '1cm of a', of, off }): written so
   // again while it is still where that puts it from the node it names
   function posCode(s: any, code: any, list: any, n: any) {
@@ -2481,7 +2566,8 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     if (s.type !== 'text' || !P || !code) return null;
     let r = null;
     for (let q = 0; q < n; q++) if (namesOf(list[q]).includes(P.of)) r = list[q];
-    if (!r || Math.abs(s.x - r.x - P.off[0]) > 1e-6 || Math.abs(s.y - r.y - P.off[1]) > 1e-6) return null;
+    const at = r && placeRef(r);
+    if (!at || Math.abs(s.x - at.x - P.off[0]) > 1e-6 || Math.abs(s.y - at.y - P.off[1]) > 1e-6) return null;
     const m = /^\\node(?:\[([^\]]*)\])? at \([^()]*\) \{/.exec(code);
     if (!m || /\banchor=/.test(m[1] || '') || stmtCount(code) !== 1) return null;
     const nm = s.tex && s.tex.i === 0 && s.tex.nm && s.tex.nm[0];
@@ -2518,6 +2604,16 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     }
     return { text: out, spans: spans.filter((x) => x.a) };
   };
+  /** The whole group of plots that starts at `n`, when nothing else is among them and they stand as panels; or null. */
+  function panelsFrom(shapes: any[], n: number, X: any) {
+    const s = shapes[n];
+    if (s.type !== 'plot' || !s.g || X.only || !TD.plotPanels || shapes[n - 1]?.g === s.g) return null;
+    let e = n; while (e < shapes.length && shapes[e].g === s.g) e++;
+    const run = shapes.slice(n, e);
+    const plain = (q: any) => q.type === 'plot' && q.dim !== 3 && (q.objectScale ?? 1) === 1 && (q.opacity ?? 1) === 1 && (q.steps || '') === (s.steps || '') && !q.scopeGroup === !s.scopeGroup;
+    if (run.length < 2 || !run.every(plain) || shapes.slice(e).some((q) => q.g === s.g)) return null;
+    return TD.plotPanels.grid(run);
+  }
   TD.tikzLines = function (shapes: any, X: any) {
     const items: any[] = [];
     const exportGroup = (s: any) => s.scopeGroup ? s.g : null;
@@ -2555,12 +2651,14 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         const run = shapes.slice(n, n + t.n);
         const whole = run.length === t.n && run.every((r: any, q: any) => r.tex && r.tex.p === t.p && r.tex.k === t.k && r.tex.i === q);
         // (a named point alone is simply written where it is now)
-        const same = whole && run.every((r: any) => r.g === s.g && !nativeChanged(r)) && run.every(unchanged), d = whole && !run.some(nativeChanged) && !same && !run.every((r: any) => r.type === 'coord') ? shiftOf(run) : null;
+        // (its steps are written round it: still the source's, with any the statement itself holds, or one set for all of it)
+        const asWas = run.every(sameSteps), oneSet = run.every((r: any) => (r.steps || '') === (s.steps || ''));
+        const same = whole && (asWas || oneSet) && run.every((r: any) => r.g === s.g && !nativeChanged(r)) && run.every(unchanged), d = whole && (asWas || oneSet) && !run.some(nativeChanged) && !same && !run.every((r: any) => r.type === 'coord') ? shiftOf(run) : null;
         // Patch a label only when every other field still matches its imported signature.
         // The original statement retains names, anchors, whitespace and option ordering.
         const label = t.label;
         let patched: string | null = null;
-        if (whole && t.n === 1 && label && s.type === 'text' && !nativeChanged(s)
+        if (whole && (asWas || oneSet) && t.n === 1 && label && s.type === 'text' && !nativeChanged(s)
           && TD.texSig({ ...s, text: label.value }) === t.sig && s.text !== label.value) {
           const text = String(s.text).split('\n').map((l, i, all) => (all.length > 1 && !l.trim() ? '\\mbox{}' : i ? guardStart(l) : l)).join('\\\\'); // an empty line as tikzText writes it
           let depth = 0, valid = true;
@@ -2574,16 +2672,25 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         }
         if (same || d || patched != null) {
           needs(run, X);
-          const own = TD.rawTikz.dedent((patched ?? t.src).slice(t.cut));
+          const was = TD.rawTikz.dedent((patched ?? t.src).slice(t.cut)), own = X.steps && asWas ? was : plainSteps(was);
+          const on = X.steps ? (asWas ? t.out : s.steps) || '' : '';
           // only moved: as written, in a shift scope outside its own scopes
           const ids = run.map((r: any) => r.id);
           // definitions outside their scopes (src/domain/rawtikz.ts says why)
           const defs = run.every((r: any) => r.type === 'tikz' && r.kind === 'defs');
           const ctx = defs ? [] : [...(every.has(t.p) ? [every.get(t.p)] : []), ...(t.ctx || [])];
+          if (on && !defs) ctx.push({ on });
           if (own.trim()) items.push(d && !defs ? { code: mark(ids, TD.rawTikz.wrapCode(own, ctx, X.c(d.dx, d.dy))), ctx: [], group: exportGroup(s), ids, at: [t.p, t.k], layer: (t.ctx || []).some(onLayer) } : { code: mark(ids, own), ctx, group: exportGroup(s), ids, at: [t.p, t.k], layer: (t.ctx || []).some(onLayer) });
           if (t.drop) (X.notes = X.notes || new Set()).add(`Picture options left out (they belong to the whole picture): ${t.drop.join(', ')}`);
           n += t.n; continue;
         }
+      }
+      // a group of plots standing as a groupplot's panels do: one groupplot
+      const panels = panelsFrom(shapes, n, X);
+      if (panels) {
+        const ids = panels.cells.map((q: any) => q.id);
+        items.push({ code: TD.plotPanels.tikz(panels, X, mark), ctx: X.steps && s.steps ? [{ on: s.steps }] : [], group: exportGroup(s), ids });
+        n += panels.cells.length; continue;
       }
       X.refs = refMap(s, shapes, n, X);
       let code, placed = null;
@@ -2595,8 +2702,9 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         placed = posCode(s, code, shapes, n);
         if (placed) code = placed;
       } finally { X.refs = null; }
-      // a node other statements still name keeps its name, as a coordinate where the text is (a named point
-      // renamed here keeps its old name the same way, for the code kept as written that uses it)
+      // a node other statements still name keeps its name: on the node, so what is placed beside it or drawn to its
+      // border stays where it is, else as a coordinate where the text is (a named point renamed here keeps its old name
+      // the same way, for the code kept as written that uses it)
       // (not one a named point of the same statement still writes: \coordinate (A) at … coordinate (B) at …)
       const sibling = (nm: any) => shapes.some((q: any) => q !== s && q.type === 'coord' && q.tikzName === nm && q.tex && t && q.tex.p === t.p && q.tex.k === t.k);
       const old = t && t.nm && t.i === 0 ? t.nm.filter((nm: any) => !(s.type === 'coord' && nm === s.tikzName) && !sibling(nm)) : [];
@@ -2608,14 +2716,16 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         if (m) { code = code.replace(m[0], `\\node${m[1] || ''} (${old[0]}) at (`); chainNm = old[0]; }
         else if (code.includes(`(${old[0]})`)) chainNm = old[0];
       }
-      // a block written as a node (a table, a tabular in a node) takes the name the code still uses on that node
-      if (code && old.length && !placed && !chainNm && s.type !== 'text' && s.type !== 'coord') {
+      // a text, or a block written as a node (a table, a tabular in a node), takes the name the code still uses on it
+      let onNode = false;
+      if (code && old.length && !placed && !chainNm && s.type !== 'coord' && !(s.type === 'text' && nativeChanged(s))) {
         const m = /^\\node(\[(?:[^\[\]]|\[[^\[\]]*\])*\])?\s*at\s*\(/.exec(code);
-        if (m) code = code.replace(m[0], `\\node${m[1] || ''} (${old[0]}) at (`) + old.slice(1).map((nm: any) => `\n\\coordinate (${nm}) at (${old[0]});`).join('');
+        if (m) { onNode = true; code = code.replace(m[0], () => `\\node${m[1] || ''} (${old[0]}) at (`) + old.slice(1).map((nm: any) => `\n\\coordinate (${nm}) at (${old[0]});`).join(''); }
       }
-      if (code && old.length && !placed && !chainNm && !nativeChanged(s) && (s.type === 'text' || s.type === 'coord')) code += '\n' + old.map((nm: any) => `\\coordinate (${nm}) at ${X.c(s.x, s.y)};`).join('\n');
+      if (code && old.length && !placed && !chainNm && !onNode && !nativeChanged(s) && (s.type === 'text' || s.type === 'coord')) code += '\n' + old.map((nm: any) => `\\coordinate (${nm}) at ${X.c(s.x, s.y)};`).join('\n');
       if (code && chainNm) code += `\n\\chainin (${chainNm})${s.chain.name && s.chain.name !== 'chain' ? ` [on chain=${s.chain.name}]` : ''};`;
-      if (code) items.push({ code: mark([s.id], code), ctx: ownCtx || [], group: exportGroup(s), ids: [s.id] });
+      const on = X.steps && s.steps && !(s.type === 'tikz' && (s.kind === 'defs' || s.pre)) ? [{ on: s.steps }] : [];
+      if (code) items.push({ code: mark([s.id], s.type === 'tikz' && !X.steps ? plainSteps(code) : code), ctx: [...(ownCtx || []), ...on], group: exportGroup(s), ids: [s.id] });
       n++;
     }
     // What an imported picture drew on the background layer comes first among its shapes (it lies under the rest), but
@@ -2751,7 +2861,7 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     const L = shapes.filter((s: any) => !s.hidden && !(s.type === 'tikz' && s.pre));
     const t0 = L.length && L[0].tex;
     const nativeIds = new Set(L.filter((s: any) => TD.nodeFeatures?.types.has(s.type)).map((s: any) => s.id));
-    if (L.some((s: any) => s.scopeGroup || (!unchanged(s) && (s.nodeName || s.nodeLabel || s.nodePin || nativeIds.has(s.link1?.id) || nativeIds.has(s.link2?.id))))) return null;
+    if (L.some((s: any) => s.scopeGroup || !sameSteps(s) || (!unchanged(s) && (s.nodeName || s.nodeLabel || s.nodePin || nativeIds.has(s.link1?.id) || nativeIds.has(s.link2?.id))))) return null;
     if (!t0 || t0.k !== 0 || t0.i !== 0 || !t0.open) return null;
     let k = 0, i = 0;
     for (const s of L) {
@@ -2776,10 +2886,10 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     };
     const src = (s: any) => { const t = s.tex, c = Math.max(0, Math.min(t.src.length, t.cut || 0)); return X.only ? t.src.slice(0, c) + switchOf(s) + t.src.slice(c) : t.src; };
     const firsts = L.filter((s: any) => s.tex.i === 0);
-    const body = firsts.map((s: any) => mark(runIds(s), src(s))).join('') + L[L.length - 1].tex.tail;
+    const body = firsts.map((s: any) => mark(runIds(s), src(s))).join('') + L[L.length - 1].tex.tail, plain = (x: string) => (X.steps ? x : plainSteps(x));
     // what the picture draws as it ends goes with its first statement that draws (as TD.tikzLines says)
     const end = X.only && firsts.map(switchOf).find((w: string) => w) === '\\TDon ' ? '\\TDon\n' : '\\TDoff\n';
-    return { open: t0.open, pre, body: X.only ? '\n' + ONLY_SWITCHES + body + end : body, close: '\\end{tikzpicture}' };
+    return { open: plain(t0.open), pre, body: plain(X.only ? '\n' + ONLY_SWITCHES + body + end : body), close: '\\end{tikzpicture}' };
   };
   // Body lines (definecolors + shapes) for a list of shapes.
   TD.tikzBody = function (shapes: any, X: any) {
@@ -2852,14 +2962,17 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
     ? `The document font ${docFont(X.docFont).label}: pdfLaTeX sets its Thai in it and the rest in Computer Modern; XeLaTeX sets all of it.` : null;
   // `only`: the ids of the shapes to show; every other one is written as well (its names, styles and room are the
   // picture's) but drawn invisibly. A kept fragment's compiled preview is drawn so (src/application/kept-preview.ts).
-  TD.toTikz = function (shapes: any, { standalone = false, engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, mathFont = undefined as string | undefined, only = undefined as string[] | undefined } = {}) {
+  TD.toTikz = function (shapes: any, { standalone = false, engine = 'pdflatex' as TexEngine, docFont: font = undefined as string | undefined, mathFont = undefined as string | undefined, only = undefined as string[] | undefined, steps = (only ? 'none' : 'beamer') as 'beamer' | 'pages' | 'none' } = {}) {
     const X = makeX({ engine, docFont: font, mathFont });
     if (only) X.only = new Set(only);
+    const count = steps === 'none' ? 1 : stepCount(shapes.filter((s: any) => !s.hidden));
+    if (steps !== 'none') X.steps = true;
     if (standalone) X.preDefs = new Set();
     const reach = TD.texReach(shapes);
     shapes = reach.shapes;
     if (reach.note) (X.notes = X.notes || new Set()).add(reach.note);
-    const pic = TD.tikzPicture(shapes, X);
+    const pic = TD.tikzPicture(shapes, X), stepped = X.steps && hasOverlays(pic);
+    if (stepped && !standalone) (X.notes = X.notes || new Set()).add(`It builds up over ${count === 1 ? "the slide's" : count} steps with Beamer's \\visible: for a Beamer frame${/visibleenv|(?<!\\)&/.test(pic) ? ', as \\begin{frame}[fragile]' : ''}.`);
     // the maths and text styles in labels and in the pictures' preamble definitions: their packages, and definitions
     // for \mathbfit and \mathsfit (a command those definitions define needs no package)
     const defsText = [...(X.preDefs || [])].join('\n');
@@ -2901,13 +3014,18 @@ let ballDrawn = 0; // ball drawings so far, for gradient ids unique to each draw
         : extra.length ? ['% and, in the preamble, these lines:', ...extra.map((l) => '%   ' + l)] : [];
       return done([head, ...alt, ...note, ...notesOf(X), pic, ''].join('\n'));
     }
+    // steps: a Beamer slide (the text and maths as they are on the canvas: the serif font theme, at 10pt); or, for the
+    // in-browser LaTeX, which has no Beamer, the picture once for each step, on a page of its own
+    const slide = stepped && steps === 'beamer', pages = stepped && steps === 'pages';
     return done([
       ...notesOf(X),
-      // standalone's tikz option breaks zx-calculus (an error at \begin{document}); one picture needs no option
-      pre.some((l) => l.includes('{zx-calculus}')) ? '\\documentclass[border=4pt]{standalone}' : '\\documentclass[tikz, border=4pt]{standalone}',
+      ...(slide ? ['\\documentclass[10pt]{beamer}', '\\usefonttheme{serif}']
+        // standalone's tikz option breaks zx-calculus (an error at \begin{document}); one picture needs no option
+        : [pre.some((l) => l.includes('{zx-calculus}')) ? '\\documentclass[border=4pt]{standalone}' : '\\documentclass[tikz, border=4pt]{standalone}']),
       ...pre,
+      ...(pages ? [STEP_PAGES] : []),
       '\\begin{document}',
-      pic,
+      ...(slide ? ['\\begin{frame}[fragile]', '\\begin{center}', pic, '\\end{center}', '\\end{frame}'] : pages ? Array.from({ length: count }, (_, n) => `\\TDstep=${n + 1}\n${pic}`) : [pic]),
       '\\end{document}',
       '',
     ].join('\n'));

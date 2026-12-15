@@ -1,0 +1,17 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[fill=yellow, red] at (0,0) {aaa}; \node[red, fill=yellow] at (2,0) {aaa}; \draw[fill=yellow, red] (0,-1) rectangle (1,-2); \draw[red,fill=yellow] (2,-1) rectangle (3,-2); \node[draw=blue,red] at (4,0) {aaa}; \node[draw=blue,color=red,fill=green] at (4,-1) {aaa}; \draw[draw=blue,red] (4,-2) -- (5,-2); \node[text=blue,red] at (6,0) {aaa}; \filldraw[fill=yellow, red] (6,-1) circle (.3);
+\end{scope}
+\begin{scope}[yshift=-3cm]
+\node[draw, scale=.5] at (0,0) {aaa}; \node[draw, scale=2] at (2,0) {aaa}; \node[draw, very thick, scale=2] at (4,0) {aaa};\node[draw, circle, very thick, scale=.5] at (6,0) {aaa};
+\end{scope}
+\begin{scope}[yshift=-5cm, scale=.4,transform shape]
+\node[draw] at (0,0) {aaa}; \node[draw, scale=2] at (4,0) {aaa}; \node[draw, very thick] at (0,3) {aaa};\node[draw, circle, very thick, scale=.5] at (6,0) {aaa};
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\node[draw, dashed, scale=.5] at (0,0) {aaa}; \node[draw, dotted, scale=2] at (2,0) {aaa}; \node[draw, double, scale=2] at (4,0) {aaa};\node[draw, rounded corners, scale=2] at (6,0) {aaa};\node[draw, dash dot, scale=2] at (0,-1.5) {aaa}; \node[draw, rounded corners=1mm, dashed] at (2,-1.5) {aaa}; \node[draw, densely dashed, scale=1.5] at (4,-1.5) {aaa};
+\end{scope}
+\end{tikzpicture}

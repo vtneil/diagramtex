@@ -1,0 +1,11 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm, scale=0.6, every node/.style={scale=0.6}]
+\node[circle,draw, label={[label distance=1cm]30:label}] (A) {$v_1$}; \node[circle,draw, label={[label distance=1cm]0:lab}] (A) at (0,-3) {$v_1$}; \node[circle,draw, label={[label distance=1cm]below:lab}] (A) at (3,-3) {$v_1$};
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\node[circle,draw, label={[label distance=1cm,scale=.5]30:label}] (A) {$v_1$}; \node[circle,draw, label={[label distance=1cm,rotate=30]0:lab}] (A) at (0,-3) {$v_1$}; \node[circle,draw, scale=.5, label={[label distance=1cm]0:lab}] (A) at (3,-3) {$v_1$};
+\end{scope}
+\end{tikzpicture}

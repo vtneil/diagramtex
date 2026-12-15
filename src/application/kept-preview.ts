@@ -124,7 +124,7 @@ function jobOf(s: any, ctx: any[]): Job {
   // copies, whole: the export writes a statement as it was imported only while every field matches what was imported
   // (else from the shape, without the picture's every node/.style); the key leaves out the approximate drawing
   const list = ctx.map((x) => (x === s && !others ? { ...x, x: 0, y: 0 } : { ...x }));
-  const keyed = list.map((x) => { const c = { ...x }; delete c.prev; delete c.issues; return c; });
+  const keyed = list.map((x) => { const c = Object.fromEntries(Object.entries(x).filter(([k]) => k[0] !== '_')); delete c.prev; delete c.issues; return c; });
   const pic = JSON.stringify([ENGINE, TD.docMacros?.() || '', TD.docFontKey?.() || '', TD.mathFontKey?.() || '', keyed]);
   return { key: JSON.stringify([others ? s.id : '', pic]), pic, list, only: others ? [s.id] : undefined, shifted: others, id: s.id };
 }

@@ -1,5 +1,5 @@
 import { runtime as TD } from '../runtime';
-import { fan, lines, isMultiline, halfH, lift, besideAt, close, split, opts, kv, unbrace, stripComments, shown, skip, nextSemi, cm, coord, num, applyOpts, baseStyle, polyline, along, ptsD, unit, bezAt, bezTan, arrowed, DIRS, LOOPS, WIDTHS } from './automata.ts';
+import { fan, lines, isMultiline, halfH, lift, besideAt, close, split, opts, kv, unbrace, stripComments, shown, skip, nextSemi, cm, coord, num, applyOpts, baseStyle, polyline, along, ptsD, unit, bezAt, bezTan, arrowed, passOver, unread, DIRS, LOOPS, WIDTHS } from './automata.ts';
 import { layoutCache, srcKey } from './layout-cache';
 import { spread } from './spread';
 // Graphs written with TikZ's graphs library: a tikzpicture holding one \graph { … }; of node
@@ -10,7 +10,7 @@ import { spread } from './spread';
 // usual ways of writing a graph down (adjacency matrix or list, edge list, DOT, Mermaid, JSON).
 const { r2 } = TD.util;
 const PX = TD.PX_PER_CM, K = TD.PT_PER_PX, PT = 1 / K, MM = PX / 10;
-const EM = 10 * PT, INNER = 0.3333 * EM, LW = 0.4 * PT, DBL = 0.6 * PT, ABOVE = 0.09 * PX;
+const EM = 10 * PT, INNER = 0.3333 * EM, LW = 0.4 * PT, DBL = 0.6 * PT;
 const SIZES: Record<string, number> = { tiny: 5, scriptsize: 7, footnotesize: 8, small: 9, normalsize: 10, large: 12, Large: 14.4, LARGE: 17.28, huge: 20.74, Huge: 24.88 };
 const OPS = ['<->', '-!-', '->', '<-', '--'];
 const ARROWS: Record<string, any> = { '->': { s: null, e: '>' }, '<-': { s: '>', e: null }, '<->': { s: '>', e: '>' }, '--': { s: null, e: null } };
@@ -57,7 +57,10 @@ function readLabel(v: string) {
   return m ? { t: unbrace(m[2]), side: m[1] } : { t: u, side: 'above' };
 }
 
-function parse(src: any) {
+// o.num: works out a number in a loop (the importer's pgfmath; else plain arithmetic); o.loose: what only the Graph block
+// can't hold (an unnamed node, a place worked out from other nodes) is in the model instead of a warning
+type ReadOpts = { num?: (t: string) => number; loose?: boolean };
+function parse(src: any, o: ReadOpts = {}) {
   const warnings: string[] = [], warn = (w: string) => { if (!warnings.includes(w)) warnings.push(w); };
   const t = stripComments(String(src || ''));
   const bm = /\\begin\{tikzpicture\}\s*/.exec(t);
@@ -70,7 +73,7 @@ function parse(src: any) {
     if (em < 0) warn('\\end{tikzpicture} is missing');
     body = t.slice(i, em < 0 ? t.length : em);
   }
-  const M: any = { env, gopts: [], nodes: [], edges: [], pre: [], post: [], warnings, found: false };
+  const M: any = { env, gopts: [], nodes: [], edges: [], seq: [], pre: [], post: [], warnings, found: false };
   let i = 0;
   while (i < body.length) {
     i = skip(body, i);
@@ -78,7 +81,7 @@ function parse(src: any) {
     const e = nextSemi(body, i), st = body.slice(i, e + 1).trim();
     i = e + 1;
     if (!st) continue;
-    if (!M.found && /^\\graph\b/.test(st) && readGraph(st, M, warn)) { M.found = true; continue; }
+    if (!M.found && /^\\graph\b/.test(st) && readGraph(st, M, warn, o)) { M.found = true; continue; }
     (M.found ? M.post : M.pre).push(st);
     if (!/^\\(tikzset|usetikzlibrary)\b/.test(st)) warn(`"${st.length > 40 ? st.slice(0, 40) + '…' : st}" isn't drawn here (it is kept in the code)`);
   }
@@ -87,15 +90,124 @@ function parse(src: any) {
 }
 
 // \graph[options] { statements };
-function readGraph(st: string, M: any, warn: any) {
+function readGraph(st: string, M: any, warn: any, o: ReadOpts) {
   let i = skip(st, 6);
   if (st[i] === '[') { const e = close(st, i); if (e < 0) return false; M.gopts = opts(st.slice(i + 1, e)); i = skip(st, e + 1); }
   if (st[i] !== '{') return false;
   const e = close(st, i);
   if (e < 0) return false;
   if (st.slice(e + 1).trim() !== ';') return false;
-  try { readBody(st.slice(i + 1, e), M, warn); } catch { warn('Part of the \\graph could not be read: it is drawn as far as it could be read'); }
+  try {
+    const body = unloop(st.slice(i + 1, e), o.num || calc);
+    if (body == null) throw new Error('foreach');
+    readBody(body, M, warn, o);
+  } catch { warn('Part of the \\graph could not be read: it is drawn as far as it could be read'); }
   return true;
+}
+
+// plain arithmetic, as a loop's values use it: 2*3+1, int(7/2), mod(\x,5)
+function sum(t: string): number {
+  const s = String(t).replace(/\s+/g, '');
+  let i = 0;
+  const atom = (): number => {
+    if (s[i] === '-') { i++; return -atom(); }
+    if (s[i] === '+') { i++; return atom(); }
+    if (s[i] === '(') { i++; const v = add(); if (s[i++] !== ')') return NaN; return v; }
+    const f = /^(int|mod|abs|round|floor|ceil|max|min|div)\(/.exec(s.slice(i));
+    if (f) {
+      i += f[0].length;
+      const a = [add()];
+      while (s[i] === ',') { i++; a.push(add()); }
+      if (s[i++] !== ')') return NaN;
+      const [x, y] = a;
+      return f[1] === 'int' ? Math.trunc(x) : f[1] === 'mod' ? x - y * Math.trunc(x / y) : f[1] === 'div' ? Math.trunc(x / y) : f[1] === 'abs' ? Math.abs(x) : f[1] === 'round' ? Math.round(x) : f[1] === 'floor' ? Math.floor(x) : f[1] === 'ceil' ? Math.ceil(x) : f[1] === 'max' ? Math.max(...a) : Math.min(...a);
+    }
+    const m = /^\d+(?:\.\d*)?|^\.\d+/.exec(s.slice(i));
+    if (!m) return NaN;
+    i += m[0].length;
+    return +m[0];
+  };
+  const times = (): number => { let v = atom(); while (s[i] === '*' || s[i] === '/') { const op = s[i++], w = atom(); v = op === '*' ? v * w : v / w; } return v; };
+  const add = (): number => { let v = times(); while (s[i] === '+' || s[i] === '-') { const op = s[i++], w = times(); v = op === '+' ? v + w : v - w; } return v; };
+  const v = add();
+  return i === s.length ? v : NaN;
+}
+// plain arithmetic, else as pgfmath works it out (ifthenelse(…), x==3 || y==3)
+const calc = (t: string): number => { const v = sum(t); return isFinite(v) ? v : TD.pgfEval ? TD.pgfEval(t, NaN) : NaN; };
+// what a loop's evaluate= works out, as pgfmath prints it: 2.0, but int(…) and a bare number as they are
+const loopValue = (n: number, ex: string) => (/^\s*int\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*$/.test(ex) ? String(Math.trunc(n)) : /^\s*-?[\d.]+\s*$/.test(ex) ? ex.trim() : Number.isInteger(n) ? n.toFixed(1) : String(+n.toFixed(5)));
+// a loop's value: a number, or the letter alpha(…) and Alpha(…) give; null when it can't be worked out
+function loopCalc(ex: string, num: (t: string) => number): string | null {
+  const a = /^\s*(alpha|Alpha)\(([\s\S]*)\)\s*$/.exec(ex), n = num(a ? a[2] : ex);
+  if (!isFinite(n)) return null;
+  if (!a) return loopValue(n, ex);
+  const k = Math.trunc(n);
+  return k >= 1 && k <= 26 ? String.fromCharCode((a[1] === 'alpha' ? 96 : 64) + k) : null;
+}
+// \ifnum between two numbers, once a loop's values are in: the side it takes (an edge label's, \ifnum\z=0 …\fi)
+const IFNUM = /\\ifnum\s*(-?\d+)\s*([<>=])\s*(-?\d+)(?!\d)\s?((?:(?!\\(?:if|fi|else))[\s\S])*)(?:\\else(?![A-Za-z])\s?((?:(?!\\(?:if|fi))[\s\S])*))?\\fi(?![A-Za-z])\s?/g;
+function ifnums(s: string): string {
+  for (let k = 0; k < 8 && s.includes('\\ifnum'); k++) s = s.replace(IFNUM, (_, a, op, b, yes, no) => ((op === '<' ? +a < +b : op === '>' ? +a > +b : +a === +b) ? yes : no || ''));
+  return s;
+}
+// a \graph's body with its \foreach loops written out, each pass a statement; null when one can't be. A loop is a node's
+// place in the grammar: its passes are chains of the group it is in (graphs library, \tikz@lib@graph@do@foreach)
+let PASSES = 0;
+function unloop(s: string, num: (t: string) => number, depth = 0): string | null {
+  if (!/\\foreach(?![A-Za-z])/.test(s)) return s;
+  if (!depth) PASSES = 0;
+  const MAC = '\\\\[A-Za-z@]+';
+  let out = '', i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '[') { const e = close(s, i); if (e < 0) return null; out += s.slice(i, e + 1); i = e + 1; continue; }
+    if (c === '"') { const e = s.indexOf('"', i + 1); if (e < 0) return null; out += s.slice(i, e + 1); i = e + 1; continue; }
+    if (c !== '\\' || !/^\\foreach(?![A-Za-z])/.test(s.slice(i, i + 9))) { out += s.slice(i, i + (c === '\\' ? 2 : 1)); i += c === '\\' ? 2 : 1; continue; }
+    if (!/(?:^|[;,{}\]])\s*$/.test(out) || depth > 8) return null;
+    const h = new RegExp(`^\\\\foreach\\s*(\\[[^\\]]*\\])?\\s*(${MAC}(?:\\s*/\\s*${MAC})*)\\s*(\\[[^\\]]*\\])?\\s*in\\s*\\{`).exec(s.slice(i));
+    if (!h) return null;
+    const lb = i + h[0].length - 1, le = close(s, lb);
+    if (le < 0) return null;
+    let b = skip(s, le + 1), e: number;
+    if (s[b] === '{') { e = close(s, b); if (e < 0) return null; b++; } else { e = b; for (let d = 0; e < s.length && (d || !/[;,}]/.test(s[e])); e++) if ('[{'.includes(s[e])) d++; else if (']}'.includes(s[e])) d--; }
+    const body = s.slice(b, e), vars = h[2].split('/').map((v) => v.trim()), set = [h[1], h[3]].filter(Boolean).map((x) => x.slice(1, -1)).join(', ');
+    const put = (t: string, v: string, w: string) => t.replace(/\\[A-Za-z@]+/g, (m) => (m === v ? w : m));
+    const evals: ((t: (x: string) => string) => [string, string] | null)[] = [];
+    let count: string | null = null, from = 1, parsed = false;
+    for (const it of split(set, ',').map((x: string) => x.trim()).filter(Boolean)) {
+      const k = /^count\s*=\s*(\\[A-Za-z@]+)(?:\s+from\s+(.+))?$/.exec(it), v = /^evaluate\s*=\s*([\s\S]+)$/.exec(it);
+      if (k) { count = k[1]; from = k[2] ? num(k[2]) : 1; if (!isFinite(from)) return null; continue; }
+      if (/^parse\s*(=\s*true)?$/.test(it)) { parsed = true; continue; }
+      if (!v) return null;
+      const t = unbrace(v[1]).trim(), as = new RegExp(`^(${MAC})(?:\\s+as\\s+(${MAC}))?(?:\\s+using\\s+([\\s\\S]+))?$`).exec(t);
+      if (as) { const ex = unbrace((as[3] || as[1]).trim()), w = as[2] || as[1]; evals.push((f) => { const v = loopCalc(f(ex), num); return v == null ? null : [w, v]; }); continue; }
+      for (const a of split(t, ';').map((x: string) => x.trim()).filter(Boolean)) {
+        const m = new RegExp(`^(${MAC})\\s*=\\s*([\\s\\S]+)$`).exec(a);
+        if (!m) return null;
+        evals.push((f) => { const v = loopCalc(f(m[2]), num); return v == null ? null : [m[1], v]; });
+      }
+    }
+    // (a list's macros the picture doesn't know stay: nothing can be listed)
+    const list = s.slice(lb + 1, le), items = split(list, ',').map((x: string) => x.trim()).map((x: string) => { if (!parsed && !/^\\the\\numexpr/.test(x) && !/^[\d.]+\s*[-+*/]/.test(x)) return x; const n = num(x.replace(/^\\the\\numexpr/, '').replace(/\\relax\s*$/, '')); return isFinite(n) ? String(n) : x; });
+    if (/\\/.test(items.filter((x: string, q: number) => items[q - 1] === '...' || items[q + 1] === '...').join(''))) return null;
+    const vals = valueList(items.join(','));
+    if (!vals || (PASSES += vals.length) > 2000) return null;
+    const runs: string[] = [];
+    for (let q = 0; q < vals.length; q++) {
+      const parts = vars.length > 1 ? split(vals[q], '/').map((x: string) => unbrace(x).trim()) : [vals[q]], known: [string, string][] = vars.map((v, n) => [v, parts[n] ?? parts[parts.length - 1]]);
+      if (count) known.push([count, String(from + q)]);
+      const fill = (t: string) => known.reduce((u, [v, w]) => put(u, v, w), t);
+      for (const f of evals) { const r = f(fill); if (!r) return null; known.push(r); }
+      // (a value worked out again takes the place of the first)
+      const run = unloop(known.slice().reverse().reduce((u, [v, w]) => put(u, v, w), body), num, depth + 1);
+      if (run == null) return null;
+      runs.push(run.trim().replace(/[;,]\s*$/, ''));
+    }
+    out += runs.filter(Boolean).join('; ');
+    i = s[b - 1] === '{' ? e + 1 : e;
+    if (!/^\s*(?:[;,}]|$)/.test(s.slice(i))) return null;
+  }
+  return depth ? out : ifnums(out);
 }
 
 // a key that sets what a group's (or the graph's) inside makes: true when read, 'op' for an operator run after the
@@ -109,7 +221,16 @@ function envKey(env: any, it: string): boolean | 'op' {
   if (k === 'name' && v != null) { env.prefix += unbrace(v).trim() + ' '; return true; }
   if (v == null && ['->', '--', '<-', '<->', '-!-'].includes(k)) { env.kind = k; return true; }
   if ((k === 'edges' || k === 'edge') && v != null) { env.edges.push(...opts(unbrace(v))); return true; }
+  if ((k === 'edge label' || k === "edge label'" || k === 'edge node') && v != null) { env.edges.push(it.trim()); return true; }
+  // (nodes= is said again by placeKey: it can set the anchor)
+  if (k === 'nodes' && v != null) { env.nodes.push(...opts(unbrace(v))); return true; }
+  if (k === 'math nodes' && (v == null || v === 'true')) { env.math = true; return true; }
+  if (k === 'empty nodes' && v == null) { env.empty = true; return true; }
+  if (k === 'fresh nodes' && (v == null || v === 'true')) { env.fresh = true; return true; }
+  if (k === 'simple' && v == null) { env.simple = true; return true; }
+  if (k === 'multi' && v == null) { env.simple = false; return true; }
   if (v == null && ['clique', 'cycle', 'path'].includes(k)) return 'op';
+  if (k === 'default edge operator' && v != null && JOINS.has(unbrace(v).trim())) { env.join = unbrace(v).trim(); return true; }
   if (v == null && k === 'complete bipartite') return true;
   return false;
 }
@@ -133,8 +254,11 @@ function valueList(t: string): string[] | null {
   }
   return out;
 }
-function readBody(s: string, M: any, warn: any) {
-  let i = 0;
+const JOINS = new Set(['matching and star', 'matching', 'complete bipartite']);
+function readBody(s: string, M: any, warn: any, ro: ReadOpts) {
+  let i = 0, anon = 0;
+  // what a node says of the edges that leave it (<"a", <red) or come into it (>"b"): for every edge made after it
+  const leaves = new Map<string, string[]>(), comes = new Map<string, string[]>();
   const byName = new Map<string, any>();
   const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
   const opAt = () => OPS.find((o) => s.startsWith(o, i)) || null;
@@ -172,11 +296,20 @@ function readBody(s: string, M: any, warn: any) {
     }
     return { ins: first.ins, outs: cur.outs, els, names };
   }
+  function operate(ops: string[], list: string[], env: any) {
+    for (const k of ops) {
+      const pairs: [string, string][] = [];
+      if (k === 'path' || k === 'cycle') { for (let q = 1; q < list.length; q++) pairs.push([list[q - 1], list[q]]); if (k === 'cycle' && list.length > 1) pairs.push([list[list.length - 1], list[0]]); }
+      if (k === 'clique') for (let a = list.length - 1; a >= 1; a--) for (let b = a - 1; b >= 0; b--) pairs.push([list[b], list[a]]);
+      for (const [a, b] of pairs) join([a], [b], env.kind, null, env);
+    }
+  }
   // a group { [options] … } or a subgraph: its options read into a new env, its operators run on its nodes after it
   function group(opts0: string[], env0: any, body: (env: any) => any) {
-    const env = { ...env0, edges: env0.edges.slice() }, ops: string[] = [], keep: string[] = [], bad: string[] = [];
+    const env = { ...env0, edges: env0.edges.slice(), nodes: env0.nodes.slice(), inner: true }, ops: string[] = [], keep: string[] = [], bad: string[] = [];
     for (const it of opts0) {
       const r = envKey(env, it);
+      if (/^\s*(?:nodes|every node\/\.(?:append )?style)\s*=/.test(it)) { keep.push(it); if (r !== true) bad.push(it); continue; }
       if (r === 'op') ops.push(kv(it).k);
       else if (r === true) keep.push(it);
       else if (placeKey(placeStart(), zeroCounts(), it, () => {}) === true) keep.push(it);
@@ -185,13 +318,7 @@ function readBody(s: string, M: any, warn: any) {
     if (bad.length) warn(`The group options [${bad.join(', ')}] aren't drawn here; editing writes the edges out one by one`);
     const g = body(env);
     // cycle, path and clique join the group's nodes in the order named, with the edges it makes (graphs library)
-    const list = g.names;
-    for (const k of ops) {
-      const pairs: [string, string][] = [];
-      if (k === 'path' || k === 'cycle') { for (let q = 1; q < list.length; q++) pairs.push([list[q - 1], list[q]]); if (k === 'cycle' && list.length > 1) pairs.push([list[list.length - 1], list[0]]); }
-      if (k === 'clique') for (let a = list.length - 1; a >= 1; a--) for (let b = a - 1; b >= 0; b--) pairs.push([list[b], list[a]]);
-      for (const [a, b] of pairs) join([a], [b], env.kind, null, env);
-    }
+    operate(ops, g.names, env);
     return { ins: g.ins, outs: g.outs, names: g.names, tree: { k: 'group', opts: keep, chains: g.chains } };
   }
   function elem(env: any): any {
@@ -263,29 +390,45 @@ function readBody(s: string, M: any, warn: any) {
       if (e < 0) throw new Error('(');
       name = s.slice(i, e + 1); i = e + 1;
     } else {
-      const m = /^[^\s,;[\]{}/"<>!=-]+(?:[ \t]+[^\s,;[\]{}/"<>!=-]+)*/.exec(s.slice(i));
-      if (!m) throw new Error('name');
-      name = m[0]; i += m[0].length;
+      const m = /^[^\s,;[\]{}/"<>!=-]+(?:\s+[^\s,;[\]{}/"<>!=-]+)*/.exec(s.slice(i));
+      // (/ alone, or /text: a node with no name, which nothing else can be joined to)
+      if (!m && !(s[i] === '/' && s[i + 1] !== '/')) throw new Error('name');
+      if (!m) { name = `graph node ${++anon}`; text = ''; if (!ro.loose) warn('A node without a name can\'t be edited here (it is kept in the code)'); }
+      else { name = m[0].replace(/\s+/g, ' '); i += m[0].length; }
       // (name= on the graph or a group puts its prefix before the name; the text is the name as written)
-      if (env.prefix) { text = name; name = env.prefix + name; }
+      if (env.prefix && m) { text = name; name = env.prefix + name; }
     }
     ws();
     if (!made && s[i] === '/') { i++; text = slashText(); }
+    // fresh nodes: a name met again is another node, with a prime (a', a'')
+    if (env.fresh && name[0] !== '(') { if (text == null) text = name; while (byName.has(name)) name += "'"; }
     const o = made ? null : bracket();
     let n = byName.get(name);
     const fresh = !n;
     if (!n) {
       n = { name, text, o: [], x: null, y: null, labs: [] };
-      byName.set(name, n); M.nodes.push(n);
+      byName.set(name, n); M.nodes.push(n); M.seq.push(n);
+      // (what a group says of its nodes, as the node's own)
+      if (env.inner && !/^\(/.test(name)) {
+        n.o.push(...env.nodes);
+        if (env.empty && !M.empty) n.text = '';
+        else if (env.math && !M.math && !/\$|\\\(/.test(text ?? name)) n.text = `$${text ?? name}$`;
+      }
     } else if (text != null) n.text = text;
     if (o != null) for (const it of opts(o)) {
       const { k, v } = kv(it);
+      // >"b", >red: what the edges that come into it have; <…: those that leave it
+      const way = /^\s*([<>])\s*(?!\s*=)([\s\S]+)$/.exec(it);
+      if (way) { const L = way[1] === '>' ? comes : leaves; L.set(name, [...(L.get(name) || []), way[2].trim()]); continue; }
+      if ((k === 'x' || k === 'y') && v != null) { const q = cm(unbrace(v)); if (isFinite(q)) { n.x = k === 'x' ? q : n.x ?? 0; n.y = k === 'y' ? q : n.y ?? 0; continue; } }
       if (k === 'at' && v != null) {
-        const p = coord(unbrace(v));
-        if (p) { n.x = p[0]; n.y = p[1]; continue; }
+        // (at=({1cm, 2cm}): the braces are only pgf's)
+        const p = coord(unbrace(v).trim().replace(/^\(\s*\{([^{}]*)\}\s*\)$/, '($1)'));
+        if (p) { n.x = p[0]; n.y = p[1]; delete n.at; continue; }
+        if (ro.loose) { n.at = unbrace(v).trim(); continue; }
         warn(`The position ${unbrace(v)} isn't one the drawing understands; use at={(x,y)}`);
       }
-      if (k === 'as' && v != null) { n.text = unbrace(v); continue; }
+      if (k === 'as' && v != null) { n.text = unbrace(v); n.as = true; continue; }
       if (k === 'label' && v != null) { const L = readLabel(v); if (L) { n.labs.push(L); continue; } }
       if (isQuote(it)) {
         const q = readQuote(it);
@@ -293,28 +436,43 @@ function readBody(s: string, M: any, warn: any) {
       }
       n.o.push(it);
     }
-    return { ins: [name], outs: [name], names: [name], tree: { k: 'node', name, made: fresh } };
+    return { ins: [name], outs: [name], names: [name], tree: { k: 'node', name, made: fresh && name[0] !== '(' } }; // (a node the picture has takes no place)
   }
   function join(outs: string[], ins: string[], op: string, eo: string | null, env: any) {
-    // (complete bipartite is how a join joins anyway)
-    const list = [...env.edges, ...(eo == null ? [] : opts(eo))].filter((it) => !/^complete bipartite\s*$/.test(it.trim()));
-    for (const a of outs) for (const b of ins) {
-      if (op === '-!-') { M.edges = M.edges.filter((e: any) => !((e.a === a && e.b === b) || (e.a === b && e.b === a))); continue; }
-      const e: any = { a, b, op, o: [], t: null, sw: false, lo: [] };
-      for (const it of list) {
+    // how the two sides are joined (graphs library): matching and star unless the edge or the graph says otherwise, the
+    // first with the first, the second with the second …, what is left over with the other side's last; complete
+    // bipartite joins every two, matching leaves what is left over alone
+    let how = env.join;
+    const list = [...env.edges, ...(eo == null ? [] : opts(eo))].filter((it) => { const t = it.trim(); if (JOINS.has(t)) how = t; return !JOINS.has(t); });
+    const A = [...new Set(outs)], B = [...new Set(ins)], pairs: [string, string][] = [];
+    if (how === 'complete bipartite') for (const a of A) for (const b of B) { if (a !== b || A.length * B.length === 1) pairs.push([a, b]); }
+    else for (let q = 0; q < (how === 'matching' ? Math.min(A.length, B.length) : Math.max(A.length, B.length)); q++) if (A.length && B.length) pairs.push([A[Math.min(q, A.length - 1)], B[Math.min(q, B.length - 1)]]);
+    for (const [a, b] of pairs) {
+      // a simple graph has one edge between two nodes, the last (and none where -!- says so); else -!- draws nothing
+      if (env.simple || M.simple) { const gone = (e: any) => (e.a === a && e.b === b) || (e.a === b && e.b === a); M.edges = M.edges.filter((e: any) => !gone(e)); M.seq = M.seq.filter((e: any) => !gone(e)); }
+      if (op === '-!-') continue;
+      const own = [...list, ...(leaves.get(a) || []), ...(comes.get(b) || [])];
+      const e: any = { a, b, op, o: [], t: null, sw: false, lo: [], all: own };
+      for (const it of own) {
         const { k, v } = kv(it);
         if (isQuote(it)) { const q = readQuote(it); if (q && e.t == null) { e.t = q.t; e.sw = q.sw; e.lo = q.lo; continue; } }
         if ((k === 'edge label' || k === "edge label'") && v != null && e.t == null) { e.t = unbrace(v); e.sw = k.endsWith("'"); continue; }
         e.o.push(it);
       }
-      M.edges.push(e);
+      M.edges.push(e); M.seq.push(e);
     }
   }
-  const env: any = { V: ['1'], prefix: '', kind: '--', edges: [] };
-  for (const it of M.gopts) envKey(env, it);
-  env.edges = [];
-  M.tree = { k: 'group', opts: [], chains: statements('', env).chains };
+  const env: any = { V: ['1'], prefix: '', kind: '--', join: 'matching and star', edges: [], nodes: [] };
+  // (options at the start of the body are the graph's too)
+  const top = bracket(), ops: string[] = [];
+  if (top != null) M.gopts.push(...opts(top));
+  for (const it of M.gopts) if (envKey(env, it) === 'op') ops.push(kv(it).k);
+  env.edges = []; env.nodes = [];
+  M.simple = !!env.simple; M.math = !!env.math; M.empty = !!env.empty;
+  const body = statements('', env);
+  M.tree = { k: 'group', opts: [], chains: body.chains };
   if (i < s.length) throw new Error('rest');
+  operate(ops, body.names, env);
 }
 
 // ---------------------------------------------------------------- writing the code
@@ -350,7 +508,9 @@ function edgeCode(e: any) {
 }
 function write(M: any) {
   const lines = M.pre.map((x: string) => '  ' + x);
-  lines.push(`  \\graph${M.gopts.length ? `[${M.gopts.join(', ')}]` : ''} {`);
+  // (what cycle, clique and path join is written edge by edge)
+  const gopts = M.gopts.filter((it: string) => !/^\s*(?:clique|cycle|path)\s*$/.test(it));
+  lines.push(`  \\graph${gopts.length ? `[${gopts.join(', ')}]` : ''} {`);
   for (const n of M.nodes) lines.push(`    ${nodeCode(n)};`);
   for (const e of M.edges) lines.push(`    ${edgeCode(e)};`);
   lines.push('  };');
@@ -394,16 +554,16 @@ function nodeOpts(N: any, list: string[], unknown: string[] | null) {
       continue;
     }
     if (v == null && col(k)) { N.color = col(k); continue; }
-    if (/^(align|text width|anchor|scale|opacity|fill opacity|draw opacity|text opacity|transform shape|outer sep|inner xsep|inner ysep|text depth|text height|label distance|every label\/.*|name|alias|as)$/.test(k) || /\/\.(style|append style)$/.test(k)) continue;
-    if (unknown) unknown.push(it);
+    if (/^(align|text width|anchor|scale|opacity|fill opacity|draw opacity|text opacity|transform shape|outer sep|inner xsep|inner ysep|text depth|text height|label distance|every label\/.*|name|alias|as)$/.test(k) || /\/\.(style|append style)$/.test(k)) { passOver(it, k); continue; }
+    if (unknown) unknown.push(it); else passOver(it, k);
   }
   return N;
 }
 // the text a node shows
 function shownText(n: any, G: any, text?: string) {
-  if (G.empty) return '';
+  if (G.empty && !n.as) return '';
   let t = text ?? (n.text == null ? n.name : n.text);
-  if (G.math && t && !/\$|\\\(/.test(t)) t = `$${t}$`;
+  if (G.math && !n.as && t && !/\$|\\\(/.test(t)) t = `$${t}$`;
   return lines(shown(t));
 }
 
@@ -510,12 +670,13 @@ function placeKey(S: any, C: any, it: string, place: () => void): boolean | null
 }
 // each node's centre (cm) as TikZ places it, or null with why not: box(name) gives its half width and height to
 // its outer border (cm), anchor(name) its own anchor= or null
-function place(M: any, box: (name: string) => { hw: number; hh: number; shape: string }, ownAnchor: (name: string) => string | null): { at: Map<string, number[]>; off: Map<string, number[]>; why: string | null } {
-  const at = new Map<string, number[]>(), off = new Map<string, number[]>();
+function place(M: any, box: (name: string) => { hw: number; hh: number; shape: string }, ownAnchor: (name: string) => string | null): { at: Map<string, number[]>; off: Map<string, number[]>; auto: Map<string, string>; why: string | null } {
+  const at = new Map<string, number[]>(), off = new Map<string, number[]>(), auto = new Map<string, string>(); // (auto: the anchor the placement gives a node)
   let why: string | null = null;
   const offset = (S: any, name: string) => {
     let a = ownAnchor(name) ?? (S.anchor === 'auto' ? AUTO_ANCHOR[`${S.ah} ${S.av}`] : S.anchor) ?? 'center';
     a = a.trim();
+    if (S.anchor === 'auto' && a !== 'center') auto.set(name, a);
     const d = ANCHOR_DIR[a];
     if (!d) { why = `the anchor ${a}`; return [0, 0]; }
     if (!d[0] && !d[1]) return [0, 0];
@@ -563,13 +724,95 @@ function place(M: any, box: (name: string) => { hw: number; hh: number; shape: s
   const S = placeStart(), C = zeroCounts();
   keys(S, C, M.gopts);
   if (M.tree) group(M.tree, S, C);
-  return { at, off, why };
+  return { at, off, auto, why };
 }
+
+// ---------------------------------------------------------------- as plain TikZ
+// The nodes and edges a \graph makes, as the \node and \path statements the graphs library itself runs, for a picture
+// whose importer can draw what the Graph block can't (a style of the picture's, a node beside one it already has). null:
+// something here isn't written out. H: what the picture knows: has(name) a node it has; box(code, name) a node's half
+// size (cm, to its outer border) and shape; all: use existing nodes is on; every(style) the styles it has
+type Host = { has: (n: string) => boolean; box: (code: string, name: string) => { hw: number; hh: number; shape: string } | null; every: (s: string) => boolean; all?: boolean; num?: (t: string) => number };
+function asTikz(src: string, H: Host): { code: string; nodes: string[] } | null {
+  let M: any;
+  try { M = parse(src, { loose: true, num: H.num }); } catch { return null; }
+  if (!M.found || M.warnings.length || M.pre.length || M.post.length || !(M.nodes.length || M.edges.length)) return null;
+  const G = graphOpts(M), all = H.all || M.gopts.some((g: string) => /^use existing nodes\s*(=\s*true)?$/.test(g.trim()));
+  const scope: string[] = [], ends: string[] = [];
+  let quotes: string | null = null;
+  for (const it of M.gopts) {
+    const { k, v } = kv(it);
+    if (k === 'nodes') continue;
+    if (k === 'edges' || k === 'edge') { if (v != null) ends.push(...opts(unbrace(v))); continue; }
+    if (/^edge (?:label'?|node)$/.test(k)) { ends.push(it.trim()); continue; }
+    if (/^use existing nodes$|^simple$|^multi$|^no placement$/.test(k)) continue;
+    if (k === 'edge quotes' && v != null) { quotes = unbrace(v); continue; }
+    if (k === 'edge quotes center' || k === 'edge quotes mid') { quotes = 'anchor=' + k.slice(12); continue; }
+    if (/^(?:typeset|number nodes|number nodes sep|trie|left anchor|right anchor|name separator|put node text on .*|new .*|operator|quick|wrap after|grid placement|source.*|target.*)$/.test(k) || / layout$/.test(k)) return null;
+    if (placeKey(placeStart(), zeroCounts(), it, () => {}) === true || envKey({ V: [], prefix: '', kind: '--', edges: [], nodes: [] }, it) !== false) continue;
+    scope.push(it.trim());
+  }
+  const bare = (name: string) => { const m = /^\(([\s\S]+)\)$/.exec(name.trim()); return m ? m[1].trim() : null; };
+  const known = (name: string) => H.has(name) || H.has(name.replace(/\.[^.]*$/, ''));
+  const made: any[] = [];
+  for (const n of M.nodes) {
+    const b = bare(n.name);
+    if (b == null && !all) { if (/[().,:]/.test(n.name)) return null; made.push(n); continue; }
+    if (n.o.length || n.labs.length || n.x != null || n.at || (n.text != null && n.text !== n.name && b == null) || !known(b ?? n.name)) return null;
+  }
+  const ref = (name: string) => bare(name) ?? name, names = new Set(made.map((n) => n.name));
+  // the options every node of the graph has, then its own: label=, at= and text are taken out of them
+  const ownOpts = (n: any, auto?: string) => [...(auto ? [`anchor=${auto}`] : []), ...G.nodeDef, ...n.o, ...n.labs.map((L: any) => `label={${L.side && L.side !== 'above' ? L.side + ':' : ''}${L.t}}`)];
+  const textOf = (n: any) => { if (n.as) return n.text; if (G.empty) return ''; const t = n.text ?? n.name; return G.math && t && !/\$|\\\(/.test(t) ? `$${t}$` : t; };
+  const nodeAt = (n: any, o: string[], at: string) => `\\node[${o.join(', ')}] (${n.name})${at} {${textOf(n)}};`;
+  const byName = new Map(made.map((n) => [n.name, n])), sizes = new Map<string, { hw: number; hh: number; shape: string }>();
+  let blind = false;
+  const P = place(M, (name): { hw: number; hh: number; shape: string } => {
+    const b = sizes.get(name);
+    if (!b) {
+      const n = byName.get(name);
+      // (a size is asked for before the node has its place: one put beside another node is measured where it stands)
+      const got = n && H.box(nodeAt(n, ownOpts(n).filter((x) => !BESIDE.test(x) && !/^\s*[xy]?shift\s*=/.test(x)), ' at (0,0)'), name);
+      if (!got) blind = true;
+      const z = got || { hw: 0.2, hh: 0.2, shape: 'rectangle' };
+      sizes.set(name, z);
+      return z;
+    }
+    return b;
+  }, (name) => { const n = byName.get(name), a = n && n.o.map((x: string) => kv(x)).filter((x: any) => x.k === 'anchor' && x.v != null).pop(); return a ? unbrace(a.v).trim() : null; });
+  if (made.length && (P.why || blind)) return null;
+  const lines: string[] = [], q = (v: number) => String(+v.toFixed(5));
+  for (const t of M.seq) {
+    if (t.labs) {
+      if (!names.has(t.name)) continue;
+      const o = ownOpts(t, P.auto.get(t.name)), p = P.at.get(t.name) || [0, 0], f = P.off.get(t.name) || [0, 0], x = p[0] - f[0], y = p[1] - f[1];
+      // (TikZ shifts the node to its place, so at= is in a frame moved there; a point named by its node is the same in any)
+      if (t.at || o.some((x) => BESIDE.test(x))) { const moved = Math.abs(x) > 1e-6 || Math.abs(y) > 1e-6; if (moved) o.unshift(`shift={(${q(x)},${q(y)})}`); lines.push(nodeAt(t, o, t.at ? ` at ${t.at}` : '')); } else lines.push(nodeAt(t, o, ` at (${q((t.x ?? 0) + x)},${q((t.y ?? 0) + y)})`));
+      continue;
+    }
+    const o: string[] = [], on: string[] = [];
+    for (const it of [...ends, ...(t.all || [])]) {
+      const { k, v } = kv(it);
+      if (JOINS.has(it.trim())) continue;
+      if ((k === 'edge label' || k === "edge label'") && v != null) { on.push(`node[auto${k.endsWith("'") ? ', swap' : ''}] {${unbrace(v)}}`); continue; }
+      if (k === 'edge node' && v != null) { on.push(unbrace(v)); continue; }
+      if (isQuote(it)) { const r = readQuote(it); if (!r) return null; if (quotes != null) { on.push(`node[${[quotes, r.sw ? 'swap' : '', ...r.lo].filter(Boolean).join(', ')}] {${r.t}}`); continue; } }
+      o.push(it.trim());
+    }
+    const every = `every new ${t.op}`;
+    lines.push(`\\path[${[t.op === '--' ? '-' : t.op, H.every(every) ? every : ''].filter(Boolean).join(', ')}] (${ref(t.a)}) edge${o.length ? `[${o.join(', ')}]` : ''} ${on.join(' ')}${on.length ? ' ' : ''}(${ref(t.b)});`);
+  }
+  if (!lines.length) return null;
+  const code = lines.join('\n');
+  return { code: scope.length ? `\\begin{scope}[${scope.join(', ')}]\n${code}\n\\end{scope}` : code, nodes: [...names] as string[] };
+}
+// a node put beside another one (positioning, and the older `right of=`)
+const BESIDE = /^\s*(?:above|below|left|right|above left|above right|below left|below right|base left|base right|mid left|mid right)(?:\s+of\s*=|\s*=[\s\S]*\bof\s)/;
 
 // the side a label sits at, as an angle
 const sideAngle = (side: string) => (DIRS[side] != null ? DIRS[side] : isFinite(parseFloat(side)) ? parseFloat(side) : 90);
 // how far a box's centre sits from the point it is anchored to, beside it in the direction (ux, uy)
-const besideBy = (b: any, t: string, ux: number, uy: number) => INNER + Math.abs(ux) * ((b.w - 2) / 2) + Math.abs(uy) * halfH(t, b, EM) - Math.max(0, -uy) * ABOVE;
+const besideBy = (b: any, t: string, ux: number, uy: number) => INNER + Math.abs(ux) * ((b.w - 2) / 2) + Math.abs(uy) * halfH(t, b, EM);
 
 function build(src: any) {
   const M = parse(src);
@@ -577,8 +820,9 @@ function build(src: any) {
   const P0 = applyOpts(baseStyle(), opts(M.env || ''), null);
   const G = graphOpts(M);
   const ru: string[] = [];
+  for (const u of G.rest) if (/^edge (?:label'?|node|quotes.*)$/.test(kv(u).k)) warn(`The graph option "${u}" isn't drawn here (it is kept in the code)`);
   applyOpts({ ...P0, arrow: { ...P0.arrow } }, G.rest, ru);
-  for (const u of ru) if (placeKey(placeStart(), zeroCounts(), u, () => {}) === false && envKey({ V: [], prefix: '', kind: '--', edges: [] }, u) === false && !/^(simple|multi|level|clique|layered layout|spring layout|tree layout|nodes|edges|quotes mean label|use existing nodes|fresh nodes|number nodes|name|operator)/.test(u)) warn(`The graph option "${u}" isn't drawn here (it is kept in the code)`);
+  for (const u of ru) if (placeKey(placeStart(), zeroCounts(), u, () => {}) === false && envKey({ V: [], prefix: '', kind: '--', edges: [], nodes: [] }, u) === false && !/^(simple|multi|level|clique|layered layout|spring layout|tree layout|nodes|edges|quotes mean label|use existing nodes|fresh nodes|number nodes|name|operator)/.test(u)) warn(`The graph option "${u}" isn't drawn here (it is kept in the code)`);
   const nodes = new Map(), texts: any[] = [], paths: any[] = [], tips: any[] = [], shapes: any[] = [], edges: any[] = [];
   const unplaced = M.nodes.filter((n: any) => n.x == null);
   if (unplaced.length && G.noPlace && unplaced.length > 1) warn(`${unplaced.length} nodes have no position and sit on top of each other at (0,0). Give them at={(x,y)}, or use Auto layout in the editor`);
@@ -638,6 +882,7 @@ function build(src: any) {
     const S = applyOpts(G0, e.o, unknown);
     for (const u of unknown) warn(`The edge option "${u}" isn't drawn here (it is kept in the code)`);
     const loop = e.a === e.b;
+    if (loop && !S.loop && S.out == null && S.in == null && S.bend == null) return; // (an edge from a node to itself is drawn only as a loop)
     if (loop && !S.loop) { S.loop = 'above'; [S.out, S.in] = LOOPS.above; S.loose = 8; S.minDist = 5 * MM; if (!S.arrow.e) S.arrow = { s: null, e: '>' }; }
     const dx = B.x - A.x, dy = B.y - A.y, base = (Math.atan2(-dy, dx) * 180) / Math.PI;
     const curved = loop || S.bend != null || S.out != null || S.in != null;
@@ -658,7 +903,7 @@ function build(src: any) {
       for (let k = 0; k <= 48; k++) pts.push(bezAt(bez, k / 48));
     }
     const P = polyline(pts);
-    arrowed(P, S, paths, tips, idx);
+    arrowed(P, S, paths, tips, idx, bez);
     let label = null;
     if (e.t) {
       const lu: string[] = [], T = applyOpts({ ...S, arrow: { ...S.arrow }, auto: 1, dir: null, swap: !!e.sw, pos: 0.5 }, e.lo || [], lu);
@@ -669,7 +914,7 @@ function build(src: any) {
       let ux = 0, uy = 0;
       if (T.dir) [ux, uy] = unit(DIRS[T.dir]);
       else if (T.auto) { const side = T.auto * (T.swap ? -1 : 1); ux = (tan[1] / tl) * side; uy = (-tan[0] / tl) * side; }
-      const [dx, dy] = T.dir || T.auto ? besideAt(b, t, ux, uy, EM, ABOVE) : [0, 0];
+      const [dx, dy] = T.dir || T.auto ? besideAt(b, t, ux, uy, EM) : [0, 0];
       label = { t, x: p[0] + dx, y: p[1] + dy - lift(t, b, EM), b, color: T.textColor || T.color };
       texts.push({ ...label, style: { size: 10 * PT, font: 'default' } });
     }
@@ -678,8 +923,9 @@ function build(src: any) {
   // bounding box
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   const ext = (a: number, b: number, c: number, d: number) => { x1 = Math.min(x1, a); y1 = Math.min(y1, b); x2 = Math.max(x2, c); y2 = Math.max(y2, d); };
+  for (const p of paths) for (const [x, y] of p.pts || []) ext(x - p.sw / 2, y - p.sw / 2, x + p.sw / 2, y + p.sw / 2); // (a curve's own points)
   for (const p of paths) for (const m of p.d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)) { const x = +m[1], y = +m[2], h = p.sw / 2; ext(x - h, y - h, x + h, y + h); }
-  for (const p of tips) for (const m of p.d.matchAll(/[MLQ](-?[\d.]+),(-?[\d.]+)/g)) ext(+m[1], +m[2], +m[1], +m[2]);
+  for (const p of tips) for (const m of p.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)) ext(+m[1], +m[2], +m[1], +m[2]);
   for (const c of shapes) { const h = c.sw / 2 + (c.dbl ? DBL + c.sw : 0); ext(c.x - c.hw - h, c.y - c.hh - h, c.x + c.hw + h, c.y + c.hh + h); }
   for (const t of texts) ext(t.x - t.b.w / 2, t.y - t.b.h / 2, t.x + t.b.w / 2, t.y + t.b.h / 2);
   for (const n of nodes.values()) ext(n.x, n.y, n.x, n.y);
@@ -718,7 +964,7 @@ function draw(s: any, ctx: any) {
   for (const p of Lo.paths) out += `<path d="${p.d}" fill="none" stroke="${colr(p.color)}" stroke-width="${r2(p.sw)}" stroke-linejoin="round"${dashAttr(p.dash, p.sw)}/>`;
   for (const t of Lo.tips) {
     out += t.stroke ? `<path d="${t.d}" fill="none" stroke="${colr(t.color)}" stroke-width="${r2(t.sw)}" stroke-linecap="round" stroke-linejoin="round"/>`
-      : `<path d="${t.d}" fill="${colr(t.color)}" stroke="none"/>`;
+      : `<path d="${t.d}" fill="${colr(t.color)}" ${t.edge ? `stroke="${colr(t.color)}" stroke-width="${r2(t.edge)}" stroke-linejoin="round"` : 'stroke="none"'}/>`;
   }
   for (const t of Lo.texts) out += TD.textSvg(t.t, t.style, t.color || s.color || '#000000', t.x, t.y, ctx);
   const bb = Lo.bb;
@@ -734,6 +980,7 @@ function libsOf(src: any) {
   const s = String(src || ''), libs = ['graphs'];
   if (/\[[^\]]*"/.test(s) || /"[^"\n]*"\s*'?\s*[,\]]/.test(s)) libs.push('quotes');
   if (/(?:>|-)\s*=?\s*\{?\s*(Stealth|Latex|Triangle|To|Straight Barb|Classical TikZ Rightarrow|Computer Modern Rightarrow)\b/.test(s)) libs.push('arrows.meta');
+  if (/stealth'|latex'/.test(s)) libs.push('arrows');
   if (/\b(ellipse|diamond)\b/.test(s)) libs.push('shapes.geometric');
   return libs;
 }
@@ -1130,7 +1377,7 @@ TD.TYPES.graph = {
 };
 
 // for the visual editor (src/editors/grapheditor.ts)
-TD.graph = { fan, lines, isMultiline, parse, write, layout, draw, fullCode, libsOf, autoLayout, fromText, read, absToModel, graphOpts, nodeOpts, nodeBase, reach, along, kv, opts, unbrace, shown, num, split, isBendOpt, labelTex, DIRS, LOOPS };
+TD.graph = { unread: (src: any) => unread(src, build), fan, lines, isMultiline, parse, asTikz, loopValue, write, layout, draw, fullCode, libsOf, autoLayout, fromText, read, absToModel, graphOpts, nodeOpts, nodeBase, reach, along, kv, opts, unbrace, shown, num, split, isBendOpt, labelTex, DIRS, LOOPS };
 TD.blocks.register('graph', {
   menu: { order: 5.5, group: 'general', label: 'Graph', title: 'Nodes and edges (TikZ graphs)', icon: '<svg viewBox="0 0 32 24"><circle cx="6" cy="17" r="3.5"/><circle cx="16" cy="6" r="3.5" class="a1"/><circle cx="26" cy="17" r="3.5"/><path d="M8.4 14.4l5.2-5.8M18.4 8.6l5.2 5.8M9.5 17h13"/></svg>' },
   fixed: true,

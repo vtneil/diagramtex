@@ -20,7 +20,8 @@ T.test('plot layout: with middle axes the title goes above the y label, in the e
   T.ok(tex.includes('title style={at={(ylabel.north -| current axis.north)}}') && tex.includes('every axis title shift=0pt'), 'the title is put over it');
   T.ok(!TD.toTikz([plot({ title: '' })], { standalone: true }).includes('name=ylabel'), 'no title: nothing added');
   T.ok(!TD.toTikz([plot({ axisLines: 'box' })], { standalone: true }).includes('name=ylabel'), 'box axes: nothing added');
-  T.ok(P.samples(s)[0].y <= s.y - 40, 'the bounds reach the title');
+  const top = Math.min(...[...svgOf(s).querySelectorAll('foreignObject, image')].map((e) => +e.getAttribute('y')));
+  T.ok(top < s.y - 20 && Math.abs(P.samples(s)[0].y - top) < 5, `the bounds reach the title: ${P.samples(s)[0].y} for ${top}`);
   T.tex('plot-middle-title', tex);
 });
 

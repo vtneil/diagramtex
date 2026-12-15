@@ -46,13 +46,16 @@
 
   T.test('pgfplots parity: with no compat set, labels sit where pgfplots\' default (before 1.3) puts them', () => {
     // pgfplots.code.tex: compat=default is labels pre 1.3, xlabel absolute (at (0.5,0), below, yshift=-15pt) and
-    // ylabel absolute (at (0,0.5), xshift=-35pt, rotate=90); the export writes compat=1.18, so the axis stays code
+    // ylabel absolute (at (0,0.5), xshift=-35pt, rotate=90); the export, at compat=1.18, writes those places out
     const sh = shapesOf(doc('\\begin{axis}[xlabel=$t$, ylabel=$v$]\\addplot coordinates {(0,0) (1,1)};\\end{axis}', ''));
-    T.ok(/axis labels placed as compat=default/.test(kept(sh).join()), kept(sh).join());
+    T.eq(kept(sh), [], 'native');
+    const tex = TD.toTikz([{ ...plotsOf(sh)[0], tex: undefined }], { standalone: true });
+    T.ok(/every axis x label\/\.style=\{at=\{\(0\.5,0\)\}, below, yshift=-15pt\}/.test(tex), tex);
+    T.tex('pgfplots-parity-old-labels', tex);
     T.eq(plotsOf(sh)[0].labelCompat, 'pre1.3');
     T.eq(kept(shapesOf(doc('\\begin{axis}[xlabel=$t$]\\addplot coordinates {(0,0) (1,1)};\\end{axis}'))), [], 'compat=1.18: native');
     const m = plotsOf(shapesOf(doc('\\begin{axis}[axis lines=middle, xlabel=$t$]\\addplot coordinates {(0,0) (1,1)};\\end{axis}', '\\pgfplotsset{compat=1.5}')))[0];
-    T.eq(m.labelCompat, 'pre1.8', 'a middle axis before 1.8');
+    T.eq(m.labelCompat, 'pre1.8', 'a middle axis: its labels at the ends');
   });
 
   T.test('pgfplots parity: \\pgfplotsset sizes, styles and every axis, and \\textwidth in the standalone class', () => {
@@ -128,7 +131,7 @@
     near(box(P[2]).sw[1], -97.264, 'c1r2 y');
     near(box(P[3]).sw[0], 196.847, 'c2r2 under c2r1\'s centre'); near(box(P[3]).ne[0], 265.659, 'c2r2 east'); near(box(P[3]).ne[1], -28.453, 'c2r2 north');
     T.eq(P.map((p) => !!p.xticklabelsNone), [true, true, false, false], 'tick labels on the bottom row only');
-    T.ok(/groupplot\} is kept as code/.test(kept(sh).join()), 'kept as code');
+    T.eq(kept(sh).length, 0, 'nothing kept as code');
   });
 
   T.test('pgfplots parity: symbolic x coords, fill between, and plots after \\label or in \\pgfplotsinvokeforeach', () => {
@@ -191,12 +194,13 @@
     T.ok(/a radius in axis units given as an expression/.test(why), why);
   });
 
-  T.test('pgfplots parity: \\pgfplotsset every axis plot is drawn, other every … styles keep the axis as code', () => {
+  T.test('pgfplots parity: \\pgfplotsset every axis plot is drawn, the other every … styles are kept with it', () => {
     const one = (pre) => shapesOf(doc('\\begin{axis}\\addplot coordinates {(0,0) (1,1)};\\addlegendentry{a}\\end{axis}', `\\pgfplotsset{compat=1.18, ${pre}}`));
     const sh = one('every axis plot/.append style={line width=2pt}');
     T.eq(kept(sh), [], 'native');
     near(plotsOf(sh)[0].series[0].width * K, 2, 'line width from every axis plot');
-    T.ok(/every axis legend\} not held/.test(kept(one('every axis legend/.append style={at={(0.5,-0.2)}, anchor=north}')).join()), 'every axis legend: code');
+    const lg = one('every axis legend/.append style={at={(0.5,-0.2)}, anchor=north}');
+    T.eq([kept(lg), plotsOf(lg)[0].opts], [[], 'legend style={at={(0.5,-0.2)}, anchor=north}'], 'every axis legend: the plot\'s own option');
     // loops in loops stop at a bound (an issue), not run on
     const big = kept(shapesOf(doc('\\begin{axis}\\pgfplotsinvokeforeach{1,...,900}{\\pgfplotsinvokeforeach{1,...,900}{\\pgfplotsinvokeforeach{1,...,900}{\\addplot coordinates {(0,0) (1,#1)};}}}\\end{axis}'))).join();
     T.ok(/pgfplotsinvokeforeach not read/.test(big), big);
@@ -228,8 +232,9 @@
     // geometry sets its own text width: not read
     const g = TD.importLatex('\\documentclass{article}\n\\usepackage[margin=1in]{geometry}\n\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.18}\n\\begin{document}\n\\begin{tikzpicture}\\begin{axis}[width=\\linewidth]\\addplot coordinates {(0,0) (1,1)};\\end{axis}\\end{tikzpicture}\n\\end{document}').blocks.flatMap((b) => b.shapes || []);
     T.ok(kept(g).length === 1, 'with geometry: code');
-    // /pgf/number format/… in \pgfplotsset changes the tick labels: the axis says so
-    T.ok(/number format/.test(kept(shapesOf(doc('\\begin{axis}\\addplot coordinates {(0,0) (1,1)};\\end{axis}', '\\pgfplotsset{compat=1.18, /pgf/number format/use comma}'))).join()), 'number format: code');
+    // /pgf/number format/… in \pgfplotsset changes the tick labels
+    const nf = shapesOf(doc('\\begin{axis}\\addplot coordinates {(0,0) (1,1)};\\end{axis}', '\\pgfplotsset{compat=1.18, /pgf/number format/use comma}'));
+    T.eq([kept(nf), plotsOf(nf)[0].opts], [[], '/pgf/number format/use comma'], 'number format: kept');
     // pdfLaTeX: axis x line=bottom (or center), axis y line=none puts axis cs:0,0 at (0, 13.501): x not enlarged (a
     // non-boxed axis), y enlarged 10% (none is not)
     for (const xl of ['bottom', 'center']) {

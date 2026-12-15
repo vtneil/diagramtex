@@ -858,7 +858,7 @@ function reach(n: any, ux: any, uy: any) {
 }
 // how far above its box's middle a text is drawn (px, y down: subtract from y). The drawing centres the measured box,
 // which suits a capital (height 0.694em, no depth); TeX centres the node's box on the text's height and depth
-const lift = (hd: any, em: number) => (hd.dp - hd.ht) / 2 + 0.347 * em;
+const lift = (t: string, st: any, hd: any) => TD.texLift(t, st, hd.ht, hd.dp);
 
 // the options the diagram is drawn under: the environment's; for a \feynmandiagram the picture's, then the graph's
 // sizes (its other keys are the graph's, read with the edges)
@@ -876,7 +876,7 @@ function build(src: any, wrap = '', macros?: Record<string, string>) {
   for (const v of M.vertices) {
     const p = at.get(v.name), x = p[0] * PX, y = -p[1] * PX, g = geo.get(v.name);
     const n = { name: v.name, x, y, style: g.st, kind: g.kind, r: g.r || 0, hw: g.hw || 0, hh: g.hh || 0 };
-    if (g.t) texts.push({ t: g.t, x, y: y - lift(g.hd, em) * u, b: g.b, st: TS });
+    if (g.t) texts.push({ t: g.t, x, y: y - lift(g.t, TEXT, g.hd) * u, b: g.b, st: TS });
     if (g.st) shapes.push({ kind: g.st, x, y, r: g.st === 'blob' ? g.r - OUTER * u : g.st === 'square dot' ? g.hw : g.r });
     if (g.disc) shapes.push({ kind: 'disc', x, y, r: g.disc.r, fill: g.disc.fill, stroke: g.disc.stroke });
     // label=above:text
@@ -1018,7 +1018,7 @@ function labelAt(t: any, q: any, side: any, outer: number, st: any, u: number) {
   const nx = q.nx * side, ny = -q.ny * side; // (y up)
   const sx = nx > 0.05 ? 1 : nx < -0.05 ? -1 : 0, sy = sx === 0 ? (ny > 0 ? 1 : -1) : ny > 0.05 ? 1 : ny < -0.05 ? -1 : 0;
   const hw = (b.w - 2) / 2 + (INNER + outer) * u, hh = (hd.ht + hd.dp) / 2 + (INNER + outer) * u;
-  return { t, x: q.x + sx * hw, y: q.y - sy * hh - lift(hd, em), b, st };
+  return { t, x: q.x + sx * hw, y: q.y - sy * hh - lift(t, st, hd), b, st };
 }
 
 // ---------------------------------------------------------------- drawing

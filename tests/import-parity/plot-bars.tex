@@ -1,0 +1,11 @@
+% expect: native match>=0.95
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{patterns}
+\begin{tikzpicture}
+\begin{axis}[xbar, xmin=0, width=8cm, height=6cm, xlabel=score, symbolic y coords={base,small,large}, ytick=data, enlarge y limits=0.25, nodes near coords, legend pos=south east]
+\addplot coordinates {(3,base) (5,small) (2,large)};
+\addplot[fill=red!30, draw=red, postaction={pattern=north east lines}] coordinates {(1,base) (2,small) (4,large)};
+\legend{One,Two}
+\end{axis}
+\end{tikzpicture}

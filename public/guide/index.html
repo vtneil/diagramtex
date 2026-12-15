@@ -242,6 +242,7 @@
             <li><a href="#precision">Placing exactly</a></li>
             <li><a href="#arrange">Arranging</a></li>
             <li><a href="#style">Style</a></li>
+            <li><a href="#steps">Building up a slide</a></li>
           </ol>
         </li>
         <li><a href="#maths">Text and maths</a></li>
@@ -352,6 +353,7 @@
           <li><b>Add a picture:</b> <kbd>I</kbd>, or paste or drop an image. The chain between <b>w</b> and <b>h</b> keeps its proportions (on to start); click it to set them apart. <kbd class="alt">Alt</kbd> at a corner does the other.</li>
           <li><b>Draw freehand:</b> <kbd>N</kbd>; the stroke is smoothed into curves.</li>
           <li><b>Edit a polyline’s points:</b> drag a <b>+</b> to add one, double-click a point to remove it.</li>
+          <li><b>Round a polyline’s corners:</b> select it and set <b>Corner radius</b> in the panel.</li>
         </ul>
         <div class="shots">
           <figure><img src="img/fly-shapes.webp" width="905" height="1000" alt="The Shapes flyout: rectangles, basic shapes and flowchart symbols" loading="lazy"><figcaption><b>Shapes:</b> rectangles, 33 basic shapes, 28 flowchart symbols.</figcaption></figure>
@@ -393,13 +395,25 @@
         <h3 id="style">Style</h3>
         <ul class="how">
           <li><b>Colour, fill, line:</b> select the object and use the panel. Fill can be a colour, a gradient or a pattern.</li>
+          <li><b>Use colours colour-blind readers can tell apart:</b> in the colour picker, choose <b>Okabe–Ito</b> or one of the <b>Tol</b> sets in place of <b>Presets</b>.</li>
           <li><b>Arrow tips and dashes:</b> pick from the <b>Tips</b> and <b>Dash</b> lists in the panel.</li>
           <li><b>Add a shadow:</b> turn on <b>Shadow</b>, then set its offset and alpha.</li>
           <li><b>Set the style of new shapes:</b> click empty space and change the panel.</li>
           <li><b>Reuse a style:</b> select objects, <b>Style</b> → <b>New Style from Selection…</b>, name it. Pick that style for other objects; <b>Update “…” from This Object</b> changes them all.</li>
           <li><b>Define your own commands:</b> <kbd class="mod">Ctrl</kbd><kbd>K</kbd>, <b>Macros…</b>, and write <code>\newcommand{\R}{\mathbb{R}}</code>. Every formula and export in the file uses them.</li>
+          <li><b>Keep commands for every file:</b> <kbd class="mod">Ctrl</kbd><kbd>K</kbd>, <b>My Macros…</b> holds a set on this device. <b>Add My Macros</b> copies it into the open file, so the file still works on another computer.</li>
         </ul>
         <figure><img src="img/style.webp" width="1520" height="950" alt="A ring-shaped region with a hatched pattern fill selected, and its colours, fill, line width, dash, opacity and shadow in the panel" loading="lazy"></figure>
+        <h3 id="steps">Building up a slide (Beamer)</h3>
+        <ul class="how">
+          <li><b>Show a shape later:</b> right-click it, <b>Slide Steps</b> → <b>From Step 2</b>. A selection or a group goes together.</li>
+          <li><b>Choose other steps:</b> type them in <b>Slide steps</b> in the panel: <code>2-</code> from step 2 on, <code>3</code> on step 3 only, <code>1-2, 4</code> on those.</li>
+          <li><b>Step through it:</b> <b>‹</b> and <b>›</b> beside the zoom show one step at a time; press the number between them for every step.</li>
+          <li><b>Put it in a slide:</b> copy the code from <b>LaTeX</b> into a Beamer frame. It uses <code>\visible</code>, so the picture stays still from step to step. Turn off <b>Slide steps</b> there for a paper.</li>
+          <li><b>Export one step as a picture:</b> pick it under <b>Step</b> in <b>Export</b>. Every step has the same frame, so they line up in other slide software.</li>
+          <li><b>Edit overlays you already have:</b> paste the picture. <code>\visible</code>, <code>\uncover</code>, <code>\only</code>, <code>\onslide</code>, <code>\pause</code>, <code>\draw&lt;2-&gt;</code> and <code>visible on=</code> become steps.</li>
+        </ul>
+        <figure><img src="img/steps.webp" width="1520" height="950" alt="A drawing on step 2 of 3: a plot and a box joined by an arrow, the step control beside the zoom, the panel's Slide steps field, and each layer's steps in Layers" loading="lazy"></figure>
       </section>
 
       <section id="maths">
@@ -424,10 +438,21 @@
         <ul class="how">
           <li><b>Add a plot:</b> the <b>2D plots</b> button on the rail, then click the canvas (or drag a box).</li>
           <li><b>Plot a function:</b> type an expression such as <code>sin(x)*exp(-x/4)</code> in the series.</li>
-          <li><b>Add a series:</b> <b>Add series</b> in the panel; choose function, line, scatter, area, bar, contour, heatmap or pie.</li>
+          <li><b>Add a series:</b> <b>Add series</b> in the panel; choose a line, points, an area, bars, a contour map, a heatmap, a region between two series and more.</li>
           <li><b>Reorder series:</b> the ↑ and ↓ on a series' heading move it; later series are drawn on top and come later in the legend.</li>
           <li><b>Use a parameter:</b> type <code>a = 2, b = 0.5</code> in <b>Variables</b> and use <code>a</code> in any series.</li>
-          <li><b>Set axes and legend:</b> labels, ranges, grid and legend are in the panel.</li>
+          <li><b>Set axes and legend:</b> labels, ranges, logarithmic scales, minor ticks, grid, the side the y axis is on and the legend are in the panel.</li>
+          <li><b>Set plots side by side:</b> right-click a plot, <b>Add Panel</b>, then <b>To the Right</b> or <b>Below</b>. Plots on a grid in one group export as one <code>groupplot</code>, and a <code>groupplot</code> you paste comes in as such a group.</li>
+          <li><b>Recolour every series:</b> choose a palette in <b>Series colours</b>; series you add later follow it.</li>
+          <li><b>Set anything else:</b> type pgfplots options in <b>Other options</b>. The plot draws the ones it knows; the panel names those only LaTeX will show.</li>
+        </ul>
+        <figure><img src="img/plot-data.webp" width="1520" height="950" alt="A bar chart from a CSV file: two series side by side with error bars, the second one hatched, and the panel's Data section giving each column of the file a use" loading="lazy"></figure>
+        <ul class="how">
+          <li><b>Plot a data file:</b> drop a <code>.csv</code>, <code>.tsv</code> or <code>.xlsx</code> on the plot, or press <b>Add Series from File…</b> in the panel.</li>
+          <li><b>Choose the columns:</b> under <b>Data</b>, say what each column is: the x values, a series, an error, or not used. A first column of names makes a bar chart.</li>
+          <li><b>Add error bars:</b> in a series, set <b>y error bars</b> to a fixed amount, a percentage, or the data's own column.</li>
+          <li><b>Lay bars down or stack them:</b> <b>Bars</b> and <b>Stacked</b> in the panel. Each bar series has its own fill and hatch.</li>
+          <li><b>Edit a plot from a paper:</b> paste its <code>axis</code> code. It comes in as a plot when the app can draw all of it; otherwise its code is kept as written.</li>
         </ul>
         <h3>3D</h3>
         <div class="shots">
@@ -708,8 +733,8 @@
           <figure><img src="img/export.webp" width="1520" height="1013" alt="The Export popover over a selected plot: PNG, SVG, PDF and Web page, the resolution in DPI with the size it gives, a transparent background, Save to and Download PNG" loading="lazy"><figcaption><b>Export</b>: PNG, SVG, PDF or web page.</figcaption></figure>
         </div>
         <ul class="how">
-          <li><b>Copy the TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>, then <b>Copy</b>. Choose a TikZ picture or a <code>standalone</code> document, all or only the selection. For a diagram, <b>TikZ picture</b> has the same options and A4 page as <b>Export as TikZ Code…</b> (below).</li>
-          <li><b>Put some objects in your paper:</b> select them, right-click, <b>Export as TikZ Code…</b>. Choose plain TikZ or a figure, its size (as drawn, scaled, or a width or height such as 80% of <code>\textwidth</code>), where it floats, its caption and label. The A4 page shows where LaTeX will put it and warns when it is too wide. <kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> copies.</li>
+          <li><b>Copy the TikZ:</b> <kbd class="mod">Ctrl</kbd><kbd>E</kbd>, then <b>Copy</b>. Choose a TikZ picture or a <code>standalone</code> document, all or only the selection. For a diagram, <b>TikZ picture</b> has the same options and page as <b>Export as TikZ Code…</b> (below).</li>
+          <li><b>Put some objects in your paper:</b> select them, right-click, <b>Export as TikZ Code…</b>. Choose plain TikZ or a figure, its size (as drawn, scaled, or a width or height such as 80% of <code>\textwidth</code>), where it floats, its caption and label. The page shows where LaTeX will put it and warns when it is too wide. Under <b>Page</b>, choose what it is for: an article on A4, IEEE, ACM, NeurIPS, ICML, Springer LNCS or a Beamer slide. On a page with two columns, <b>Across both columns</b> writes <code>figure*</code>. <kbd class="mod">Ctrl</kbd><kbd>Enter</kbd> copies.</li>
           <li><b>Check it compiles:</b> in the LaTeX dialog, <b>Compile</b> (pick pdfLaTeX or XeLaTeX). Errors are marked on their lines.</li>
           <li><b>Save a picture:</b> <b>Export</b>: PNG at any DPI (transparent if you like), SVG, or PDF.</li>
           <li><b>Print or make a PDF:</b> <kbd class="mod">Ctrl</kbd><kbd>P</kbd>, then Save as PDF.</li>
@@ -784,7 +809,7 @@
 
       <section id="parity">
         <h2>How close to LaTeX</h2>
-        <p>The canvas uses each package’s own geometry: 99.5&nbsp;% of the ink lands within half a millimetre of the PDF. Fonts differ slightly (the preview uses KaTeX or Temml), so wrapped lines can break differently. Code an editor can’t draw is kept and appears only in the PDF; each editor lists it. Measurements for every kind of figure: <a href="https://github.com/vtneil/diagramtex/blob/main/PARITY.md" target="_blank" rel="noopener">PARITY.md</a>.</p>
+        <p>The canvas uses each package’s own geometry: 99.7&nbsp;% of the ink lands within half a millimetre of the PDF. Fonts differ slightly (the preview uses KaTeX or Temml), so wrapped lines can break differently. Code an editor can’t draw is kept and appears only in the PDF; each editor lists it. Measurements for every kind of figure: <a href="https://github.com/vtneil/diagramtex/blob/main/PARITY.md" target="_blank" rel="noopener">PARITY.md</a>.</p>
       </section>
 
       <section id="privacy">

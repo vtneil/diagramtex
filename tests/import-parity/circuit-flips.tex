@@ -1,0 +1,5 @@
+% expect: native match>=0.97
+\usepackage{circuitikz}
+\begin{tikzpicture}
+\draw (0,0) to[leD, l=$a$] (3,0) to[leD, mirror, l=$b$] (6,0) to[leD, invert, l=$c$] (9,0) to[leD, invert, mirror, l=$d$] (9,3) to[D, invert, v=$v$, i=$i$] (6,3) to[leD, mirror] (3,3) to[eC, invert] (0,3) to[pR, mirror] (0,0);
+\end{tikzpicture}

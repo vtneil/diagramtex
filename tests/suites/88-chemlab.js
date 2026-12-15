@@ -87,7 +87,7 @@ T.test('chemlab: exported as a scope moved to where the block sits; import reads
   T.eq(back[0].src, s.src, 'the same code');
   near(back[0].x, s.x, 0.5, 'x'); near(back[0].y, s.y, 0.5, 'y');
   // beside another object, each comes back as itself
-  const r = T.make('rect', { x: 10, y: 3 }); r.x2 = r.x + 80; r.y2 = r.y + 40;
+  const r = T.make('rect', { x: 10, y: 3 }); r.w = 80; r.h = 40;
   const both = shapesOf(TD.importLatex(TD.toTikz([s, r], { standalone: true })));
   T.eq(both.map((x) => x.type).sort(), ['chemlab', 'rect']);
   T.eq(both.find((x) => x.type === 'chemlab').src, s.src);

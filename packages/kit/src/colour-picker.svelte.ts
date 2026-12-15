@@ -25,6 +25,8 @@ export interface ColourPickerOptions {
   /** let the user change the swatches (Change Preset Colours, then a click on a swatch puts the colour there); hears
    *  the new list, to keep it */
   onpresets?: (presets: string[]) => void;
+  /** more sets of swatches, chosen in a dropdown over them; `presets` come first ("Presets") */
+  palettes?: { name: string; colours: string[] }[];
   /** the popover's accessible name. Default "Colour" */
   label?: string;
   oninput?: (value: string | null) => void;
@@ -46,7 +48,11 @@ export function openColourPicker(anchor: Element, opts: ColourPickerOptions = {}
   let presets = (opts.presets ?? DEFAULT_SWATCHES).map((c) => (typeof c === 'string' ? { css: c, title: c } : { ...c }));
   const model: ColourPickerModel = $state({ nullable: !!opts.nullable, noneLabel: opts.noneLabel || t('color.none', 'No Colour'), h: 0, s: 0, v: 0, a: 1,
     none: false, presets: [], canEdit: !!opts.onpresets, editing: false });
-  const sync = () => { Object.assign(model, { h: cur.h, s: cur.s, v: cur.v, a: cur.a, none: cur.none, editing: cur.editing, presets: presets.map((x) => ({ ...x })) }); flushSync(); };
+  const sets = opts.palettes ?? [];
+  let set = -1; // the palette shown; -1: the presets
+  const shown = () => (set < 0 ? presets : sets[set].colours.map((c) => ({ css: c, title: c })));
+  if (sets.length) model.palettes = [{ key: '', label: t('color.own', 'Presets') }, ...sets.map((p, i) => ({ key: String(i), label: p.name }))];
+  const sync = () => { Object.assign(model, { palette: set < 0 ? '' : String(set), canEdit: !!opts.onpresets && set < 0, h: cur.h, s: cur.s, v: cur.v, a: cur.a, none: cur.none, editing: cur.editing, presets: shown().map((x) => ({ ...x })) }); flushSync(); };
   const value = () => (cur.none ? null : hexOfHsva(cur));
   const emit = (final: boolean) => { sync(); const v = value(); if (final) opts.onchange?.(v); else opts.oninput?.(v); };
   const act: ColourPickerActions = {
@@ -63,19 +69,20 @@ export function openColourPicker(anchor: Element, opts: ColourPickerOptions = {}
         sync(); opts.onpresets?.(presets.map((x) => x.css));
         return;
       }
-      const q = parseColour(presets[i].css);
+      const q = parseColour(shown()[i].css);
       if (!q) return;
       setHsvaFromRgb(cur, q.r, q.g, q.b, q.a);
       cur.none = false;
       emit(true);
     },
     edit() { cur.editing = !cur.editing; sync(); },
+    palette(key) { set = key === '' ? -1 : +key; cur.editing = false; sync(); },
   };
   sync();
   // Esc closes the picker before anything under it hears it (a panel or a dialog it was opened from)
   let dropping = false;
   const esc = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.defaultPrevented) return; // (an open dropdown took it, to close first)
     e.preventDefault(); e.stopPropagation();
     const inside = pop.el.contains(document.activeElement);
     dropping = true;

@@ -1,6 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { layoutCache, srcKey } from './layout-cache';
-import { groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
+import { groupEnd as close, splitTop as split, skipSpace as skip, tightLead } from '../core/tex-scan';
 // Karnaugh maps written with the karnaugh-map package (v2.0). The source is the object: a karnaugh-map
 // environment of \minterms, \maxterms, \indeterminants, \terms, \autoterms and \manualterms that fill the
 // cells, and \implicant, \implicantedge and \implicantcorner that mark the groups. It is drawn here at the
@@ -464,7 +464,8 @@ function build(src: any) {
   }
   // the variable labels
   const lb = labelsOf(M), mode = labelMode(M);
-  const zl = (v: any) => (lb.Z ? `${shown(lb.Z)}$=${v}$`.replace(/\$\$/g, '') : '');
+  // (karnaugh-map writes $AB$$=00$: an = that starts its formula has no space before it, and its own after)
+  const zl = (v: any) => (lb.Z ? (shown(lb.Z) + '${=}\;' + v + '$').replace(/\$\$/g, '') : '');
   if (mode === 'corner') {
     const [a, b] = S(0, Y), [c, d] = S(-Math.SQRT1_2, Y + Math.SQRT1_2);
     lines.push({ d: `M${r2(a)},${r2(b)}L${r2(c)},${r2(d)}`, sw: GRID_W });
@@ -584,7 +585,7 @@ TD.TYPES.kmap = {
     X.pkgs.add('karnaugh-map');
     const b = layout(s).bb;
     const col = s.color && TD.parseColor(s.color).hex !== '#000000' ? X.col(s.color) : null;
-    return `\\node[inner sep=0pt${col ? `, text=${col}` : ''}] at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture${col ? `\\color{${col}}` : ''}%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node[inner sep=0pt${col ? `, text=${col}` : ''}] at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture${col ? `\\color{${col}}` : ''}%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

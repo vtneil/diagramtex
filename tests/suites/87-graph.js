@@ -15,7 +15,8 @@ T.test('graph: the default parses and writes back the same graph', () => {
 });
 
 T.test('graph: chains, groups and -!- in the graphs syntax', () => {
-  const M = G.parse('\\begin{tikzpicture}\\graph { a -> {b, c} -> d; a -!- b; };\\end{tikzpicture}');
+  const M = G.parse('\\begin{tikzpicture}\\graph[simple] { a -> {b, c} -> d; a -!- b; };\\end{tikzpicture}');
+  T.eq(G.parse('\\begin{tikzpicture}\\graph { a -> {b, c} -> d; a -!- b; };\\end{tikzpicture}').edges.length, 4, '-!- takes an edge out of a simple graph only');
   T.eq(M.nodes.map((n) => n.name).join(','), 'a,b,c,d', 'nodes');
   T.eq(M.edges.map((e) => e.a + e.b).sort().join(','), 'ac,bd,cd', 'edges after removal');
   const L = G.layout(gb('\\begin{tikzpicture}\\graph { a -> b -> c; };\\end{tikzpicture}'));
@@ -59,7 +60,11 @@ T.test("graph: nodes are where TikZ's placement puts them (Cartesian, sep, circu
   }
   const edges = (go, body) => G.parse(`\\begin{tikzpicture}\\graph[${go}]{${body}};\\end{tikzpicture}`).edges.length;
   T.eq(edges('', 'subgraph C_n [n=5, ->]'), 5, 'a cycle'); T.eq(edges('', 'subgraph K_n [n=4]'), 6, 'a clique');
-  T.eq(edges('n=4', 'subgraph C_n [name=inner] -- subgraph C_n [name=outer]'), 24, 'two cycles and every edge between them');
+  T.eq(edges('n=4', 'subgraph C_n [name=inner] -- subgraph C_n [name=outer]'), 12, 'two cycles and a spoke from each node to its twin (matching and star, the default join)');
+  // (compiled: which edges `new --` is called with)
+  const pairs = (body, go = '') => G.parse(`\\begin{tikzpicture}\\graph[${go}]{${body}};\\end{tikzpicture}`).edges.map((e) => e.a + e.b).join(' ');
+  T.eq([pairs('{a,b} -- {c,d}'), pairs('{a,b,c} -- {d,e}'), pairs('{a,b} -- {c,d,e}')], ['ac bd', 'ad be ce', 'ac bd be'], 'matching and star');
+  T.eq([pairs('{a,b} --[complete bipartite] {c,d}'), pairs('{a,b} --[matching] {c,d,e}'), pairs('a -- {b,c -- d} -- e')], ['ac ad bc bd', 'ac bd', 'cd ab ac be de'], 'joins by name');
   T.eq(edges('', 'subgraph K_nm [V={a,b}, W={1,2,3}]'), 6, 'complete bipartite'); T.eq(edges('', 'subgraph I_nm [V={a,b}, W={1,2}]; a -- 1'), 1, 'no edges of its own');
   // a picture with its own x and y units is placed by them: drawn roughly, and said
   T.ok(G.layout(gb('\\begin{tikzpicture}[x=15mm]\\graph{a -> b};\\end{tikzpicture}')).warnings.some((w) => /x and y units/.test(w)), 'x and y units warn');

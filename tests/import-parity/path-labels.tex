@@ -1,0 +1,20 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\draw (0,0) -- node[sloped,above] {uphill} (3,2); \draw (3,0) -- node[sloped,below,pos=.3] {back} (0,-1); \draw (4,0) to[bend left=40] node[sloped,above,near end] {bent} (7,1); \draw (4,-1) -- node[sloped,auto] {auto} (7,-2); \draw (7,2) -- node[sloped,auto,swap] {swap} (4,1.5); \draw (8,0) -- node[above, sloped] {vert} (8,2); \draw (9,2) -- node[sloped] {on it} (9,0);
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\draw (0,0) -- node[yshift=3pt, midway] {p} (2,1); \draw (3,0) -- node[above, xshift=5mm] {q} (5,0); \draw (0,-1) to[bend left] node[auto, yshift=-2mm] {r} (2,-1); \draw (3,-1) -- (5,-2) node[midway, sloped, above, yshift=2pt] {after}; \draw (6,0) -- node[auto, xshift=2pt] {a} (6,1); \draw (7,1) -- node[auto, xshift=2pt] {b} (8,0);
+\end{scope}
+\begin{scope}[yshift=-10cm]
+\draw (0,0) -- node[fill=white] {w} (2,1); \draw (3,0) -- node[fill=yellow] {yellow} (5,1); \draw (6,0) -- node[fill=white, above] {up} (8,1); \draw[thick] (0,-2) to[bend left] node[fill=white, draw, circle, inner sep=1pt] {1} (3,-2); \draw (4,-2) -- (7,-1) node[midway, draw, fill=red!20] {after};
+\end{scope}
+\begin{scope}[yshift=-15cm]
+\draw (0,0) -- node[auto, draw] {a} (2,1); \draw (3,1) -- node[auto, swap, fill=green!30] {b} (5,0); \draw (6,0) -- node[auto, draw, circle] {c} (6,2); \draw (7,0) edge[bend right] node[auto, fill=orange] {d} (9,0);
+\end{scope}
+\begin{scope}[yshift=-18cm]
+\draw (0,0) -- node[at start, left] {s} node[very near start, above] {vs} node[near start, below] {ns} node[very near end, above] {ve} node[at end, right] {e} (6,1); \draw (0,-1) -- (4,-1) node[at end, anchor=west] {end} node[at start, anchor=east] {begin};
+\end{scope}
+\end{tikzpicture}

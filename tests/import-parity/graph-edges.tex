@@ -1,0 +1,17 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[draw] (a) at (0,0) {a}; \node[draw] (b) at (3,0) {b}; \node[draw] (c) at (3,2) {c}; \graph[use existing nodes, edges={red, thick}]{ a ->["x", bend left] b -> c; a ->[dashed, edge label'=$y$] c }; \graph{ (b) -- {p[x=5], q[x=5,y=1], r[x=5,y=2, draw]} };
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\graph[no placement, nodes={draw,circle}, edge quotes={fill=white, inner sep=1pt, anchor=center}]{ a/1 --["2"] b/2[x=2] -- {c/3[>"4", x=4, y=1], d/4[>"5" red, >dashed, x=4, y=-1]} };
+\end{scope}
+\begin{scope}[yshift=-8cm, hv path/.style={to path={-| (\tikztotarget)}}, vh path/.style={to path={|- (\tikztotarget)}}]
+\graph[grow right=2cm, branch down=1.5cm, nodes={draw}]{ a ->[vh path] {b, c} ; a ->[hv path] d};
+\end{scope}
+\begin{scope}[yshift=-12cm]
+\node[draw] (A) {A}; \graph[nodes={draw}, no placement]{ (A) -- L[below left=1cm and 1cm of A] -- M[right=of L] -> (A) };
+\end{scope}
+\end{tikzpicture}

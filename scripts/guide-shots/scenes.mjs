@@ -93,8 +93,24 @@ export const scenes = [
 
   // ---- plots and 3D
   { name: 'plot-2d', js: `await open('Damped oscillation'); select([shapes().find(x => x.type === 'plot').id]);` },
+  { name: 'plot-data', js: `await inject({ ...TD.TYPES.plot.create({ x: 140, y: 120 }, {}, 'plot:scatter'), w: 340, h: 220, ylabel: 'Accuracy (\\%)', xlabel: '', legendPos: 'north west', ymax: '100' }); await hideSide(); await foldLayers();
+    const p = shapes()[0]; select([p.id]);
+    TD.plotData.putSheet(p, TD.plotData.readSheet('results.csv', [['Model', 'Baseline', 'sd', 'Ours', 'sd'], ['Small', '61', '3', '70', '2.5'], ['Medium', '68', '2.4', '79', '2'], ['Large', '74', '2', '86', '1.6']]));
+    p.xlabel = ''; p.series[1].color = '#d55e00'; p.series[1].fill = '#f3c9a8'; p.series[1].hatch = { name: 'north east lines' }; p.series[0].color = '#0072b2'; p.series[0].fill = '#b3d4e8'; p.barGap = 2;
+    TD.app.render(); TD.app.renderProps(); TD.app.zoomFit(); await frame();
+    const panel = $('#props').closest('#rightCol'), box = [...panel.querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(e).overflowY)), row = $('#props [data-p="role:0"]');
+    box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - 60; await frame();` },
   { name: 'plot-3d', js: `await open('Peaks surface'); await foldLayers(); select([shapes().filter(x => x.type === 'plot')[0].id]);` },
   { name: 'solid-3d', js: `await open('Washer and shell'); await foldLayers(); select([shapes().find(x => x.type === 'revolve').id]);` },
+
+  // ---- a slide's steps
+  { name: 'steps', js: `await inject({ ...TD.TYPES.plot.create({ x: 140, y: 120 }, {}, 'plot:function'), w: 190, h: 140, name: 'Signal' }); await hideSide();
+    const L = shapes(), D = TD.state.defaults, box = (o) => ({ ...TD.TYPES.rect.create({ x: o.x, y: o.y }, D), ...o });
+    L.push(box({ id: 'stA', x: 390, y: 165, w: 90, h: 50, nodeText: 'Filter', fill: '#cfe2f3', name: 'Filter', steps: '2-' }),
+      { ...TD.TYPES.line.create({ x: 345, y: 190 }, D), id: 'stL', x1: 345, y1: 190, x2: 390, y2: 190, endTip: 'stealth', name: 'Arrow', steps: '2-' },
+      box({ id: 'stB', x: 390, y: 235, w: 90, h: 50, nodeText: 'Output', fill: '#fce5cd', name: 'Output', steps: '3' }));
+    TD.app.render(); TD.app.zoomFit(); $('#stepNext').click(); $('#stepNext').click(); select(['stA']); await frame();
+    $('#props [data-steps]').scrollIntoView({ block: 'center' }); await frame();` },
 
   // ---- blocks
   { name: 'blocks-menu', js: `await open('Weighted network'); $('#btnBlocks').click(); await sleep(600); ${flyClip('fly-blocks')}` },

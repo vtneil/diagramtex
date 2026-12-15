@@ -1,0 +1,23 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\draw (0,0) to[out=90] (3,1); \draw (0,2) to[in=90] (3,3); \draw (4,0) to[looseness=2] (6,1); \draw (4,2) to[out=0,in=0] (6,3);
+\end{scope}
+\begin{scope}[yshift=-6cm]
+\draw (0,0) to[bend left,out=90] (3,1); \draw (0,2) to[bend right,in=90] (3,3); \draw (4,0) to[out=10,bend left] (6,1); \draw[bend left] (4,2) to[out=60] (6,3); \draw[out=90] (4,4) to[bend left] (6,5);
+\end{scope}
+\begin{scope}[yshift=-13cm]
+\node[draw] (a) {a}; \node[draw,circle,minimum size=2cm] (b) at (4,1) {b}; \draw (a) to[bend left=50] (b); \draw (a) to[bend right=20] (b); \path (a) edge[bend right=70] (b);
+\end{scope}
+\begin{scope}[yshift=-18cm]
+\draw (0,0) to[bend left=60] (2,0) to[bend right] (4,0);
+\end{scope}
+\begin{scope}[yshift=-21cm]
+\draw[bend left=60] (0,0) to[bend left] (2,0) to (4,0);
+\end{scope}
+\begin{scope}[yshift=-24cm]
+\draw (0,0) [out=90,in=180] to (2,1) to (4,0);
+\end{scope}
+\end{tikzpicture}

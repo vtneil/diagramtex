@@ -265,7 +265,7 @@ import { runtime as TD } from '../runtime';
       g.rect(-x, dn, x, 0.7 * up).poly(-0.5 * x, 0.7 * up, -0.8 * x, up, 0.8 * x, up, 0.5 * x, 0.7 * up);
     } });
   {
-    const box = (g: any, w: any, h: any) => g.rect((-w * R) / 2, (-h * R) / 2, (w * R) / 2, (h * R) / 2);
+    const box = (g: any, w: any, h: any) => g.rect((-w * R) / 2, (-h * R) / 2, (w * R) / 2, (h * R) / 2).upright();
     P({ key: 'meter:tvset', name: 'Television (TV)', cat: 'meter', kind: 'bipole', tikz: 'tvset', w: 0.6 * R, keywords: 'tvset television tv',
       draw: (g: any) => {
         const s = 0.3 * R;
@@ -314,12 +314,14 @@ import { runtime as TD } from '../runtime';
   P({ key: 'meter:smeter', name: 'Generic square meter', cat: 'meter', kind: 'bipole', tikz: 'smeter', w: 2 * sq,
     keywords: 'smeter square meter instrument', pins: sqIn, draw: (g: any) => {
       rrect(g, -sq, -sq, sq, sq, 0.25 * sq);
+      g.upright();
       meterWindow(g, -1.8 * sq, 2 * sq, 2.5 * sq, 105, 75, 105 - 0.8 * 30, 2.4 * sq);
     } });
   P({ key: 'meter:oscope', name: 'Oscilloscope', cat: 'meter', kind: 'bipole', tikz: 'oscope', w: 2 * sq,
     keywords: 'oscope oscilloscope scope', pins: sqIn, draw: (g: any) => {
       const st = 0.25 * sq * 0.995;
       rrect(g, -sq, -sq, sq, sq, 0.25 * sq);
+      g.upright();
       g.width(0.25);
       for (let i = -3; i <= 3; i++) g.line(i * st, -0.5 * sq, i * st, 0.5 * sq);
       for (let i = -2; i <= 2; i++) g.line(-0.75 * sq, i * st, 0.75 * sq, i * st);

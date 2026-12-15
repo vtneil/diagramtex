@@ -13,7 +13,7 @@ import { PNG } from 'pngjs';
 const MAX_SIDE = 2400; // larger pictures are OR-pooled (and the radii shrink with them)
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-/** ink mask of a PNG (alpha composited on white): { w, h, m } */
+/** ink mask of a PNG (alpha composited on white): { w, h, m }. The cutoffs are tests/ink-match.js's (why 40: there). */
 export function maskOf(buf) {
   const { width: w, height: h, data } = PNG.sync.read(buf);
   const m = new Uint8Array(w * h);
@@ -21,7 +21,7 @@ export function maskOf(buf) {
     const a = data[4 * i + 3] / 255, k = 255 * (1 - a);
     const r = data[4 * i] * a + k, g = data[4 * i + 1] * a + k, b = data[4 * i + 2] * a + k;
     const lo = Math.min(r, g, b), hi = Math.max(r, g, b);
-    m[i] = (r + g + b) / 3 < 200 || hi - lo > 45 ? 1 : 0;
+    m[i] = (r + g + b) / 3 < 200 || hi - lo > 40 ? 1 : 0;
   }
   return { w, h, m };
 }

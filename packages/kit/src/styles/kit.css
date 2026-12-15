@@ -809,6 +809,9 @@ input.slider-value-editor, :is(.props-panel, .cz-props) input.slider-value-edito
 .cp-inputs input { width: 100%; height: var(--ctl-sm); font: var(--fs-small) var(--font-mono); padding: 0 2px; text-align: center; border: 1px solid var(--rule); background: var(--sheet-raised); -moz-appearance: textfield; }
 .cp-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .cp-presets { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
+.cp-palette { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule-soft); }
+.cp-palette select { width: 100%; }
+.cp-palette + .cp-presets { margin-top: 8px; padding-top: 0; border-top: 0; }
 .cp-edit { width: 100%; margin-top: 8px; font-size: var(--fs-label); }
 .cp-pane[hidden] { display: none; }
 .cp-inputs input:focus { outline: none; border-color: var(--bluepen); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bluepen) 25%, transparent); background: var(--sheet-raised); }

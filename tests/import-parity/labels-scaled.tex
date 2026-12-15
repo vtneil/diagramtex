@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm, scale=.6,transform shape]
+\draw (0,0) -- (2,0) node[midway,above] {\Huge x}; \draw (3,0) -- (5,0) node[midway,fill=white] {\tiny x}; \draw (0,2) to[bend left] node[auto] {\Large $x$} (2,2); \draw (3,2) -- node[auto] {y} (5,2);
+\end{scope}
+\begin{scope}[yshift=-3cm]
+\draw (0,0) -- (2,0) node[midway,above] {\Huge x}; \draw (3,0) -- (5,0) node[midway,fill=white] {\tiny x}; \draw (0,2) to[bend left] node[auto] {\Large $x$} (2,2); \draw (3,2) -- node[auto] {y} (5,2);
+\end{scope}
+\begin{scope}[yshift=-7cm]
+\node[draw] (b1) {Hello}; \node[draw] (b2) at (3,0) {World}; \node[draw,fit=(b1) (b2)] {Caption};
+\end{scope}
+\end{tikzpicture}

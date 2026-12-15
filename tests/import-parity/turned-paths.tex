@@ -1,0 +1,17 @@
+% expect: native match>=0.99
+% a path's own rotate, scale and shift: points and nodes named before stay where they are; sloped on a path and an edge
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning}
+\begin{tikzpicture}
+  \coordinate (o) at (2.5,1.2);
+  \draw[rotate=-23] (o) -- +(0.6,0) node[right] {$x$} (o) node[above] {$y$} -- +(0,-0.6) node[below] {$z$} (o) circle (1.5pt);
+  \node[draw] (n) at (5,1) {n};
+  \draw[rotate=-23] (n) -- +(1.6,0) (n.north) -- +(0,1);
+  \draw[scale=.5] (n.west) -- (6,0) -- (n);
+  \draw[rotate=20] (0,-1) -- (1,-1) coordinate (p) -- (1,-2); \draw (p) circle (2pt);
+  \tikzset{node distance=1.4cm}
+  \node[draw, circle] (a) at (3,-3) {a}; \node[draw, circle, right=of a] (b) {b}; \node[draw, circle, above right=of b] (c) {c};
+  \path[->] (a) edge[sloped] node[above] {up} (b) (b) edge[sloped, bend right] node[below] {low} (c);
+  \draw[sloped] (0,-3) -- node[above] {one} (2,-4);
+  \draw (7,-3) circle ({.2*tan(50)} and {.3*tan(50)});
+\end{tikzpicture}

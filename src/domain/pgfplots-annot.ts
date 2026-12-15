@@ -1,4 +1,5 @@
 import { runtime as TD } from '../runtime';
+import { nodesAfter, pointAt } from './plot-parts';
 // TikZ drawn inside a pgfplots axis (\draw, \node, \fill, \coordinate … between the \addplot commands): a plot holds
 // them as written, in s.annot = [{ at, code }] (at: how many of its series come before the statement), with
 // s.annotDefs the picture's definitions they use (colours, styles, macros) and drawn by the importer
@@ -98,8 +99,66 @@ function radiiInUnits(code: string, ux: number, uy: number) {
     .replace(ARC_PAREN, (all, sp, a, b, v) => { const q = pair(v); return q ? `arc${sp}(${a}:${b}:${q})` : all; });
 }
 
+// On a logarithmic axis the drawing is in the logarithms of its units: axis cs:x,y and the plain points (outside any
+// braces: a text is left alone) written so. null: a point it can't work out, or a move or a polar point (which
+// pgfplots takes in logarithms too, by rules of its own).
+function logPoints(code: string, s: any): string | null {
+  const num = (v: string, log: boolean) => { const n = TD.evalNumber(String(v).trim().replace(/^\{([\s\S]*)\}$/, '$1'), NaN); return !isFinite(n) || (log && n <= 0) ? NaN : log ? Math.log10(n) : n; };
+  let out = '', d = 0;
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (c === '\\') { out += c + (code[++i] ?? ''); continue; }
+    if (c === '{' || c === '[') d++; else if (c === '}' || c === ']') d--;
+    if (c !== '(' || d) { out += c; continue; }
+    let e = i, n = 0;
+    for (; e < code.length; e++) { if (code[e] === '(') n++; else if (code[e] === ')' && --n === 0) break; }
+    const inner = code.slice(i + 1, e), m = /^\s*axis\s+cs\s*:([\s\S]*)$/.exec(inner), body = m ? m[1] : inner, p = splitTop(body, ',');
+    const before = code.slice(0, i);
+    if (/\bcs\s*:/.test(body) || /[|!$]/.test(body) || p.length !== 2 || /\b(?:circle|ellipse|arc|controls)\s*$/.test(before)) {
+      if (!m && splitTop(body, ':').length === 2 && !/\bcs\s*:/.test(body)) return null;
+      out += code.slice(i, e + 1); i = e; continue;
+    }
+    if (/\+\s*$/.test(before)) { if (UNIT.test(body)) { out += code.slice(i, e + 1); i = e; continue; } return null; }
+    const x = num(p[0], !!s.xlog), y = num(p[1], !!s.ylog);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    out += `(${fm(x)},${fm(y)})`; i = e;
+  }
+  return out;
+}
+const isLogged = (s: any) => !!(s.xlog || s.ylog);
+
+/** The nodes written after the plots, as statements of their own at the points they sit on (at: after that plot). */
+function plotNodes(s: any, L: any) {
+  const out: { at: number, code: string }[] = [];
+  (s.series || []).forEach((ser: any, i: number) => {
+    const pts = L.ev?.[i]?.pts;
+    if (!ser.after || !pts) return;
+    const how = { points: ser.kind === 'bar' || ser.kind === 'scatter', xlog: !!s.xlog, ylog: !!s.ylog }, lg = (v: number, on: boolean) => (on ? Math.log10(v) : v);
+    const ux = s.w / (lg(L.xmax, how.xlog) - lg(L.xmin, how.xlog)), uy = s.h / (lg(L.ymax, how.ylog) - lg(L.ymin, how.ylog));
+    for (const q of nodesAfter(ser.after) || []) {
+      const at = pointAt(pts, q.pos, how);
+      if (!at) continue;
+      let rest = q.rest;
+      if (q.sloped) {
+        const [a, b] = at.dir;
+        let g = (Math.atan2((lg(b[1], how.ylog) - lg(a[1], how.ylog)) * uy, (lg(b[0], how.xlog) - lg(a[0], how.xlog)) * ux) * 180) / Math.PI;
+        if (g > 90) g -= 180; else if (g <= -90) g += 180;
+        rest = rest.replace('[', `[rotate=${fm(g)}, `);
+      }
+      const here = `(axis cs:${at.p[0]},${at.p[1]})`, m = /^(node|coordinate)(\[[\s\S]*\])((?: \((?!axis cs)[^()]*\))?)((?: \{[\s\S]*)?)$/.exec(rest);
+      out.push({ at: i + 1, code: m ? `\\${m[1]}${m[2]}${m[3]} at ${here}${m[4]};` : `\\path ${here} ${rest};` });
+    }
+  });
+  return out;
+}
+
 /** The axis' code as the importer reads it: in a scope at the axis' origin with its units as x and y. */
 export function annotScope(s: any, L: any, code: string) {
+  if (isLogged(s)) {
+    const g = (v: number, on: any) => (on ? Math.log10(v) : v);
+    L = { xmin: g(L.xmin, s.xlog), xmax: g(L.xmax, s.xlog), ymin: g(L.ymin, s.ylog), ymax: g(L.ymax, s.ylog) };
+    code = logPoints(code, s) ?? '';
+  }
   const ux = s.w / (L.xmax - L.xmin), uy = s.h / (L.ymax - L.ymin);
   const ox = s.x - L.xmin * ux, oy = s.y + s.h + L.ymin * uy;
   let c = radiiInUnits(csPoints(code, L), ux, uy);
@@ -113,9 +172,11 @@ export function annotScope(s: any, L: any, code: string) {
 const CACHE = new Map<string, any>();
 /** The statements' shapes, in groups by s.annot's `at`, and what the importer could not draw. */
 export function annotShapes(s: any, L: any) {
-  const list = (s.annot || []) as { at: number, code: string }[];
+  // (a \label in the axis marks nothing on the page)
+  const own = ((s.annot || []) as { at: number, code: string }[]).filter((a) => !/^\\label\b/.test(a.code)), after = plotNodes(s, L);
+  const list = after.length ? [...own, ...after].map((a, k) => ({ a, k: k < own.length ? k : -1 + k / 1e6 })).sort((p, q) => p.a.at - q.a.at || p.k - q.k).map((q) => q.a) : own;
   if (!list.length || !TD.importInternals?.drawWith) return { groups: [] as { at: number, shapes: any[] }[], issues: [] as string[] };
-  const key = JSON.stringify([list, s.annotDefs, s.x, s.y, s.w, s.h, L.xmin, L.xmax, L.ymin, L.ymax, s.name, s.xmin, s.xmax, s.ymin, s.ymax, s.lineWidth]);
+  const key = JSON.stringify([list, s.annotDefs, s.x, s.y, s.w, s.h, L.xmin, L.xmax, L.ymin, L.ymax, s.name, s.xmin, s.xmax, s.ymin, s.ymax, s.lineWidth, s.xlog, s.ylog]);
   const hit = CACHE.get(key);
   if (hit) return hit;
   const box = { x: s.x + s.w / 2, y: s.y + s.h / 2, w: s.w, h: s.h, kind: 'rect' };
@@ -130,6 +191,7 @@ export function annotShapes(s: any, L: any) {
     return { shapes: D.shapes.filter((x: any) => !(x.type === 'dot' && x.r === 0)), issues: D.issues };
   };
   const D = read(groups.length);
+  if (isLogged(s) && own.some((a) => logPoints(a.code, s) == null)) D.issues.push('a point in the logarithmic axis not read');
   let from = 0;
   groups.forEach((g, k) => {
     const to = k === groups.length - 1 ? D.shapes.length : read(k + 1).shapes.length;

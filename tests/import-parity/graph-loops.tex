@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\graph[circular placement, radius=2cm, group polar shift=(360/5:0), nodes={circle,draw}] { \foreach \x in {0,...,4} { \foreach \y in {\x,...,4} { \x -- \y; }; }; };
+\end{scope}
+\begin{scope}[yshift=-7cm]
+\graph[clockwise=5, radius=2cm, nodes={draw, circle}] { \foreach \x [evaluate=\x as \n using {int(mod(\x,5)+1)}] in {1,...,5} { \x -> \n; }; };
+\end{scope}
+\begin{scope}[yshift=-14cm]
+\graph[nodes={fill=blue, circle}, empty nodes] { subgraph C_n [n=8, clockwise, radius=2cm]; 1 -- 9 [at={($(1)!0.5!(6)$)}] -- 6; 2 -- A [at={($(2)!0.5!(5)$)}] -- 5; };
+\end{scope}
+\end{tikzpicture}

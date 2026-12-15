@@ -1,4 +1,5 @@
 import { runtime as TD } from '../runtime';
+import { tightLead } from '../core/tex-scan';
 import { unbraceOnce as unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 import { num3 } from '../core/format';
@@ -604,7 +605,7 @@ TD.TYPES.umlsd = {
   tikz(s: any, X: any) {
     X.pkgs.add('pgf-umlsd');
     const b = layout(s).bb;
-    return `\\node at ${X.c(s.x + b.w / 2 - LEAD / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node at ${X.c(s.x + b.w / 2 - LEAD / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

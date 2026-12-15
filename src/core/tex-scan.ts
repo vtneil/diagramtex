@@ -61,7 +61,31 @@ export function splitTop(s: string, sep = ','): string[] {
 
 /** Text outside maths with its %, & and # escaped, unless they are: an odd run of backslashes before one escapes it,
  *  an even one is line breaks. */
-export const escapeSpecials = (s: string) => s.replace(/(\\*)([%&#])/g, (m, slashes: string, c: string) => (slashes.length % 2 ? m : slashes + '\\' + c));
+export const escapeSpecials = (s: string, typewriter = false) => ownSigns(s.replace(/(\\*)([%&#])/g, (m, slashes: string, c: string) => (slashes.length % 2 ? m : slashes + '\\' + c)), typewriter);
+
+/** < > and | outside maths by their names: LaTeX's own font (Computer Modern in OT1) has ¡ ¿ and — where they are typed,
+ *  except in its typewriter. Text with a command that takes them as they are (\verb|x|, a tabular, \only<2>) is left. */
+const SIGNS: Record<string, string> = { '<': '\\textless{}', '>': '\\textgreater{}', '|': '\\textbar{}' };
+const AS_TYPED = /\\(?:verb|lstinline|url|href|path|begin|end|tt|ttfamily|texttt|includegraphics|input|def|newcommand)(?![A-Za-z])|\\[A-Za-z]+\*?\s*</;
+const ownSigns = (s: string, typewriter: boolean) => (typewriter || !/[<>|]/.test(s) || AS_TYPED.test(s) ? s : s.replace(/(\\*)([<>|])/g, (m, slashes: string, c: string) => (slashes.length % 2 ? m : slashes + SIGNS[c])));
+/** What LaTeX's own font prints for < > and | typed outside maths: ¡ ¿ and —. Maths ($…$, $$…$$, \(…\), \[…\]) and text
+ *  with a command that takes them as they are keep them. */
+export function printedSigns(s: string): string {
+  if (!/[<>|]/.test(s) || AS_TYPED.test(s)) return s;
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    let e = -1; // where maths starting here ends
+    if (c === '\\' && (s[i + 1] === '(' || s[i + 1] === '[')) { e = s.indexOf(s[i + 1] === '(' ? '\\)' : '\\]', i + 2); if (e >= 0) e += 2; }
+    else if (c === '$') { const two = s[i + 1] === '$'; e = closingDollar(s, i + (two ? 2 : 1)); if (e >= 0) e += two && s[e + 1] === '$' ? 2 : 1; }
+    else if (c !== '\\') { out += c === '<' ? '¡' : c === '>' ? '¿' : c === '|' ? '---' : c; continue; }
+    if (e < 0) { out += s.slice(i, c === '\\' ? i + 2 : i + 1); i += c === '\\' ? 1 : 0; continue; }
+    out += s.slice(i, e); i = e - 1;
+  }
+  return out;
+}
+/** Text read back: \textless{} and the like as the signs they are. */
+export const readSigns = (s: string) => s.replace(/\\text(less|greater|bar)(?:\{\}|(?![A-Za-z])\s*)/g, (_m, n: string) => (n === 'less' ? '<' : n === 'greater' ? '>' : '|'));
 
 /** A line or a table's row written after a \\ (or a rule): a [ or a * at its start would be read as that command's own
  *  argument ([m/s] as a length, which stops LaTeX), so it is braced. */
@@ -71,3 +95,19 @@ export const unguardStart = (s: string) => s.replace(/^(\s*)\{([[*])\}/, '$1$2')
 
 /** The index of the first character from i on that isn't white space. */
 export const skipSpace = (s: string, i: number) => { while (i < s.length && /\s/.test(s[i])) i++; return i; };
+
+/**
+ * A block's code as a node holds it: an end of line before its \begin{…} (after a \tikzset of its own, say) is a space
+ * there, which would move the drawing, so a % ends each such line outside braces.
+ */
+export function tightLead(code: string): string {
+  let depth = 0, out = '';
+  for (let k = 0; k < code.length; k++) {
+    const c = code[k];
+    if (c === '\\') { if (!depth && code.startsWith('\\begin{', k)) return out + code.slice(k); out += code.slice(k, k + 2); k++; continue; }
+    if (c === '%') { const e = code.indexOf('\n', k); if (e < 0) return code; out += code.slice(k, e + 1); k = e; continue; }
+    if (c === '{') depth++; else if (c === '}') depth--;
+    out += c === '\n' && depth <= 0 ? '%\n' : c;
+  }
+  return code; // (no \begin{…}: left as it is)
+}

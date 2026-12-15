@@ -1,0 +1,55 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\node[draw, label=above:$a$] (n0) at (0,0) {n};
+\node[draw, label=below:Label $g$] (n1) at (3,0) {gn};
+\node[draw, label=left:$a$] (n2) at (6,0) {n};
+\node[draw, label=right:Label $g$] (n3) at (9,0) {gn};
+\node[draw, label=above left:$a$] (n4) at (0,-2.5) {n};
+\node[draw, label=above right:Label $g$] (n5) at (3,-2.5) {gn};
+\node[draw, label=below left:$a$] (n6) at (6,-2.5) {n};
+\node[draw, label=below right:Label $g$] (n7) at (9,-2.5) {gn};
+\end{scope}
+\begin{scope}[yshift=-4cm]
+\node[draw, circle, label=above:$a$] (n0) at (0,0) {n};
+\node[draw, circle, label=below:Label $g$] (n1) at (3,0) {gn};
+\node[draw, circle, label=left:$a$] (n2) at (6,0) {n};
+\node[draw, circle, label=right:Label $g$] (n3) at (9,0) {gn};
+\node[draw, circle, label=above left:$a$] (n4) at (0,-2.5) {n};
+\node[draw, circle, label=above right:Label $g$] (n5) at (3,-2.5) {gn};
+\node[draw, circle, label=below left:$a$] (n6) at (6,-2.5) {n};
+\node[draw, circle, label=below right:Label $g$] (n7) at (9,-2.5) {gn};
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\node[red, label=above:$a$] (n0) at (0,0) {n};
+\node[red, label=below:Label $g$] (n1) at (3,0) {gn};
+\node[red, label=left:$a$] (n2) at (6,0) {n};
+\node[red, label=right:Label $g$] (n3) at (9,0) {gn};
+\node[red, label=above left:$a$] (n4) at (0,-2.5) {n};
+\node[red, label=above right:Label $g$] (n5) at (3,-2.5) {gn};
+\node[red, label=below left:$a$] (n6) at (6,-2.5) {n};
+\node[red, label=below right:Label $g$] (n7) at (9,-2.5) {gn};
+\end{scope}
+\begin{scope}[yshift=-11cm, label distance=2mm]
+\node[draw, label=above:$a$] (n0) at (0,0) {n};
+\node[draw, label=below:Label $g$] (n1) at (3,0) {gn};
+\node[draw, label=left:$a$] (n2) at (6,0) {n};
+\node[draw, label=right:Label $g$] (n3) at (9,0) {gn};
+\node[draw, label=above left:$a$] (n4) at (0,-2.5) {n};
+\node[draw, label=above right:Label $g$] (n5) at (3,-2.5) {gn};
+\node[draw, label=below left:$a$] (n6) at (6,-2.5) {n};
+\node[draw, label=below right:Label $g$] (n7) at (9,-2.5) {gn};
+\end{scope}
+\begin{scope}[yshift=-15cm]
+\node[draw, pin=above:$a$] (n0) at (0,0) {n};
+\node[draw, pin=below:Label $g$] (n1) at (3,0) {gn};
+\node[draw, pin=left:$a$] (n2) at (6,0) {n};
+\node[draw, pin=right:Label $g$] (n3) at (9,0) {gn};
+\node[draw, pin=above left:$a$] (n4) at (0,-2.5) {n};
+\node[draw, pin=above right:Label $g$] (n5) at (3,-2.5) {gn};
+\node[draw, pin=below left:$a$] (n6) at (6,-2.5) {n};
+\node[draw, pin=below right:Label $g$] (n7) at (9,-2.5) {gn};
+\end{scope}
+\end{tikzpicture}

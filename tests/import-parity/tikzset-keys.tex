@@ -1,0 +1,7 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\tikzset{thick,blue,font=\large,inner sep=1pt,>=Stealth,rounded corners}
+\begin{tikzpicture}
+\draw[->] (0,0) -- (1,0) node[draw,right] {abc}; \node at (0,1) {zz}; \draw (3,0) rectangle (4,1);
+\end{tikzpicture}

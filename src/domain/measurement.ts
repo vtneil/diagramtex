@@ -19,6 +19,7 @@ export function measurementRoot(): ShadowRoot {
     .td-math{display:inline-block;line-height:0;white-space:nowrap}
     .td-math-display{display:block;text-align:center;margin:1em 0}
     .td-math-placeholder{outline:.06em dashed currentColor}
+    .measure-base{display:inline-block;width:0;height:0;vertical-align:baseline}
     #measure{position:absolute;left:-10000px;top:0;visibility:hidden}
   `;
   measure = document.createElement('div'); measure.id = 'measure'; measure.className = 'tx';

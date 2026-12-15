@@ -1,0 +1,7 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,automata}
+\tikzset{every state/.style={fill=yellow,minimum size=1cm},initial text=go}
+\begin{tikzpicture}[auto]
+\node[state,initial] (a) {a}; \node[state] (b) [right=of a] {b}; \path[->] (a) edge node {x} (b) (a) edge[loop above] node {y} ();
+\end{tikzpicture}

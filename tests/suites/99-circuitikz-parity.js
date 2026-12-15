@@ -66,7 +66,8 @@
     T.eq(r.items[0].anc, 'B', 'the anchor is held');
     nearPt(TD.cz.pinsOf(r.items[0]).B, [5, 0], 'B on the point'); nearPt(r.items[1].a, [5.84, -0.77], 'E from there');
     T.ok(/\[npn, anchor=B\] \(qb\) at \(5,0\)/.test(TD.cz.code(r.items, r.raw)), 'written back with it');
-    T.eq(P('\\node[pnp, anchor=north] at (0,0) {};').items.length, 0, 'an anchor not measured for the part: kept');
+    T.eq(P('\\node[pnp, anchor=inner zork] at (0,0) {};').items.length, 0, 'an anchor the part doesn\'t have: kept');
+    nearPt(TD.cz.pinsOf(P('\\node[pnp, anchor=north] at (0,0) {};').items[0]).B, [-0.42, -0.77], 'every part\'s compass anchors are measured');
     // compass anchors are the node's box: npn north (-0.42, 0.77), west (-0.84, 0)
     nearPt(TD.cz.anchorsOf(P('\\node[npn] (q) at (0,0) {};').items[0]).north, [-0.42, 0.77], 'npn north');
     T.eq(P('\\node[npn, right=of a] (q) {};').items.length, 0, 'positioning moves the part: kept');
@@ -78,7 +79,19 @@
     // calc, a path coordinate and an empty named node (its centre only: a path ends at a node's border)
     r = P('\\draw (0,0) to[R] (2,0) coordinate (x) node[] (n) {};\n\\draw ($(x)!0.5!(0,0)+(0,1)$) to[C] ($(n)+(1,0)$);\n\\draw (n) -- (4,0);');
     nearPt(r.items[1].a, [1, 1], '$(x)!.5!(0,0)+(0,1)$'); nearPt(r.items[1].b, [3, 0], 'an empty node\'s centre in calc');
-    T.ok(/\\draw \(n\) -- \(4,0\);/.test(r.raw), 'a path from the bare node is kept: ' + r.raw);
+    nearPt(r.items[2].a, [2.1242, 0], 'a path from the bare node starts at its border'); nearPt(r.items[2].b, [4, 0], 'and ends where it says');
+    // a part from one: in the middle of the two points, its wires to the border and to the other end (compiled)
+    r = P('\\draw (0,0) -- (1,0) node[label=below:$A$] (n) {} to[C] (1,2);\n\\draw (n) to[R, -*] (5,0);');
+    nearPt(r.items[1].a, [1, 0], 'the path itself goes on from its point');
+    nearPt(r.items[2].a, [1.1242, 0], 'the part from the border'); nearPt(r.items[2].b, [4.8758, 0], 'as far from the other end');
+    T.eq([r.items[3].part, r.items[3].poles, r.items[2].poles], ['short', '-*', ''], 'then a wire to it, with the pole');
+    T.ok(r.raw.includes('\\node[label=below:$A$] (n) at (1,0) {};'), 'its label stays a node: ' + r.raw);
+    // options among the points: the part and the ends of the `to`s after them
+    r = P('\\draw (0,0) [short, o-] to (2,0) [short, *-] to[R] (4,0);');
+    T.eq(r.items.map((i) => [i.part, i.poles]), [['short', 'o-'], ['res:us', '*-']], 'mid-path options');
+    // a point only pgfmath can work out is the importer's
+    r = TD.cz.parse('\\draw (0,0) to[R] ({2*sqrt(2)},0);', { point: (t) => (t === '({2*sqrt(2)},0)' ? [2.8284, 0] : null) });
+    nearPt(r.items[0].b, [2.8284, 0], 'a point worked out'); T.eq(P('\\draw (0,0) to[R] ({2*sqrt(2)},0);').items.length, 0, 'alone, it stays code');
     // \def without arguments is expanded; a label on a path coordinate is a text node on that side
     r = P('\\def\\Ba{0,.5}\n\\draw (\\Ba) to[R] ++(2,0) coordinate[label=left:$x$] (e);');
     nearPt(r.items[0].a, [0, 0.5], '\\Ba'); T.eq([r.items[1].part, r.items[1].opts], ['text', 'left'], 'the label');
@@ -112,7 +125,7 @@
   T.test('circuitikz parity: European voltage arcs and line widths as circuitikz draws them', () => {
     // to[X, v^>=$v$] (0,0)--(2,0): Vfrom, Vcont1 (x, y) measured
     const arc = (part, from, cx, cy) => {
-      const it = TD.cz.parse(`\\draw (0,0) to[${part}, v^>=$v$] (2,0);`).items[0], A = TD.cz.voltageArc(it);
+      const it = TD.cz.parse(`\\draw (0,0) to[${part}, v^>=$v$] (2,0);`).items[0], A = TD.cz.voltageArc(it, 1);
       near(A.p0[0] + 1, from, part + ' arc start'); near(-A.c1[0], 1 - cx, part + ' control x'); near(-A.c1[1], cy, part + ' control height');
     };
     arc('R', 0.26375, 0.87389, 0.4585); arc('european resistor', 0.22849, 0.83185, 0.574); arc('C', 0.47374, 0.769, 0.74684);
@@ -124,10 +137,11 @@
     T.ok(widths.includes(px(1)) && widths.includes(px(2)) && widths.includes(px(0.8)), `1pt wires, 2pt body, 0.8pt thick wire: ${widths}`);
   });
   T.test('circuitikz parity: a part\'s text at its centre with anchor=, the picture font, cuts that would move relative steps', () => {
-    // \node[op amp, anchor=+] (A) at (0,0) {A1}: A.center is (1.19, 0.49), where TeX sets the text
+    // \node[op amp, anchor=+] (A) at (0,0) {A1}: A.center is (1.19, 0.49), and A.text (0.9264, 0.3699): six tenths of the
+    // text's width before it, so its middle is at 1.1461
     const r = TD.cz.parse('\\node[op amp, anchor=+] (A) at (0,0) {A1};');
     const m = /translate\(([\d.-]+),([\d.-]+)\) scale/.exec(TD.cz.itemsSvg(r.items, (x, y) => [x * 100, -y * 100], 100, { st: { size: 'normalsize', font: 'default' } }));
-    nearPt(m && [+m[1] / 100, -m[2] / 100], [1.19, 0.49], 'the text at the centre', 0.01);
+    nearPt(m && [+m[1] / 100, -m[2] / 100], [1.1461, 0.4808], 'the text where the op amp sets it', 0.003);
     // font=\small on the picture sets the labels' size, in a whole circuit and in a split one
     T.eq(block(shapesOf(doc('\\draw (0,0) to[R, l=$R$] (2,0);').replace('\\begin{circuitikz}', '\\begin{circuitikz}[font=\\small]'))).size, 'small', 'circuitikz[font=\\small]');
     T.eq(block(shapesOf(doc('\\draw (0,0) node[npn] (Q) {};\n\\draw[->] (Q.B) -- ++(-1,0);', '', 'tikzpicture').replace('\\begin{tikzpicture}', '\\begin{tikzpicture}[font=\\small]'))).size, 'small', 'a split picture');

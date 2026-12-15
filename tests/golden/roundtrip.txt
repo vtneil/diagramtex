@@ -1,20 +1,20 @@
-lines: 47/50 modelled · regenerated differs from line 4 (line → line,tikz)
+lines: 52/55 modelled · regenerated differs from line 4 (line → line,tikz)
 shapes: 26/43 modelled · regenerated differs from line 18 (arc,ball,curve,dot,ellipse,poly,rect,spring → arc,ball,curve,dot,ellipse,poly,rect,spring,tikz)
 text: 18/19 modelled · regenerated differs from line 4 (line,sym,text → line,poly,text,tikz)
-labels: 12/12 modelled · regenerated differs from line 12 (curve,line → curve,line,text)
+labels: 11/11 modelled · regenerated same
 pie: 20/20 modelled · regenerated differs from line 6 (pie → poly,text,tikz)
-plot_function: 2/3 modelled · regenerated differs from line 4 (plot → tikz)
+plot_function: 3/3 modelled · regenerated differs from line 4 (plot → plot,tikz)
 plot_line: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 plot_scatter: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 plot_area: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
-plot_bar: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
-plot_contour: 11/12 modelled · regenerated differs from line 13 (plot → tikz)
+plot_bar: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
+plot_contour: 12/12 modelled · regenerated differs from line 13 (plot → plot,tikz)
 plot_heatmap: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
 plot_param3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 plot_curve3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
-plot_function3d: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
-plot_surface3d: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
-plot_mesh3d: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
+plot_function3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
+plot_surface3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
+plot_mesh3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 plot_scatter3d: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 blk_qc: 1/1 modelled · regenerated same
 blk_cd: 1/1 modelled · regenerated differs from line 4 (cd → cd)
@@ -40,9 +40,9 @@ sym_basic: 66/66 modelled · regenerated differs from line 3 (sym → line,poly,
 sym_flow: 88/88 modelled · regenerated differs from line 3 (sym → line,poly,region,text,tikz)
 sym_elec: 183/183 modelled · regenerated differs from line 2 (sym → curve,line,poly)
 sym_phys: 185/185 modelled · regenerated differs from line 3 (sym → curve,line,poly,region,text,tikz)
-tip_w04: 27/27 modelled · regenerated same
-tip_w1: 27/27 modelled · regenerated same
-tip_w2: 27/27 modelled · regenerated same
+tip_w04: 32/32 modelled · regenerated same
+tip_w1: 32/32 modelled · regenerated same
+tip_w2: 32/32 modelled · regenerated same
 op_shapes: 9/10 modelled · regenerated differs from line 7 (curve,ellipse,line,rect → curve,ellipse,line,rect,tikz)
 tip_ticks: 0/4 modelled · regenerated same
 pat_all: 2/10 modelled · regenerated differs from line 4 (rect → tikz)
@@ -125,7 +125,7 @@ qc_large: 1/1 modelled · regenerated same
 cz_e: 1/1 modelled · regenerated same
 plt_legend_sw: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 plt_legend_se: 3/3 modelled · regenerated differs from line 4 (plot → plot,tikz)
-plt_middle_line: 1/2 modelled · regenerated differs from line 3 (plot → tikz)
+plt_middle_line: 2/2 modelled · regenerated differs from line 3 (plot → plot,tikz)
 cd_long: 1/1 modelled · regenerated differs from line 4 (cd → cd)
 cd_bend: 1/1 modelled · regenerated differs from line 4 (cd → cd)
 cd_tips: 1/1 modelled · regenerated differs from line 4 (cd → cd)

@@ -204,7 +204,7 @@
     T.eq(ln.length, 4, 'segment, two fences, dimension line');
     // fence from A: 0.0 85.03934 m 67.10222 96.22252 l (bp)
     near(ln[1].x2 / PT, 67.10222 * 1.00375, 'fence x', 0.02); near(-ln[1].y2 / PT, 96.22252 * 1.00375, 'fence y', 0.02);
-    T.eq([ln[1].stroke, ln[3].stroke, ln[3].startTip, ln[3].endTip], ['#ff0000', '#0000ff', 'latex', 'latex'], 'red fences, a blue latex-latex line');
+    T.eq([ln[1].stroke, ln[3].stroke, ln[3].startTip, ln[3].endTip], ['#ff0000', '#0000ff', 'latexc', 'latexc'], 'red fences, a blue latex-latex line');
     // (a filled node: a box holding its text)
     const m = sh.find((s) => s.type === 'rect' && JSON.stringify(s).includes('$m$'));
     T.ok(m && m.fill === '#ffffff' && !m.stroke, 'the text in a white box: ' + JSON.stringify(m));

@@ -84,8 +84,27 @@ export function czFontSize(set: string) {
 const SETTING_LINE = /^\\(?:ctikzset|tikzset|tikzstyle)\b|^\\coordinate\s*\([^()]*\)\s*at\s*\(.*\);(?:\s*%.*)?$/;
 export const czDrawsNothing = (line: string) => SETTING_LINE.test(line.trim());
 
-/** What a document's preamble says about circuitikz: its options as settings (pre) and whether labels use siunitx. */
+// the \ctikzset{…} lines a preamble runs: at its top level, not in a macro it defines
+function czSets(preamble: string) {
+  const t = String(preamble || '').replace(/\\[{}%]|%[^\n]*/g, (m) => (m[0] === '\\' ? m : '')), out: string[] = [];
+  for (let i = 0, d = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\\') {
+      const m = d ? null : /^\\ctikzset\s*\{/.exec(t.slice(i, i + 40));
+      if (!m) { i++; continue; }
+      let j = i + m[0].length, k = 1;
+      for (; j < t.length && k; j++) { if (t[j] === '\\') j++; else if (t[j] === '{') k++; else if (t[j] === '}') k--; }
+      if (k) break;
+      out.push(t.slice(i, j).replace(/\s*\n\s*/g, ' '));
+      i = j - 1;
+    } else if (c === '{') d++; else if (c === '}') d--;
+  }
+  return out;
+}
+
+/** What a document's preamble says about circuitikz: its options and its \ctikzset lines as settings (pre) and whether
+ * labels use siunitx. */
 export function czDocOf(preamble: string) {
   const o = czOptions(preamble);
-  return { pre: czSettings(o), si: o.includes('siunitx') };
+  return { pre: [czSettings(o), ...czSets(preamble)].filter(Boolean).join('\n'), si: o.includes('siunitx') };
 }

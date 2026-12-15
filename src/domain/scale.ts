@@ -5,10 +5,30 @@ import type { Shape } from '../core/contracts';
 export const objectScale = (s: Shape) => typeof s.objectScale === 'number' && Number.isFinite(s.objectScale) && s.objectScale > 0 ? s.objectScale : 1;
 export const canScale = (s: Shape) => !!TD.TYPES[s.type]?.objectScalable && !(s.type === 'tikz' && s.kind === 'defs');
 
+/** The lines of a shape drawn k times as large: width, rounded corners, a double line's gap and the dashes. TikZ's scale
+ *  leaves all of them as they are, so an export writes them scaled and an import divides them by the scale. */
+export function scaleInk(s: any, k: number) {
+  const pt = typeof s.width === 'number' ? s.width * TD.PT_PER_PX : 0, named = (w: number): [string, number[]][] => [['dashed', [3, 3]], ['dotted', [w, 2]], ['dashdot', [3, 2, w, 2]]];
+  const on = named(pt).find(([n]) => n === s.dash)?.[1] || TD.dashPat?.(s.dash);
+  if (on?.length) {
+    const q: number[] = on.map((n: number) => +(n * k).toFixed(4));
+    s.dash = named(pt * k).find(([, p]) => p.length === q.length && p.every((n, i) => Math.abs(n - q[i]) < 1e-3))?.[0] || 'p:' + q.join(' ');
+  }
+  for (const key of ['width', 'radius', 'ddist']) if (typeof s[key] === 'number') s[key] *= k;
+  return s;
+}
+TD.scaleInk = scaleInk;
+
 // Where a point of the shape's own geometry is drawn (its raw samples' centre is the fixed point).
 const sampled: Record<string, (s: Shape) => any[]> = {};
 const rawCentre = (s: Shape) => {
   const b = TD.bboxOf(sampled[s.type]({ ...s, objectScale: 1 }), 0);
+  return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+};
+/** The point a shape is scaled about: the middle of its samples, or of its `pivot` (a plot's, which its texts don't move). */
+TD.scaleCentre = (s: Shape) => {
+  if (sampled[s.type]) return rawCentre(s);
+  const b = TD.bboxOf(TD.TYPES[s.type].samples({ ...s, objectScale: 1 }), 0);
   return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
 };
 export function drawnAt(s: Shape): (x: number, y: number) => [number, number] {
@@ -48,7 +68,7 @@ for (const [key, t] of Object.entries<any>(TD.TYPES)) {
     return { ...p, x: c.x + (p.x - c.x) * k, y: c.y + (p.y - c.y) * k };
   };
   t.objectScalable = true;
-  sampled[key] = (s: Shape) => original.samples.call(t, s);
+  sampled[key] = (s: Shape) => (original.pivot || original.samples).call(t, s);
   for (const method of ['samples', 'anchors', 'handles', 'frame']) if (original[method]) {
     t[method] = (s: Shape, ...args: any[]) => {
       if (objectScale(s) === 1) return original[method].call(t, s, ...args);
@@ -88,11 +108,8 @@ for (const [key, t] of Object.entries<any>(TD.TYPES)) {
   t.tikz = (s: Shape, X: any) => {
     const k = objectScale(s);
     if (k === 1) return original.tikz.call(t, s, X);
-    const shape = raw(s);
-    // TikZ coordinate transforms leave explicit stroke widths and rounded
-    // corners unchanged; scale those dimensions to match the SVG transform.
-    if (typeof shape.width === 'number') shape.width *= k;
-    if (typeof shape.radius === 'number') shape.radius *= k;
+    // (TikZ's transforms leave line widths, dashes and rounded corners as they are: written as the canvas draws them)
+    const shape = scaleInk(raw(s), k);
     const out = original.tikz.call(t, shape, X);
     if (!out) return out;
     const c = centre(s);
@@ -105,8 +122,7 @@ TD.rotFrame = (s: Shape) => {
   if (!canScale(s) || objectScale(s) === 1) return frame(s);
   const points = frame({ ...s, objectScale: 1 });
   if (!points) return points;
-  const t = TD.TYPES[s.type], b = TD.bboxOf(t.samples({ ...s, objectScale: 1 }), 0);
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, k = objectScale(s);
+  const { x: cx, y: cy } = rawCentre(s), k = objectScale(s);
   return points.map(([x, y]: number[]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
 };
 
@@ -116,7 +132,6 @@ TD.bbox = (s: Shape) => {
   const k = objectScale(s);
   if (!canScale(s) || k === 1) return bbox(s);
   const raw = { ...s, objectScale: 1 };
-  const b = bbox(raw), geometry = TD.bboxOf(TD.TYPES[s.type].samples(raw), 0);
-  const cx = geometry.x + geometry.w / 2, cy = geometry.y + geometry.h / 2;
+  const b = bbox(raw), { x: cx, y: cy } = rawCentre(s);
   return { x: cx + (b.x - cx) * k, y: cy + (b.y - cy) * k, w: b.w * k, h: b.h * k };
 };

@@ -1,6 +1,8 @@
 import { runtime as TD } from '../runtime';
+import { tightLead } from '../core/tex-scan';
 import { unbraceOnce as unbrace } from './tex-groups';
 import { layoutCache } from './layout-cache';
+import { tipKind } from './tips';
 // Trees written for the forest package. The source is the object: the bracket code is drawn here as
 // vectors (an approximation of forest's packing) and exported unchanged inside \begin{forest}.
 // The visual editor (js/fteditor.ts) rewrites the code from the tree it holds.
@@ -428,7 +430,9 @@ function edgeStyle(ed: any, list: any, warn: any) {
     const o = opt(str), k = o.k;
     if (o.v == null && k.includes('-') && !/\s/.test(k)) { // ->, <-, <->, -{Stealth}, -latex
       const i = k.lastIndexOf('-'), a = k.slice(0, i).trim(), b = k.slice(i + 1).trim();
-      ed.start = !!a; ed.end = !!b;
+      ed.start = a ? tipKind(a, ed.gt) : null; ed.end = b ? tipKind(b, ed.gt) : null; ed.gtS = /^[<>]$/.test(a); ed.gtE = /^[<>]$/.test(b);
+    } else if (k === '>' && o.v != null) { // >=latex: what > stands for, wherever it is in the list
+      ed.gt = tipKind(o.v); if (ed.gtS) ed.start = ed.gt; if (ed.gtE) ed.end = ed.gt;
     } else if (k === 'draw' && o.v === 'none') ed.none = true;
     else if ((k === 'draw' || k === 'color') && o.v != null) { const c = colorOf(o.v); if (c) ed.color = c; }
     else if (k in DASH && o.v == null) ed.dash = DASH[k];
@@ -1236,15 +1240,15 @@ function draw(s: any, ctx: any) {
     const st = e.style, c = st.color ? TD.css(st.color) : col, lw = st.lw;
     const pts = e.pts.slice();
     // arrow tips: the line stops short so its end stays under the tip
-    const tip = (P: any, Q: any) => {
-      const dx = P[0] - Q[0], dy = P[1] - Q[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, a = 2.2 / K + lw * 2, b = a * 0.62;
-      return { d: `M${r2(P[0])},${r2(P[1])}L${r2(P[0] - ux * a - uy * b)},${r2(P[1] - uy * a + ux * b)}Q${r2(P[0] - ux * a * 0.7)},${r2(P[1] - uy * a * 0.7)} ${r2(P[0] - ux * a + uy * b)},${r2(P[1] - uy * a - ux * b)}Z`, back: [P[0] - ux * a * 0.7, P[1] - uy * a * 0.7] };
+    const tip = (kind: string, P: any, Q: any) => {
+      const dx = P[0] - Q[0], dy = P[1] - Q[1], l = Math.hypot(dx, dy) || 1, u = { x: dx / l, y: dy / l }, T = TD.tip(kind, { x: P[0], y: P[1] }, u, lw, c);
+      return { d: T.svg, back: [P[0] - u.x * T.back, P[1] - u.y * T.back] };
     };
     let tips = '';
-    if (!e.roof && st.end && pts.length > 1) { const t = tip(pts[pts.length - 1], pts[pts.length - 2]); tips += t.d; pts[pts.length - 1] = t.back; }
-    if (!e.roof && st.start && pts.length > 1) { const t = tip(pts[0], pts[1]); tips += t.d; pts[0] = t.back; }
+    if (!e.roof && st.end && pts.length > 1) { const t = tip(st.end, pts[pts.length - 1], pts[pts.length - 2]); tips += t.d; pts[pts.length - 1] = t.back; }
+    if (!e.roof && st.start && pts.length > 1) { const t = tip(st.start, pts[0], pts[1]); tips += t.d; pts[0] = t.back; }
     out += `<path d="M${pts.map((p: any) => `${r2(p[0])},${r2(p[1])}`).join('L')}${e.roof ? 'Z' : ''}" fill="none" stroke="${c}" stroke-width="${r2(lw)}" stroke-linejoin="round"${dashAttr(st.dash, lw)}/>`;
-    if (tips) out += `<path d="${tips}" fill="${c}" stroke="none"/>`;
+    out += tips;
     for (const l of e.labels || []) out += TD.textSvg(l.t, l.ts, ink, l.x, l.y, ctx);
   }
   const shapes = (list: any[]) => (list || []).map((x: any) => { try { return TD.TYPES[x.type].svg(x, { ...ctx, export: true }); } catch { return ''; } }).join('');
@@ -1301,7 +1305,7 @@ TD.TYPES.forest = {
     X.pkgs.add('forest');
     for (const l of L.libs) if (l.startsWith('tikz:')) X.libs.add(l.slice(5)); else X.pkgs.add(`forest[${l}]`);
     const b = L.bb, fo = TD.textOpts({ size: s.size, font: s.font }, X); // the tree's text size, as on the canvas
-    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node${fo.length ? `[${fo.join(', ')}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

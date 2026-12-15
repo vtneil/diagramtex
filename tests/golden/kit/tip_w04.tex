@@ -1,34 +1,39 @@
 \documentclass[tikz, border=4pt]{standalone}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta, arrows}
 \begin{document}
 \begin{tikzpicture}[x=1cm, y=1cm]
   \draw[line width=0.4pt, -{Stealth}] (0,0) -- (2.25,0);
   \draw[line width=0.4pt, -{Latex}] (3,0) -- (5.25,0);
   \draw[line width=0.4pt, -{To}] (6,0) -- (8.25,0);
-  \draw[line width=0.4pt, -{Stealth[reversed]}] (9,0) -- (11.25,0);
-  \draw[line width=0.4pt, -{Latex[reversed]}] (0,-0.75) -- (2.25,-0.75);
-  \draw[line width=0.4pt, -{To[reversed]}] (3,-0.75) -- (5.25,-0.75);
-  \draw[line width=0.4pt, -{Stealth[] Stealth[]}] (6,-0.75) -- (8.25,-0.75);
-  \draw[line width=0.4pt, -{Latex[] Latex[]}] (9,-0.75) -- (11.25,-0.75);
-  \draw[line width=0.4pt, -{To[] To[]}] (0,-1.5) -- (2.25,-1.5);
-  \draw[line width=0.4pt, -{Straight Barb[harpoon]}] (3,-1.5) -- (5.25,-1.5);
-  \draw[line width=0.4pt, -{Straight Barb[harpoon, swap]}] (6,-1.5) -- (8.25,-1.5);
-  \draw[line width=0.4pt, -{Hooks}] (9,-1.5) -- (11.25,-1.5);
-  \draw[line width=0.4pt, -{Hooks[right]}] (0,-2.25) -- (2.25,-2.25);
-  \draw[line width=0.4pt, -{Bar}] (3,-2.25) -- (5.25,-2.25);
-  \draw[line width=0.4pt, -{Bar[] Bar[]}] (6,-2.25) -- (8.25,-2.25);
-  \draw[line width=0.4pt, -{To[] Bar[]}] (9,-2.25) -- (11.25,-2.25);
-  \draw[line width=0.4pt, -{Bracket}] (0,-3) -- (2.25,-3);
-  \draw[line width=0.4pt, -{Bracket[reversed]}] (3,-3) -- (5.25,-3);
-  \draw[line width=0.4pt, -{Parenthesis}] (6,-3) -- (8.25,-3);
-  \draw[line width=0.4pt, -{Parenthesis[reversed]}] (9,-3) -- (11.25,-3);
-  \draw[line width=0.4pt, -{Circle}] (0,-3.75) -- (2.25,-3.75);
-  \draw[line width=0.4pt, -{Circle[open]}] (3,-3.75) -- (5.25,-3.75);
-  \draw[line width=0.4pt, -{Square}] (6,-3.75) -- (8.25,-3.75);
-  \draw[line width=0.4pt, -{Square[open]}] (9,-3.75) -- (11.25,-3.75);
-  \draw[line width=0.4pt, -{Turned Square}] (0,-4.5) -- (2.25,-4.5);
-  \draw[line width=0.4pt, -{Turned Square[open]}] (3,-4.5) -- (5.25,-4.5);
-  \draw[line width=0.4pt, -{Rays[n=4]}] (6,-4.5) -- (8.25,-4.5);
+  \draw[line width=0.4pt, -{stealth}] (9,0) -- (11.25,0);
+  \draw[line width=0.4pt, -{latex}] (0,-0.75) -- (2.25,-0.75);
+  \draw[line width=0.4pt, -{to}] (3,-0.75) -- (5.25,-0.75);
+  \draw[line width=0.4pt, -{stealth'}] (6,-0.75) -- (8.25,-0.75);
+  \draw[line width=0.4pt, -{latex'}] (9,-0.75) -- (11.25,-0.75);
+  \draw[line width=0.4pt, -{Stealth[reversed]}] (0,-1.5) -- (2.25,-1.5);
+  \draw[line width=0.4pt, -{Latex[reversed]}] (3,-1.5) -- (5.25,-1.5);
+  \draw[line width=0.4pt, -{To[reversed]}] (6,-1.5) -- (8.25,-1.5);
+  \draw[line width=0.4pt, -{Stealth[] Stealth[]}] (9,-1.5) -- (11.25,-1.5);
+  \draw[line width=0.4pt, -{Latex[] Latex[]}] (0,-2.25) -- (2.25,-2.25);
+  \draw[line width=0.4pt, -{To[] To[]}] (3,-2.25) -- (5.25,-2.25);
+  \draw[line width=0.4pt, -{Straight Barb[harpoon]}] (6,-2.25) -- (8.25,-2.25);
+  \draw[line width=0.4pt, -{Straight Barb[harpoon, swap]}] (9,-2.25) -- (11.25,-2.25);
+  \draw[line width=0.4pt, -{Hooks}] (0,-3) -- (2.25,-3);
+  \draw[line width=0.4pt, -{Hooks[right]}] (3,-3) -- (5.25,-3);
+  \draw[line width=0.4pt, -{Bar}] (6,-3) -- (8.25,-3);
+  \draw[line width=0.4pt, -{Bar[] Bar[]}] (9,-3) -- (11.25,-3);
+  \draw[line width=0.4pt, -{To[] Bar[]}] (0,-3.75) -- (2.25,-3.75);
+  \draw[line width=0.4pt, -{Bracket}] (3,-3.75) -- (5.25,-3.75);
+  \draw[line width=0.4pt, -{Bracket[reversed]}] (6,-3.75) -- (8.25,-3.75);
+  \draw[line width=0.4pt, -{Parenthesis}] (9,-3.75) -- (11.25,-3.75);
+  \draw[line width=0.4pt, -{Parenthesis[reversed]}] (0,-4.5) -- (2.25,-4.5);
+  \draw[line width=0.4pt, -{Circle}] (3,-4.5) -- (5.25,-4.5);
+  \draw[line width=0.4pt, -{Circle[open]}] (6,-4.5) -- (8.25,-4.5);
+  \draw[line width=0.4pt, -{Square}] (9,-4.5) -- (11.25,-4.5);
+  \draw[line width=0.4pt, -{Square[open]}] (0,-5.25) -- (2.25,-5.25);
+  \draw[line width=0.4pt, -{Turned Square}] (3,-5.25) -- (5.25,-5.25);
+  \draw[line width=0.4pt, -{Turned Square[open]}] (6,-5.25) -- (8.25,-5.25);
+  \draw[line width=0.4pt, -{Rays[n=4]}] (9,-5.25) -- (11.25,-5.25);
 \end{tikzpicture}
 \end{document}

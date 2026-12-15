@@ -1,0 +1,28 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,fit,matrix}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\matrix (m) [row sep = 8em, column sep = 5em]
+{
+\begin{scope}[scale=.5]
+\draw (0,0) -- (2,3) -- (0,6) -- (-2,3) --cycle;
+\draw[fill] (0,0) circle (3pt);
+\draw (0,6) node[anchor=south]{$v_1$};
+\end{scope}
+&
+\begin{scope}[scale=.5]
+\draw (0,0) rectangle (6,6);
+\draw (4.34,6) to (4.34,1.66);
+	\begin{scope}[xshift=10cm]
+	\draw (0,0) rectangle (6,6);
+	\end{scope}
+\draw (8,0) node{$0$};
+\draw (8,6) node{$1$};
+\end{scope}
+\\};
+\end{scope}
+\begin{scope}[yshift=-6cm]
+\matrix [draw] { \node[draw,scale=2] {a}; & \node {b}; & \begin{scope}[scale=2,transform shape]\node[draw] {c}; \draw (0,0) -- (0,1) node {d}; \end{scope} \\ \node[rotate=45] {long text}; & \draw (0,0) -- (1,0); & \\ };
+\end{scope}
+\end{tikzpicture}

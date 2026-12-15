@@ -68,9 +68,9 @@ T.test('structure: right=1cm of a is read and kept', () => {
   // the reference moves: the placed node goes with it and keeps its relation
   a.x += PX(); b.x += PX();
   T.ok(/\\begin\{scope\}\[shift=\{\(1,0\)\}\]\s*\n\s*\\node \(a\) at \(0,0\) \{Alpha\};/.test(body(S)) && /right=1cm of a\] \(b\)/.test(body(S)), 'moved together: ' + body(S));
-  // moved on its own: an absolute position, the name kept as a coordinate
+  // moved on its own: an absolute position, the name kept on the node (what stops at its border still does)
   b.y += PX();
-  T.ok(/\\node\[text=\w+\] at \([\d.]+,-1\) \{Beta\};\n\s*\\coordinate \(b\)/.test(body(S)), 'moved alone: absolute: ' + body(S));
+  T.ok(/\\node\[text=\w+\] \(b\) at \([\d.]+,-1\) \{Beta\};/.test(body(S)), 'moved alone: absolute: ' + body(S));
   T.tex('structure-positioning', doc(S));
 });
 

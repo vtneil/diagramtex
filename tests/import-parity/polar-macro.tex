@@ -1,0 +1,11 @@
+% expect: native match>=0.99
+\usepackage{tikz}
+\begin{tikzpicture}[scale=.5]
+  \def\rad{4.5cm}
+  \node[draw, circle, inner sep=1pt] (x) at (0,0) {};
+  \foreach \a in {0,10,20,30} {
+    \draw (x) -- ++(\a:\rad);
+    \draw (x) -- ++(-\a:\rad);
+  }
+  \draw (-60:\rad) -- (-80:\rad);
+\end{tikzpicture}

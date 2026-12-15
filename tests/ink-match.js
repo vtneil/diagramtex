@@ -12,13 +12,15 @@
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     return g.getImageData(0, 0, c.width, c.height);
   }
-  // ink: dark, or clearly coloured (light fills such as red!20 count; JPEG noise on white does not)
+  // ink: dark, or clearly coloured (light fills such as red!20 count; JPEG noise on white does not). The cutoff (40) lies
+  // between the 15 % and the 20 % tints in RGB (38 and 51) and in print colours (yellow!20 is 42 in a PDF, as xcolor's
+  // yellow is CMYK), so a fill is ink in both pictures or in neither. scripts/snippets/ink.mjs has the same rule.
   function mask(d) {
     const m = new Uint8Array(d.width * d.height);
     for (let i = 0; i < m.length; i++) {
       const r = d.data[4 * i], g = d.data[4 * i + 1], b = d.data[4 * i + 2];
       const lo = Math.min(r, g, b), hi = Math.max(r, g, b);
-      m[i] = (r + g + b) / 3 < 200 || hi - lo > 45 ? 1 : 0;
+      m[i] = (r + g + b) / 3 < 200 || hi - lo > 40 ? 1 : 0;
     }
     return { w: d.width, h: d.height, m };
   }

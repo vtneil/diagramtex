@@ -8,6 +8,8 @@
     presets: { css: string; title: string }[];
     /** the presets can be changed, and are being (a click on a swatch then puts the colour there) */
     canEdit: boolean; editing: boolean;
+    /** sets of swatches to choose from, and the one shown: a dropdown over the swatches; none: no dropdown */
+    palettes?: { key: string; label: string }[]; palette?: string;
   }
   /** What the controller hears: `final` is false while a drag goes on */
   export interface ColourPickerActions {
@@ -19,6 +21,7 @@
     field(f: 'hex' | 'r' | 'g' | 'b' | 'a', value: string): void;
     preset(i: number): void;
     edit(): void;
+    palette?(key: string): void;
   }
 </script>
 <script lang="ts">
@@ -30,6 +33,7 @@
   import TextField from './TextField.svelte';
   import NumberField from './NumberField.svelte';
   import Swatches from './Swatches.svelte';
+  import Select from './Select.svelte';
   import { hsv2rgb } from './colour-math.js';
   let { model: m, act, hidden = false }: { model: ColourPickerModel; act: ColourPickerActions; hidden?: boolean } = $props();
   const rgb = $derived(hsv2rgb(m.h, m.s, m.v).map(Math.round));
@@ -76,6 +80,7 @@
     {#each ['r', 'g', 'b'] as const as f, i (f)}<label><NumberField data-f={f} min="0" max="255" value={rgb[i]} onchange={change(f)} /><span>{f.toUpperCase()}</span></label>{/each}
     <label><NumberField data-f="a" min="0" max="100" value={Math.round(m.a * 100)} onchange={change('a')} /><span>A</span></label>
   </div>
+  {#if m.palettes?.length}<div class="cp-palette"><Select aria-label={t('color.palette', 'Palette', {}, $locale)} options={m.palettes.map((p) => ({ value: p.key, label: p.label }))} value={m.palette ?? ''} onchange={(e) => act.palette?.((e.currentTarget as HTMLSelectElement).value)} /></div>{/if}
   <Swatches class="cp-presets" colours={m.presets} editing={m.editing} label={t('color.presets', 'Preset colours', {}, $locale)} onpick={act.preset} />
   {#if m.canEdit}<Button class="cp-edit" onclick={act.edit}>{m.editing ? t('color.editDone', 'Done (click a swatch to replace it)', {}, $locale) : t('color.editPresets', 'Change Preset Colours', {}, $locale)}</Button>{/if}
 </div>

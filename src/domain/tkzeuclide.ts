@@ -590,7 +590,7 @@ function segment(c: Ctx, o: string, ab: string[], line: boolean) {
   c.out.push(`\\draw[${join(base, fenceSty)}] ${P(A)} -- ${P(add(A, mul(n, 1.2)))};`, `\\draw[${join(base, fenceSty)}] ${P(B)} -- ${P(add(B, mul(n, 1.2)))};`);
   c.out.push(`\\draw[${join(base, dimSty)}] ${P(add(A, n))} -- ${P(add(B, n))};`);
   const col = items(c.X, join(opt(rest), /(^|,)\s*dim style\s*(,|$)/.test(dimSty) ? gd ?? '' : '', dimSty)).filter((x: any) => (x.v == null && c.X.color?.(x.k)) || x.k === 'color').map((x: any) => x.raw);
-  c.out.push(`\\node[${join('inner sep=0pt, font=\\footnotesize, fill=white', col.join(', '), dim[2].trim())}] at ${P(add(mul(add(A, B), 0.5), n))} {${dim[0].trim()}};`);
+  c.out.push(`\\node[${join(col.join(', '), 'inner sep=0pt, font=\\footnotesize, fill=white', dim[2].trim())}] at ${P(add(mul(add(A, B), 0.5), n))} {${dim[0].trim()}};`);
 }
 def('tkzDrawSegment', '[(', (c, a) => segment(c, a[0].o, list(c.X, a[1].o), false));
 def('tkzDrawLine', '[(', (c, a) => segment(c, a[0].o, list(c.X, a[1].o), true));

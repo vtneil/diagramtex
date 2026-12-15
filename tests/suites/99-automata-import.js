@@ -27,11 +27,11 @@
     const init = sh.find((s) => s.type === 'line' && s.x2 < A.cx);
     near(init.x2, A.cx - A.rx - 0.2 * PT, 'the initial arrow ends on A\'s border');
     near(init.x2 - init.x1, 12.9 * PT, '3ex long');
-    T.eq(init.endTip, 'stealth', 'with the picture\'s tip');
+    T.eq(init.endTip, 'stealthp', 'with the picture\'s tip, stealth\'');
     T.ok(sh.some((s) => s.type === 'text' && s.text === '$s$' && s.x < init.x1), 'initial text by the far end');
     // the transition: the picture's -> and auto; the loop: TikZ's loop above (out 105, in 75) with its label above
     const e = sh.find((s) => s.type === 'line' && s.label === '0');
-    T.eq([e.endTip, e.labelSide], ['stealth', 'left'], 'tip and auto');
+    T.eq([e.endTip, e.labelSide], ['stealthp', 'left'], 'tip and auto');
     T.ok(e.x2 < B.cx - B.rx, 'shortened before B\'s border');
     const loop = sh.find((s) => s.type === 'curve' && s.label === '1');
     T.ok(loop && loop.y1 < B.cy && loop.y2 < B.cy && loop.x1 < loop.x2, 'the loop leaves B on top, left to right');

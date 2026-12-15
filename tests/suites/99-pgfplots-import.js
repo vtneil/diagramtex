@@ -40,7 +40,7 @@ T.test('pgfplots import: coordinates take the cycle list (blue circles, red squa
   T.eq([a.kind, a.source, a.color, a.mark], ['line', 'data', '#0000ff', '*']);
   T.eq(a.data.split('\n').length, 4);
   T.eq([b.kind, b.color, b.mark], ['scatter', '#ff0000', 'square*']);
-  T.eq([c.color, c.mark, c.legend], ['#008000', 'none', 'flat']);
+  T.eq([c.color, c.mark, a.legend, c.legend], ['#008000', 'none', 'flat', ''], 'the first entry is the first plot’s, as pdflatex draws it');
   T.eq(p.legendPos, 'north west');
 });
 
@@ -95,7 +95,8 @@ T.test('pgfplots import: parametric, 3D surface and a bare axis', () => {
 \addplot {x^2};
 \end{axis}`);
   T.eq(bare.series[0].domain, ['-5', '5']);
-  T.eq(pgfShapes(String.raw`\begin{semilogyaxis}\addplot {exp(x)};\end{semilogyaxis}`)[0].type, 'tikz', 'a log axis stays code');
+  const log = pgfNative(String.raw`\begin{semilogyaxis}\addplot {exp(x)};\end{semilogyaxis}`);
+  T.eq([log.ylog, log.xlog], [true, undefined], 'a logarithmic y axis');
 });
 
 T.test('pgfplots import: declared functions and tick distances', () => {
@@ -107,14 +108,14 @@ T.test('pgfplots import: declared functions and tick distances', () => {
 });
 
 T.test('pgfplots import: what the plot does not hold keeps the code, previewed by the plot', () => {
-  const sh = pgfShapes(pgfPic(String.raw`\begin{axis}[xticklabels={a,b,c}]
-\addplot[const plot] coordinates {(0,0) (1,1) (2,0)};
+  const sh = pgfShapes(pgfPic(String.raw`\begin{axis}[x dir=reverse]
+\addplot[restrict y to domain=0:5] coordinates {(0,0) (1,1) (2,0)};
 \node at (axis cs:1,1) {top};
 \end{axis}`));
   T.eq(sh.map((s) => s.type), ['tikz']);
   T.eq(sh[0].prev.map((s) => s.type), ['plot'], 'the plot previews the code');
   const iss = sh[0].issues.join('; ');
-  T.ok(/xticklabels/.test(iss) && /const plot/.test(iss), iss);
+  T.ok(/x dir=reverse/.test(iss) && !/restrict y to domain/.test(iss), iss);
   // (TikZ in the axis is held and drawn by the plot: tests/suites/99-pgfplots-parity.js)
   T.eq(sh[0].prev[0].annot.map((a) => a.code), ['\\node at (axis cs:1,1) {top};'], 'the node held');
   T.ok(sh[0].code.includes('\\begin{axis}'), 'code kept as written');
@@ -141,7 +142,8 @@ T.test('pgfplots import: a line width on the axis is its lines\', and the plots\
   pgfNear(p.series[1].width, 0.8 * pgfPts, 'thick of its own');
   T.ok(!(p.warnings || []).some((w) => /ultra thick/.test(w)), 'held: ' + p.warnings);
   const svg = TD.TYPES.plot.svg({ ...p, id: 't' }, {});
-  const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => +m[1]);
+  // (the ticks keep pgfplots' own very thin grey: pdfLaTeX draws them at 0.2pt under an ultra thick axis)
+  const widths = [...svg.matchAll(/stroke="([^"]*)" stroke-width="([\d.]+)"/g)].filter((m) => m[1] !== '#808080').map((m) => +m[2]);
   T.ok(widths.every((w) => w > 0.8 * pgfPts - 1e-3), 'nothing drawn at the default 0.4pt: ' + widths.join(' '));
   T.eq(widths.filter((w) => Math.abs(w - 0.8 * pgfPts) < 1e-3).length, 1, 'only the plot with its own thick is thinner');
   T.ok(/line width=1\.6pt/.test(TD.toTikz([{ ...p, xmax: '5' }])), 'written back');

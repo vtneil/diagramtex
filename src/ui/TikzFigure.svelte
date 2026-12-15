@@ -22,7 +22,7 @@
   // LaTeX dialog for a classic diagram's TikZ picture (application/app.ts, genTikz).
   import { Segmented, Select, Checkbox, TextField, TexField, NumberField, FormRow, PanelSection, Help, ALIGN_ICON } from '@diagramtex/kit';
   import { t, locale } from '../i18n';
-  import { figureTex, figurePreview, PAGE, type FigurePlacement, type WidthUnit, type HeightUnit } from '../domain/tikz-figure';
+  import { figureTex, figurePreview, PAGES, pageOf, type FigurePlacement, type WidthUnit, type HeightUnit } from '../domain/tikz-figure';
   import { bracketMarks, bracketHtml } from './tex-brackets';
   let { model }: { model: TikzFigureModel } = $props();
 
@@ -39,7 +39,10 @@
     let at = 0;
     return lines.map((l) => { const h = bracketHtml(l, marks, at); at += l.length + 1; return h; });
   });
-  const plain = $derived(opts.wrap === 'plain');
+  const plain = $derived(opts.wrap === 'plain'), P = $derived(pageOf(opts.page)), fixed = $derived(plain || !!P.slide);
+  const pageName = (key: string, name: string) => (key === 'article' ? t('tikzx.page.article', 'Article', {}, $locale) : key === 'beamer' ? t('tikzx.page.beamer', 'Beamer Slide', {}, $locale) : name);
+  // a size is asked for: the width of the column (or of both, in a figure*) to start with
+  const setSize = () => { opts.size = 'fit'; if (!opts.width && !opts.height) { opts.width = 100; opts.widthUnit = P.cols === 2 ? 'linewidth' : 'textwidth'; } };
   const pc = (v: number, of: number) => `${(v / of) * 100}%`;
   const capText = $derived(opts.caption.replace(/\$/g, '').trim());
 
@@ -58,7 +61,7 @@
   ]);
   const pct = (what: string) => t('tikzx.unit.pctOf', '% of {what}', { what }, $locale);
   const widthUnits = $derived([
-    { value: 'textwidth', label: pct('\\textwidth') }, { value: 'linewidth', label: pct('\\linewidth') }, { value: 'columnwidth', label: pct('\\columnwidth') },
+    { value: 'textwidth', label: pct('\\textwidth') }, { value: 'linewidth', label: pct('\\linewidth') }, { value: 'columnwidth', label: pct('\\columnwidth'), short: '% \\columnwidth' },
     { value: 'cm', label: 'cm' }, { value: 'mm', label: 'mm' }, { value: 'in', label: 'in' }, { value: 'pt', label: 'pt' },
   ]);
   const heightUnits = $derived([
@@ -71,11 +74,16 @@
     bottom: t('tikzx.at.bottom', 'At the bottom of the page', {}, $locale),
     page: t('tikzx.at.page', 'On a page of its own', {}, $locale),
     held: t('tikzx.at.held', 'Held back, then on a page of its own', {}, $locale),
+    slide: t('tikzx.at.slide', 'On the slide, under its title', {}, $locale),
     inline: t('tikzx.at.inline', 'In the text, as a paragraph of its own', {}, $locale),
   } as Record<string, string>)[pv.at]);
   const noteText = (n: { key: string; vars?: Record<string, string | number> }): string => {
     switch (n.key) {
       case 'wider': return t('tikzx.note.wider', '{pt} pt wider than the text: it runs into the right margin', n.vars ?? {}, $locale);
+      case 'widerColumn': return t('tikzx.note.widerColumn', '{pt} pt wider than the column: it runs into the next one', n.vars ?? {}, $locale);
+      case 'tallerSlide': return t('tikzx.note.tallerSlide', 'Taller than the room under the title: it runs off the slide', {}, $locale);
+      case 'span': return t('tikzx.note.span', 'figure* goes to the top of the next page at the earliest', {}, $locale);
+      case 'textSize': return t('tikzx.note.textSize', 'Its normal text comes out at {pt} pt · this page’s text is {page} pt', n.vars ?? {}, $locale);
       case 'taller': return t('tikzx.note.taller', 'Taller than the text area: it runs off the page', {}, $locale);
       case 'hToHt': return t('tikzx.note.hToHt', 'LaTeX turns [h] on its own into [ht]', {}, $locale);
       case 'Hnext': return t('tikzx.note.Hnext', 'No room left here: [H] moves it to the next page and leaves a gap', {}, $locale);
@@ -96,12 +104,20 @@
         ]} />
       </FormRow>
     </PanelSection>
+    <PanelSection title={t('tikzx.page', 'Page', {}, $locale)}>
+      <FormRow label={t('tikzx.page.for', 'For', {}, $locale)} for="tzxPage">
+        <Select id="tzxPage" options={PAGES.map((p) => ({ value: p.key, label: pageName(p.key, p.name), note: p.slide ? p.paper : p.cols === 2 ? t('tikzx.page.cols2', '2 columns', {}, $locale) : p.paper }))} value={P.key} title={t('tikzx.page.title', 'The page it goes on: its text width, columns and text size', {}, $locale)} onchange={(e) => (opts.page = (e.currentTarget as HTMLSelectElement).value)} />
+      </FormRow>
+      <FormRow>
+        <Checkbox checked={opts.span} disabled={plain || P.cols !== 2} onchange={(e) => (opts.span = (e.currentTarget as HTMLInputElement).checked)}>{t('tikzx.span', 'Across both columns (figure*)', {}, $locale)}</Checkbox>
+      </FormRow>
+    </PanelSection>
     <PanelSection title={t('tikzx.size', 'Size', {}, $locale)}>
       <FormRow bare>
         <Segmented panel class="ctl" label={t('tikzx.size', 'Size', {}, $locale)} options={[
           { label: t('tikzx.size.natural', 'As Drawn', {}, $locale), title: t('tikzx.size.natural.title', 'The size it has on the canvas', {}, $locale), on: opts.size === 'natural', attrs: seg('natural' as const, (v) => (opts.size = v)) },
           { label: t('tikzx.size.scale', 'Scale', {}, $locale), title: t('tikzx.size.scale.title', 'Scaled by a factor (\\scalebox)', {}, $locale), on: opts.size === 'scale', attrs: seg('scale' as const, (v) => (opts.size = v)) },
-          { label: t('tikzx.size.fit', 'Set Size', {}, $locale), title: t('tikzx.size.fit.title', 'Resized to a width, a height or both (\\resizebox)', {}, $locale), on: opts.size === 'fit', attrs: seg('fit' as const, (v) => (opts.size = v)) },
+          { label: t('tikzx.size.fit', 'Set Size', {}, $locale), title: t('tikzx.size.fit.title', 'Resized to a width, a height or both (\\resizebox)', {}, $locale), on: opts.size === 'fit', attrs: seg('fit' as const, setSize) },
         ]} />
       </FormRow>
       <FormRow label={t('tikzx.scale', 'Scale', {}, $locale)} for="tzxScale" unit>
@@ -122,10 +138,10 @@
     </PanelSection>
     <PanelSection title={t('tikzx.figure', 'Figure', {}, $locale)} class={plain ? 'tzx-off' : undefined} aria-disabled={plain}>
       <FormRow label={t('tikzx.placement', 'Placement', {}, $locale)} for="tzxPlace">
-        <Select id="tzxPlace" options={placements} value={opts.placement} disabled={plain} onchange={(e) => (opts.placement = (e.currentTarget as HTMLSelectElement).value as FigurePlacement)} />
+        <Select id="tzxPlace" options={placements} value={opts.placement} disabled={fixed} onchange={(e) => (opts.placement = (e.currentTarget as HTMLSelectElement).value as FigurePlacement)} />
       </FormRow>
       <FormRow>
-        <Checkbox checked={opts.force} disabled={plain || opts.placement === 'H'} title={t('tikzx.force.title', 'Lets a figure take more of a page than LaTeX usually allows', {}, $locale)} onchange={(e) => (opts.force = (e.currentTarget as HTMLInputElement).checked)}>{t('tikzx.force', 'Relax LaTeX’s float limits (!)', {}, $locale)}</Checkbox>
+        <Checkbox checked={opts.force} disabled={fixed || opts.placement === 'H'} title={t('tikzx.force.title', 'Lets a figure take more of a page than LaTeX usually allows', {}, $locale)} onchange={(e) => (opts.force = (e.currentTarget as HTMLInputElement).checked)}>{t('tikzx.force', 'Relax LaTeX’s float limits (!)', {}, $locale)}</Checkbox>
       </FormRow>
       <FormRow label={t('tikzx.align', 'Align', {}, $locale)} bare>
         <Segmented panel class="ctl" label={t('tikzx.align', 'Align', {}, $locale)} options={[
@@ -150,18 +166,18 @@
   </div>
 
   <div class="tzx-sheet">
-    <div class="tzx-paper-cap">{t('tikzx.paper', 'A4 · article class, 10pt', {}, $locale)}</div>
+    <div class="tzx-paper-cap">{t('tikzx.paper.of', '{paper} · {cls} class, {pt}pt', { paper: P.paper, cls: P.cls, pt: Math.round(P.size) }, $locale)}</div>
     <div class="tzx-fit">
-      <div class="tzx-page" role="img" aria-label={t('tikzx.page.aria', 'Where the figure goes on the page: {where}', { where }, $locale)}>
-        <div class="tzx-textarea" style:left={pc(PAGE.left, PAGE.w)} style:top={pc(PAGE.top, PAGE.h)} style:width={pc(PAGE.textW, PAGE.w)} style:height={pc(PAGE.textH, PAGE.h)}></div>
+      <div class="tzx-page" style:--pw={P.w} style:--ph={P.h} style:--ps={P.size} role="img" aria-label={t('tikzx.page.aria', 'Where the figure goes on the page: {where}', { where }, $locale)}>
+        {#each Array.from({ length: P.cols }, (_, c) => c) as c (c)}<div class="tzx-textarea" style:left={pc(P.left + c * (P.colW + P.colSep), P.w)} style:top={pc(P.top, P.h)} style:width={pc(P.colW, P.w)} style:height={pc(P.room, P.h)}></div>{/each}
         {#each pv.text as l, i (i)}
-          <div class="tzx-line" style:left={pc(l.x, PAGE.w)} style:top={pc(l.y + 3.5, PAGE.h)} style:width={pc(l.w, PAGE.w)}></div>
+          <div class="tzx-line" style:left={pc(l.x, P.w)} style:top={pc(l.y + 3.5, P.h)} style:width={pc(l.w, P.w)}></div>
         {/each}
-        <div class={['tzx-pic', pv.over > 0.5 && 'over']} style:left={pc(pv.pic.x, PAGE.w)} style:top={pc(pv.pic.y, PAGE.h)} style:width={pc(pv.pic.w, PAGE.w)} style:height={pc(pv.pic.h, PAGE.h)}>{@html pic}</div>
+        <div class={['tzx-pic', pv.over > 0.5 && 'over']} style:left={pc(pv.pic.x, P.w)} style:top={pc(pv.pic.y, P.h)} style:width={pc(pv.pic.w, P.w)} style:height={pc(pv.pic.h, P.h)}>{@html pic}</div>
         {#if pv.caption}
-          <div class={['tzx-cap', pv.caption.lines === 1 && 'one']} style:left={pc(pv.caption.x, PAGE.w)} style:top={pc(pv.caption.y, PAGE.h)} style:width={pc(pv.caption.w, PAGE.w)} style:height={pc(pv.caption.lines * PAGE.baseline, PAGE.h)}>Figure 1: {capText}</div>
+          <div class={['tzx-cap', pv.caption.lines === 1 && 'one']} style:left={pc(pv.caption.x, P.w)} style:top={pc(pv.caption.y, P.h)} style:width={pc(pv.caption.w, P.w)} style:height={pc(pv.caption.lines * P.baseline, P.h)}>Figure 1: {capText}</div>
         {/if}
-        <div class="tzx-folio" style:top={pc(PAGE.foot - 8, PAGE.h)}>1</div>
+        {#if !P.slide}<div class="tzx-folio" style:top={pc(P.foot - 8, P.h)}>1</div>{/if}
       </div>
     </div>
     <div class="tzx-notes" aria-live="polite">

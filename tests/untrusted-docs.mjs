@@ -41,6 +41,34 @@ check('pattern fill: kind, sizes and colour safe', () => {
   assert.deepEqual(s.fill, { p: 'ne', size: 6, lw: 0.75, color: '#000000' });
 });
 
+check('a plot\'s series: numbers finite, colours without markup', () => {
+  const s = { id: 'a', type: 'plot', series: [{ kind: 'line', width: PAYLOAD, opacity: '0.5', markSize: PAYLOAD, color: '#000"><x', markFill: PAYLOAD, fill: 'none' }, PAYLOAD, null] };
+  M.conformShape(s, {}, {});
+  assert.deepEqual(s.series, [{ kind: 'line', opacity: 0.5, color: '#000000', fill: 'none' }]);
+});
+
+check('a shape\'s slide steps: numbers only, they go into the code as \\visible<…>', () => {
+  for (const [steps, want] of [['2-', '2-'], ['2-4, 6', '2-4,6'], ['2->{}\\input{x', undefined], [PAYLOAD, undefined], [{ a: 1 }, undefined], [3, '3']]) {
+    const s = { id: 'a', type: 'rect', x: 0, y: 0, w: 1, h: 1, steps };
+    M.conformShape(s, { x: 0, y: 0, w: 1, h: 1 }, {});
+    assert.equal(s.steps, want, String(steps));
+  }
+});
+check('a plot\'s hatches, samples, limits and colour map: kept when they are ones, else gone', () => {
+  const s = { id: 'a', type: 'plot', cmap: [[0, 0, 0], [255, PAYLOAD, 0]], cmin: PAYLOAD, cmax: '2', series: [{ kind: 'bar', hatch: { name: 'grid', color: PAYLOAD }, at: [1, 2], restrict: { x: [0, 1], y: PAYLOAD } }, { kind: 'bar', hatch: { name: PAYLOAD }, at: [1, PAYLOAD], restrict: 5 }] };
+  M.conformShape(s, {}, {});
+  assert.deepEqual(s, { id: 'a', type: 'plot', cmax: 2, series: [{ kind: 'bar', hatch: { name: 'grid' }, at: [1, 2], restrict: { x: [0, 1] } }, { kind: 'bar' }] });
+  const ok = { id: 'a', type: 'plot', cmap: [[0, 0, 0], [255, 10, 0]], series: [] };
+  M.conformShape(ok, {}, {});
+  assert.equal(ok.cmap.length, 2);
+});
+check('a plot\'s data file: text everywhere, known roles, and no file at all when it isn\'t one', () => {
+  const s = { id: 'a', type: 'plot', series: [], sheet: { name: 7, heads: ['x', null], roles: ['x', PAYLOAD], rows: [[1, '2'], PAYLOAD, [{}, null]] } };
+  M.conformShape(s, {}, {});
+  assert.deepEqual(s.sheet, { name: '7', heads: ['x', ''], roles: ['x', 'skip'], rows: [['1', '2'], ['[object Object]', '']] });
+  for (const sheet of [PAYLOAD, 5, {}, { heads: 'x', roles: [], rows: [] }]) { const q = { id: 'a', type: 'plot', series: [], sheet }; M.conformShape(q, {}, {}); assert.equal('sheet' in q, false); }
+});
+
 check('a non-colour value in a colour field falls back', () => {
   const s = { id: 'a', type: 'line', stroke: ['#000'], color: 7 };
   M.conformShape(s, { stroke: '#000000' }, {});

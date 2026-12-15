@@ -4,6 +4,7 @@
 // what was typed, with the packages (TD.lint.mathNeeds). A command the file's own macros define is left as it is.
 // No DOM.
 import { skipSpace } from '../core/tex-scan';
+import { longUnits } from './si-units';
 
 /** Whether the file's macros define \name (then it is theirs, not the package's). */
 export type Defined = (name: string) => boolean;
@@ -60,7 +61,7 @@ interface Atom { tex: string; pow: number; tight?: boolean; of?: string }
 const upright = (s: string) => (s.startsWith('\\') ? s.replace(/^(\\mu)(.*)$/, (_, mu, rest) => mu + (rest.trim() ? `\\mathrm{${rest.trim()}}` : '')) : `\\mathrm{${s}}`);
 /** A unit as siunitx draws it: \kilo\metre\per\second\squared → km s⁻² (per-mode=power), or as written (m/s). */
 export function unitTex(u: string, opts: Record<string, string> = {}): string {
-  u = u.trim();
+  u = longUnits(u.trim());
   if (!u) return '';
   // a literal unit (m/s, kg.m^2, m~s^{-1}): upright, with a thin space for each product
   if (!/\\[A-Za-z]/.test(u.replace(/\\(?:mu|Omega|%|,)/g, ''))) return `\\mathrm{${u.replace(/\s*[.~]\s*|\s+/g, '\\,')}}`;

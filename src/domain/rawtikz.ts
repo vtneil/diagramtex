@@ -1,3 +1,4 @@
+import { wrapSteps } from './steps';
 import { runtime as TD } from '../runtime';
 // TikZ code kept as written. The importer turns what it can model into shapes; every other statement
 // (a \foreach, a pgfplots axis, a node with a shape the model has no fields for, a \tikzset …) becomes one of
@@ -38,7 +39,8 @@ function wrapCode(code: any, ctx: any, shift: any) {
   // (a path named in a scope of its own is known only inside it, unless the name is global: the code after it,
   // in scopes of its own, still names it)
   let out = (ctx && ctx.length) || shift ? String(code).replace(/\bname path(?!\s+global)(\s*=)/g, 'name path global$1') : code;
-  for (const o of [...(ctx || [])].reverse()) out = `\\begin{scope}[${o}]\n  ${out.replace(/\n/g, '\n  ')}\n\\end{scope}`;
+  // (a scope's options, or { on: '2-' }: the steps of a slide it shows on)
+  for (const o of [...(ctx || [])].reverse()) out = o?.on ? wrapSteps(out, o.on) : `\\begin{scope}[${o}]\n  ${out.replace(/\n/g, '\n  ')}\n\\end{scope}`;
   if (shift) out = `\\begin{scope}[shift={${shift}}]\n  ${out.replace(/\n/g, '\n  ')}\n\\end{scope}`;
   return out;
 }

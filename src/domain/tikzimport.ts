@@ -1,6 +1,8 @@
+import { CLASSIC_TIPS, isClassic } from './tips';
+import { bothSteps, otherSteps, plainSteps, readSteps, stepKey } from './steps';
 import { runtime as TD } from '../runtime';
 import { macrosOfPreamble } from '../core/doc-macros';
-import { unguardStart } from '../core/tex-scan';
+import { printedSigns, readSigns, unguardStart } from '../core/tex-scan';
 import { DVIPS_NAMES, X11_NAMES } from './xcolor-names';
 import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
 // Import from LaTeX / TikZ: parses the common TikZ subset (and everything DiagramTeX exports)
@@ -13,10 +15,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     yellow: '#ffff00', gray: '#808080', grey: '#808080', darkgray: '#404040', lightgray: '#bfbfbf', brown: '#bf8040', lime: '#bfff00',
     olive: '#808000', orange: '#ff8000', pink: '#ffbfbf', purple: '#bf0040', teal: '#008080', violet: '#800080',
   };
-  // (the arrows library's stealth' and latex' are what arrows.meta's Stealth and Latex redraw)
-  const TIP_NAMES: Record<string, any> = { stealth: 'stealth', latex: 'latex', to: 'to', '>': 'to', bar: 'bar', '|': 'bar', circle: 'circle', 'circle[open]': 'ocircle', o: 'ocircle', '<': 'to', "stealth'": 'stealth', "latex'": 'latex' };
+  const TIP_NAMES: Record<string, any> = { stealth: 'stealth', latex: 'latex', to: 'to', '>': 'to', bar: 'bar', '|': 'bar', circle: 'circle', 'circle[open]': 'ocircle', o: 'ocircle', '<': 'to' };
   // exact arrows.meta specs written by the exporter (TD.TIKZ_TIP), compared without spaces
-  const TIP_EXACT = () => Object.fromEntries<any>(Object.entries<any>(TD.TIKZ_TIP || {}).map(([k, v]) => [v.toLowerCase().replace(/\s+/g, ''), k]));
+  const TIP_EXACT = () => Object.fromEntries<any>(Object.entries<any>(TD.TIKZ_TIP || {}).filter(([k]) => !isClassic(k)).map(([k, v]) => [v.toLowerCase().replace(/\s+/g, ''), k]));
 
   // ---------- pgfmath (as TikZ evaluates coordinates and options: trig in degrees) ----------
   // numbers, + - * / ^, unary - and !, postfix r (radians → degrees) and ! (factorial), comparisons, && ||, ?:,
@@ -39,6 +40,31 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     factorial: (a) => { let r = 1; for (let i = 2; i <= a; i++) r *= i; return r; },
   };
   const PGF_CONST: Record<string, number> = { pi: Math.PI, e: Math.E, true: 1, false: 0 };
+  // What `declare function` gives the picture (its styles hold the text: pgfplots-import.ts, declareFunctions): a
+  // function's arguments, or none for a constant, and its body. A body is read with its arguments' values in place; one
+  // evaluation reads at most FN_BUDGET of them, and 24 inside each other, so one that calls itself ends.
+  const FN_BUDGET = 2000;
+  let fnText = '', fnDepth = 0, fnLeft = 0;
+  let fnMap = new Map<string, { args: string[]; body: string }>();
+  function declaredFn(name: string) {
+    const text = STY?.get('pgfplots::functions') || '';
+    if (text !== fnText) {
+      fnText = text; fnMap = new Map();
+      for (const d of splitTop(text, ';')) {
+        const m = /^\s*([A-Za-z]\w*)\s*(?:\(([^()]*)\))?\s*=([\s\S]*)$/.exec(d);
+        if (m) fnMap.set(m[1], { args: m[2] == null ? [] : m[2].split(',').map((x) => x.trim()), body: m[3].trim() });
+      }
+    }
+    return fnMap.get(name);
+  }
+  function callFn(F: { args: string[]; body: string }, vals: number[]) {
+    if (!fnDepth) fnLeft = FN_BUDGET;
+    if (vals.length !== F.args.length || fnDepth >= 24 || --fnLeft < 0 || !vals.every(Number.isFinite)) return NaN;
+    let body = F.body;
+    F.args.forEach((a, k) => { if (/^\\[A-Za-z@]+$/.test(a)) body = body.replace(new RegExp(`\\${a}(?![A-Za-z@])`, 'g'), () => `(${vals[k]})`); });
+    fnDepth++;
+    try { return pgfEval(body.includes('\\') ? expandMac(body) : body); } finally { fnDepth--; }
+  }
   function pgfEval(src: string): number {
     const s = String(src);
     let i = 0;
@@ -90,7 +116,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const id = /^[A-Za-z]\w*/.exec(s.slice(i));
       if (!id) fail();
       i += id![0].length;
-      const name = id![0];
+      const name = id![0], own = declaredFn(name);
+      if (own) {
+        const args: number[] = [];
+        if (own.args.length) { if (!eat('(')) fail(); args.push(ternary()); while (eat(',')) args.push(ternary()); if (!eat(')')) fail(); }
+        const v = callFn(own, args);
+        return Number.isFinite(v) ? v : fail();
+      }
       if (PGF_FN[name] && peek('(')) {
         i++; const args = [ternary()];
         while (eat(',')) args.push(ternary());
@@ -109,7 +141,29 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // ---------- small helpers ----------
   const hex2 = (n: any) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
   // node text: a \\ (with an optional [skip]) outside math and braces is a line break; inside math it is TeX's (\substack, matrices)
-  function lineBreaks(text: string) {
+  // whether < > and | in the text being read print as ¡ ¿ and — (a document that says what it loads, with no font of its
+  // own: Computer Modern in OT1 has them there), but for typewriter text
+  let cmSigns = false;
+  const FONT_PKG = /\\(?:usepackage|RequirePackage)(?:\[[^\]]*\])?\{[^}]*(?:font|lmodern|times|palatino|libert|newpx|newtx|kpfonts|helvet|pslatex|txfonts|pxfonts|cabin|utopia|fourier|charter|roboto|lato|sans|courier|polyglossia|ae\b|cmbright|beton|babel)/;
+  const printed = (t: string) => (cmSigns ? printedSigns(t) : t);
+  const typewriter = (opts: any[]) => opts.some((o: any) => (o.k === 'font' || o.k === 'node font') && /\\(?:tt|ttfamily)(?![A-Za-z])/.test(String(o.v || '')));
+  // the source's own line ends: a space, as TeX reads them (an empty line starts a new one where the text is a paragraph,
+  // text width=…). Inside an environment they stay, as its text is typed there
+  function joinLines(text: string, paragraph = false) {
+    if (!text.includes('\n')) return text;
+    // (a displayed formula, \[…\], is a line of its own)
+    const join = (t: string) => t.replace(/\s+/g, (m, at: number) => (!m.includes('\n') ? m : (paragraph && m.indexOf('\n') !== m.lastIndexOf('\n')) || t.slice(at - 2, at) === '\\]' || t.startsWith('\\[', at + m.length) ? '\n' : ' '));
+    let out = '', from = 0, depth = 0;
+    for (const m of text.matchAll(/\\(begin|end)\s*\{[^{}]*\}/g)) {
+      const at = m.index!, end = at + m[0].length, b = m[1] === 'begin';
+      if (b && !depth++) { out += join(text.slice(from, at)); from = at; }
+      else if (!b && depth && !--depth) { out += text.slice(from, end); from = end; }
+    }
+    return out + (depth ? text.slice(from) : join(text.slice(from)));
+  }
+  function lineBreaks(text: string, opts: any[] = []) {
+    text = joinLines(text.trim(), opts.some((o: any) => o.k === 'text width' && o.v));
+    text = readSigns(typewriter(opts) ? text : printed(text));
     let out = '', math = false, depth = 0;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
@@ -167,6 +221,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     // (right after a digit the macro's text joins the number, as TeX reads it: 0.2\s with \s 4pt is 0.24pt)
     return v.replace(/\\([A-Za-z@]+)/g, (m: any, n: any, at: number, all: string) => (MAC.has(n) ? (/[\d.]$/.test(all.slice(0, at)) ? MAC.get(n) : `(${MAC.get(n)})`) : m));
   }
+  // an angle, or the name of a direction TikZ takes as one ((west:2), out=north east)
+  const DIRECTION: Record<string, number> = { up: 90, down: -90, left: 180, right: 0, north: 90, south: -90, east: 0, west: 180, 'north east': 45, 'north west': 135, 'south east': -45, 'south west': -135 };
+  function angleOf(v: any): number { const t = expandMac(String(v)).trim(); return OWN.call(DIRECTION, t) ? DIRECTION[t] : pgfNum(t, NaN); }
   // a macro definition's name and value, when it takes no arguments
   function macroDef(name: any, args: any) {
     const m = /^\s*\{?\s*\\([A-Za-z@]+)\s*\}?\s*(\[[^\]]*\])?\s*\{([\s\S]*)\}\s*;?\s*$/.exec(args);
@@ -410,6 +467,19 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       for (const [k, v] of list) if (!C.styles.has(k)) C.styles.set(k, v);
     }
   }
+  // the options a picture starts with before its own: the plain keys of a \tikzset before it, and every picture's. A
+  // picture starts from its own line width, dashes, fill and place, so such a key outside it changes none of them, and a
+  // colour there is its text's alone (measured with pdflatex); arrows, auto, fonts, sizes of nodes and the like hold
+  const OWN_START = /^(ultra thin|very thin|thin|semithick|thick|very thick|ultra thick|line width|draw|fill|(densely |loosely )?(dashed|dotted|dash ?dot|dash dot dot|dashdotted|dashdotdotted)|solid|dash pattern|double|double distance|opacity|(draw|fill) opacity|line (cap|join)|cap|scale|[xy]scale|[xy]shift|shift|rotate|(scale|rotate) around|[xy]slant|cm|transform shape|pattern( color)?|(left|right|middle|top|bottom|inner|outer|ball) color|shading|shade)$/;
+  function outsideOpts(C: any): string {
+    const set = splitTop(C.styles?.get(SETTING + '\u0000opts') || '', ',').map((x: string) => x.trim()).filter(Boolean).flatMap((x: string) => {
+      const [k0, ...v] = splitTop(x, '='), k = k0.trim().replace(/\s+/g, ' ');
+      if (OWN_START.test(k)) return [];
+      if (k === 'color') return [`text=${v.join('=').trim()}`];
+      return !v.length && !k.includes('-') && !C.styles.has(k) && color(C, k) !== undefined ? [`text=${k}`] : [x];
+    });
+    return [...set, C.styles?.get('every picture')].filter(Boolean).join(', ');
+  }
   // styles named in an option list (\tikzset{name/.style={…}}) stand for their keys; styUsed collects the names
   // a statement used, and styOff reads them as nothing (the statement without its styles: what the styles add)
   let STY: any = null, styUsed: any = null, styOff = false;
@@ -418,7 +488,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   const STYLE_DEFAULT = '\u0000default:';
   // settings a picture or \tikzset gives for every node (on grid, initial text=…): kept among the styles, scoped as they are
   const SETTING = '\u0000set:';
-  const SETTINGS = /^(on grid|(initial|accepting) (text|where|distance))$/;
+  const SETTINGS = /^(label distance|pin distance|on grid|(initial|accepting) (text|where|distance))$/;
   const setting = (C: any, k: string) => C?.styles?.get(SETTING + k);
   let styleBudget = 0;
   function parseOpts(str: any, depth = 0, raw = false) : any {
@@ -428,7 +498,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     for (const x of splitTop(str, ',').map((q) => q.trim()).filter(Boolean)) {
       const eq = splitTop(x, '=');
       // (pgfkeys reads a key's spaces as one: above  of=A is above of)
-      const o = eq.length > 1 ? { k: eq[0].trim().replace(/\s+/g, ' '), v: eq.slice(1).join('=').trim().replace(/^\{([\s\S]*)\}$/, '$1') } : { k: x.replace(/\s+/g, ' '), v: null };
+      const o: { k: string, v: string | null } = eq.length > 1 ? { k: eq[0].trim().replace(/\s+/g, ' '), v: eq.slice(1).join('=').trim().replace(/^\{([\s\S]*)\}$/, '$1') } : { k: x.replace(/\s+/g, ' '), v: null };
+      if (LOOPS[o.k]) o.v = null; // (a style without an argument: loop above=60 is loop above)
       if (!raw && STY && STY.has(o.k)) {
         const body = STY.get(o.k), arg = o.v ?? STY.get(STYLE_DEFAULT + o.k);
         // Only single-argument styles are evaluated. Leave unsupported handlers visible to diagnostics.
@@ -445,9 +516,27 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     return out;
   }
   // Fixed and single-argument styles, default values, and append/prefix handlers.
+  // what TikZ's own styles say before a document adds to them (/.append style)
+  const STYLE0: Record<string, string> = { 'every edge quotes': 'auto', 'every label': 'draw=none, fill=none', 'every pin': 'draw=none, fill=none' };
+  // the keys a picture or scope gives every node in it (inner sep=…, text=red, nodes={…}), which a node takes before
+  // `every node`: kept apart from that style, so one of them set after the other doesn't undo it
+  const NODE_KEYS0 = '\u0000nodes';
+  const addNodeKeys = (C: any, add: string) => { C.styles.set(NODE_KEYS0, [C.styles.get(NODE_KEYS0), add].filter(Boolean).join(', ')); return true; };
+  const everyNodeText = (C: any): string => [C.styles?.get(NODE_KEYS0), C.styles?.get('every node')].filter(Boolean).join(', ');
+  // the `every …` styles that would change what is drawn here but are not read: said for the statements they reach
+  const LOST = /^every (path|pin edge|scope|circle|rectangle|fit|text node part|to|on chain|label quotes|pin quotes|delimiter|left delimiter|right delimiter|angle)$/, LOST_STYLE = '\u0000lost:';
   function addStyle(C: any, nm: any, body: any) {
     // of the `every …` styles, only the ones the importer applies are read (others would change what is drawn)
-    if (/#(?:[2-9]|1\d)/.test(body) || (/^every /.test(nm) && !/^every (node|(rectangle|circle|ellipse) node|edge|join|matrix|loop|state|initial by arrow|accepting by arrow)$/.test(nm))) { C.styles.delete(nm); return; }
+    if (/#(?:[2-9]|1\d)/.test(body) || (nm === 'every path' && parseOpts(body).some((o: any) => !baseOpt(C, o))) || (/^every /.test(nm) && !/^every (picture|path|label|pin|node|(rectangle|circle|ellipse) node|edge|edge quotes|join|matrix|loop|state|initial by arrow|accepting by arrow)$/.test(nm))) {
+      C.styles.delete(nm);
+      if (body.trim() && LOST.test(nm)) {
+        C.styles.set(LOST_STYLE + nm, body);
+        const L = innermost(C); // (set inside a picture: what follows it in its scope)
+        if (L) L.issue = [L.issue, 'a style the shapes do not hold: ' + nm].filter(Boolean).join('; ');
+      }
+      return;
+    }
+    C.styles.delete(LOST_STYLE + nm);
     C.styles.set(nm, body);
   }
   function defineStyles(C: any, cmd: any, args: any) {
@@ -474,10 +563,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         // (a handler, /.style args, /.code, /.is choice …, or a key in another directory is not a picture option)
         if ((directory && directory !== 'tikz') || /\/\./.test(k) || /^\//.test(k)) continue;
         // a plain key (auto, font=\small, >=Stealth, thick, node distance=…): before a picture, read as the first of
-        // the picture's own options; inside one, auto and swap are held and anything else keeps what follows as code
+        // the picture's own options; inside one, auto, swap and what nodes read are held and anything else keeps what follows as code
         const raw = v == null ? k : `${k}={${v}}`;
         if (C.scopes?.length) {
           if (k === 'auto' || k === 'swap') (C.picAuto ||= []).push({ k, v: v ?? null });
+          // (how far apart nodes are placed, and what only nodes read: from here on, to the end of the scope)
+          else if (k === 'node distance' && v != null && placeDist(C, v, 'right', true)) C.nodeDist = v;
+          else if (NODE_ONLY.test(k) && v != null && addNodeKeys(C, raw)) { /* every node after it has it */ }
           else {
             // (a key for one feature, a tree's level distance, holds back only the statements using it)
             const f = PIC_FEATURE.find(([kr]) => kr.test(k));
@@ -491,35 +583,70 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (sm[2] === 'default' && v != null) C.styles.set(STYLE_DEFAULT + nm, v);
       else if (sm[2] === 'style' && v != null) addStyle(C, nm, v);
       else if (/^(append|prefix) style$/.test(sm[2]) && v != null) {
-        const old = C.styles.get(nm) || '';
+        const old = C.styles.get(nm) ?? STYLE0[nm] ?? '';
         addStyle(C, nm, sm[2] === 'append style' ? `${old},${v}` : `${v},${old}`);
       } else C.styles.delete(nm);
     }
   }
   let gtTip: any = null; // the tip `>` stands for in the picture being read (>=Stealth), null for TikZ's default
+  // TikZ's default: to, or arrows.meta's To in a document that loads it, itself or through a package that does; code
+  // without its preamble doesn't say, and takes the canvas's own open tip, To
+  let gtPlain = 'to';
+  const META_LIBS = /^(arrows\.meta|cd|feynman|feynhand|quantikz2?|circuitikz)$/, META_PKGS = /^(circuitikz(git)?|tikz-cd|quantikz|chemfig|mhchem|tikz-network|tikz-feynman|tikz-feynhand|tkz-(euclide|base|graph)|witharrows|yquant|dynkin-diagrams|tikzpeople|tikz-chemlab|spectralsequences|genealogytree)$/;
+  const plainGt = (C: any) => ((C.libs || []).some((l: string) => META_LIBS.test(l)) || (C.pkgs || []).some((p: string) => META_PKGS.test(p)) || !(C.preamble || C.libs?.length || C.pkgs?.length) ? 'to' : 'toc');
+  // whether the positioning library is there (above=4 is 4cm with it, 4pt without; left=of a needs it): loaded itself or
+  // by what loads it. Code without its preamble is read as though it were
+  const POS_LIBS = /^(positioning|chains|bayesnet|feynman|feynhand|quantikz2?|tikz-network|tikz-dependency|sankey|switching-architectures)$/;
+  const positioned = (C: any) => !C || !(C.preamble || C.libs) || (C.libs || []).some((l: string) => POS_LIBS.test(l)) || (C.pkgs || []).some((p: string) => POS_LIBS.test(p) || /^(quantikz|tikz-feynman|tikz-feynhand|spectralsequences|cryptocode|todonotes|beamer)$/.test(p));
   function arrowSpec(spec: any) { // "->", "{Stealth}-{Latex[open]}", "<->", "-latex", "|->"
     const m = spec.match(/^(.*?)-(?!.*-)(.*)$/);
     if (!m) return null;
     const one = (t: any) => {
       t = t.trim().replace(/^\{|\}$/g, '').trim();
       if (!t) return 'none';
+      if (CLASSIC_TIPS[t]) return CLASSIC_TIPS[t]; // (stealth and Stealth are two tips)
       const ex = TIP_EXACT()[t.toLowerCase().replace(/\s+/g, '')];
       if (ex) return ex;
       t = t.replace(/\[.*\]/, (x: any) => (/open/.test(x) ? '[open]' : ''));
       const k = t.toLowerCase().replace(/\s+/g, '');
-      if ((k === '>' || k === '<') && gtTip) return gtTip; // the picture's >=… default
+      if (k === '>' || k === '<') return gtTip || gtPlain; // the picture's >=… default
       if (k.includes('hook')) return 'to';
       if (k === '>>' || k === '<<') return 'to';
       return TIP_NAMES[k] || (k.length ? 'stealth' : 'none');
     };
     return { start: one(m[1]), end: one(m[2]) };
   }
+  // TikZ's other dash patterns, on and off in pt (w: the line's width where the pattern is named, W: the width it ends
+  // up with, as TikZ works them out: very thick after dash dot leaves its dots 0.4pt long)
+  const DASHES: Record<string, string> = {
+    'densely dashed': '3 2', 'loosely dashed': '3 6', 'densely dotted': 'W 1', 'loosely dotted': 'W 4',
+    'densely dash dot': '3 1 w 1', 'densely dashdotted': '3 1 w 1', 'loosely dash dot': '3 4 w 4', 'loosely dashdotted': '3 4 w 4',
+    'dash dot dot': '3 2 w 2 w 2', 'dashdotdotted': '3 2 w 2 w 2', 'densely dash dot dot': '3 1 w 1 w 1', 'densely dashdotdotted': '3 1 w 1 w 1',
+    'loosely dash dot dot': '3 4 w 4 w 4', 'loosely dashdotdotted': '3 4 w 4 w 4',
+  };
+  // what every path takes (not a style a shape names: its export has the widths and colours)
+  function everyPath(C: any): any[] {
+    if (!C.styles?.get('every path')) return [];
+    const su = styUsed; styUsed = null;
+    try { return parseOpts(C.styles.get('every path')); } finally { styUsed = su; }
+  }
+  // what a node on a path takes of the path's options: its width, dashes, corners, opacities and colour, and the colour
+  // it draws in (not that it draws, nor what it fills with; measured with pdflatex)
+  const PATH_INK = '\u0000draw', TAKEN = new Set([...'ultra thin|very thin|thin|semithick|thick|very thick|ultra thick|line width|dashed|dotted|solid|dash pattern|help lines|rounded corners|sharp corners|opacity|draw opacity|fill opacity|color|line cap|cap|line join'.split('|')]);
+  function ofPath(C: any, opts: any[]): any[] {
+    return opts.flatMap((o: any) => (TAKEN.has(o.k) || DASHES[o.k] || o.k === 'dash dot' || o.k === 'dashdotted' || (o.v === null && color(C, o.k) !== undefined) ? [o] : o.k === 'draw' && o.v != null && color(C, o.v) !== undefined ? [{ k: PATH_INK, v: o.v }] : []));
+  }
   // style from options
   function style(C: any, opts: any, cmd: any) {
     const inherited = innermost(C)?.fonts;
-    opts = [...(C.base || []), ...(inherited ? [{ k: 'font', v: inherited }] : []), ...opts]; // the picture's own line width, dash and colour come first
+    opts = [...(C.base || []), ...everyPath(C), ...(inherited ? [{ k: 'font', v: inherited }] : []), ...opts]; // the picture's own line width, dash and colour come first
     const st: Record<string, any> = { stroke: cmd === 'fill' || cmd === 'shade' || cmd === 'path' ? null : '#000000', fill: cmd === 'fill' || cmd === 'filldraw' ? '#000000' : null, width: 0.4 / K, dash: 'solid', opacity: 1, startTip: 'none', endTip: 'none' };
-    let strokeOpacity = 1, fillOpacity = 1, colorAll = null;
+    let strokeOpacity = 1, fillOpacity = 1, textOpacity: number | null = null, colorAll: any = null, ink: any = null, dotW = 0.4 / K;
+    // a colour takes over from a draw=, fill= or text= before it (fill=yellow, red fills in red); one after it wins
+    const inAll = (c: any) => { colorAll = c; ink = null; st.color = undefined; if (c != null) for (const side of ['stroke', 'fill']) if (said[side] && st[side] != null) st[side] = c; };
+    const said: Record<string, boolean> = {};
+    // a bend sets both angles, along the line between the ends; an out= or in= after it changes one, still along that line
+    const bendTo = (k: string, b: number) => { unloop(); st.bend = k === 'bend left' ? b : -b; delete st.out; delete st.in; };
     const unloop = () => { if (!st.loop) return; st.loop = false; if (st.place && LOOPS['loop ' + st.place]) delete st.place; };
     // >=tip among the options: what > stands for in every arrow of them, wherever it is in the list (TikZ reads > when
     // it draws the tips); the picture's own >= is restored after
@@ -530,26 +657,30 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     for (const { k, v } of opts) {
       if (v === null) {
         if (W[k] != null) st.width = W[k] / K;
-        else if (k === 'dashed' || k === 'densely dashed' || k === 'loosely dashed') st.dash = 'dashed';
-        else if (k === 'dotted' || k === 'densely dotted' || k === 'loosely dotted') st.dash = 'dotted';
-        else if (k === 'dash dot' || k === 'dashdotted') st.dash = 'dashdot';
+        else if (k === 'dashed') st.dash = 'dashed';
+        else if (k === 'dotted') st.dash = 'dotted';
+        else if (k === 'dash dot' || k === 'dashdotted') { st.dash = 'dashdot'; dotW = st.width; }
+        else if (DASHES[k]) { st.dash = k; dotW = st.width; }
         else if (k === 'solid') st.dash = 'solid'; // undoes a dash set before it (a style's)
-        else if (k === 'help lines') { colorAll = '#808080'; st.width = 0.2 / K; }
+        else if (k === 'help lines') { inAll('#808080'); st.width = 0.2 / K; }
+        else if (k === 'draw') st.stroke ??= colorAll ?? '#000000';
         else if (k === 'rounded corners') st.radius = 4 / K; // (TikZ's default radius)
         else if (k === 'double') st.double = true;
         // a loop (TikZ's own loop styles): the edge back to where it starts, out and in at these angles, looseness 8,
         // at least 5mm out; loop above also puts its label above
         else if (k === 'loop' || LOOPS[k]) { st.loop = true; if (LOOPS[k]) { [st.out, st.in] = LOOPS[k]; st.place = k.slice(5); } }
         else if (k === 'sharp corners') st.radius = 0;
+        else if (k === 'bend left' || k === 'bend right') bendTo(k, st.bendBy ?? 30);
         // (a colour with a - in its name, light-gray, is the colour, not tips)
         else if (k.includes('-') && color(C, k) === undefined && arrowSpec(k)) { const a = arrowSpec(k); st.startTip = a!.start; st.endTip = a!.end; }
-        else { const c = color(C, k); if (c !== undefined) colorAll = c; }
+        else { const c = color(C, k); if (c !== undefined) inAll(c); }
         continue;
       }
       switch (k) {
-        case 'draw': st.stroke = color(C, v) ?? (v === 'none' ? null : st.stroke || '#000000'); if (v !== 'none' && st.stroke == null) st.stroke = '#000000'; break;
-        case 'fill': st.fill = color(C, v) ?? null; break;
-        case 'color': colorAll = color(C, v) ?? null; break;
+        case 'draw': st.stroke = color(C, v) ?? (v === 'none' ? null : st.stroke || '#000000'); if (v !== 'none' && st.stroke == null) st.stroke = '#000000'; said.stroke = true; break;
+        case 'fill': st.fill = color(C, v) ?? null; said.fill = true; break;
+        case PATH_INK: ink = color(C, v); break;
+        case 'color': inAll(color(C, v) ?? null); break;
         // (\pgflinewidth is the width so far, 0.4pt unless set; a width that can't be read leaves it as it is)
         case 'line width': { const w = len(String(v).replace(/\\pgflinewidth\b/g, `${+((st.width ?? 0.4 / K) * K).toFixed(4)}pt`), 'pt'); if (Number.isFinite(w)) st.width = w; break; }
         // line cap (cap is TikZ's alias) and line join: butt and miter unless set
@@ -563,6 +694,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         case 'rounded corners': st.radius = len(v, 'pt'); break;
         case 'ball color': st.ballColor = color(C, v); break;
         case 'text': st.color = color(C, v); break;
+        case 'text opacity': textOpacity = pgfNum(expandMac(v), NaN); break;
         case 'font': st.font = (st.font || '') + ' ' + v; break;
         case 'dash pattern': {
           // on/off lengths in pt: the model keeps them as a custom dash ('p:on off …'); anything else stays unread
@@ -572,10 +704,11 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           break;
         }
         case 'decoration': st.decoration = v; break;
-        case 'pos': st.pos = parseFloat(v); break;
+        case 'pos': st.pos = pgfNum(expandMac(v), NaN); break;
         // (in=, out= and bend switch the to path to a curve, which replaces a loop given before them)
-        case 'out': unloop(); st.out = pgfNum(expandMac(v), NaN); break;
-        case 'in': unloop(); st.in = pgfNum(expandMac(v), NaN); break;
+        case 'out': unloop(); st.out = angleOf(v); break;
+        case 'in': unloop(); st.in = angleOf(v); break;
+        case 'bend angle': { const b = pgfNum(expandMac(v), NaN); if (isFinite(b)) st.bendBy = b; break; }
         case 'looseness': st.looseness = pgfNum(expandMac(v), NaN); break;
         case 'min distance': st.minDist = len(v, 'pt'); break;
         case 'max distance': st.maxDist = len(v, 'pt'); break;
@@ -586,7 +719,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         case 'xstep': st.xstep = len(v); break;
         case 'ystep': st.ystep = len(v); break;
         case 'anchor': st.anchor = v; break;
-        case 'rotate': st.rotate = parseFloat(v); break;
+        case 'rotate': st.rotate = pgfNum(expandMac(v), NaN); break;
         case 'radius': st.r = len(v); break;
         case 'x radius': st.rx = len(v); break;
         case 'y radius': st.ry = len(v); break;
@@ -594,39 +727,44 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         case 'end angle': st.a2 = pgfNum(expandMac(v),NaN); break;
         case 'delta angle': st.da = pgfNum(expandMac(v),NaN); break;
         // bend left=0 is a straight bend, not the default 30°
-        case 'bend left': { unloop(); const b = parseFloat(v); st.bend = isFinite(b) ? b : 30; break; }
-        case 'bend right': { unloop(); const b = parseFloat(v); st.bend = -(isFinite(b) ? b : 30); break; }
+        // (with an angle: the one every bend after it without one takes)
+        case 'bend left': case 'bend right': { const b = pgfNum(expandMac(v), NaN); if (isFinite(b)) st.bendBy = b; bendTo(k, st.bendBy ?? 30); break; }
         case 'above': case 'below': case 'left': case 'right': st.place = k; break;
         default: break;
       }
     }
     for (const { k } of opts) if (['above', 'below', 'left', 'right', 'above left', 'above right', 'below left', 'below right', 'auto', 'swap', "'", 'sloped', 'midway', 'near start', 'near end', 'decorate', 'bend left', 'bend right'].includes(k)) st[k] = true;
     for (const { k } of opts) if (LOOPS[k]) st[k.slice(5)] = true;
-    { // (a bend after a loop replaces it)
-      let bi = -1, li = -1; opts.forEach((o: any, n: number) => { if ((o.k === 'bend left' || o.k === 'bend right') && o.v === null) bi = n; if (o.v === null && (o.k === 'loop' || LOOPS[o.k])) li = n; });
-      if (li >= 0 && bi > li) unloop();
-    }
-    if (opts.some((o: any) => o.k === 'bend left' && o.v === null)) st.bend = 30;
-    if (opts.some((o: any) => o.k === 'bend right' && o.v === null)) st.bend = -30;
+    const dash = DASHES[st.dash] || (st.dash === 'dashdot' && dotW !== st.width ? '3 2 w 2' : ''), ptOf = (w: number) => String(+(w * K).toFixed(4));
+    if (dash) st.dash = 'p:' + dash.replace(/w/g, ptOf(dotW)).replace(/W/g, ptOf(st.width));
     // a bare `fill` with no colour given fills in the current one, black
     if (!colorAll && opts.some((o: any) => o.k === 'fill' && o.v == null) && !opts.some((o: any) => o.k === 'fill' && o.v != null) && st.fill == null) st.fill = '#000000';
     if (colorAll) {
       // a bare `draw`/`fill` takes the current colour; `draw=red` keeps its own
-      if (cmd !== 'fill' && cmd !== 'shade' && !opts.some((o: any) => o.k === 'draw' && o.v != null)) st.stroke = colorAll;
+      // (a \path with a colour still draws nothing)
+      if (cmd !== 'fill' && cmd !== 'shade' && !opts.some((o: any) => o.k === 'draw' && o.v != null) && (cmd !== 'path' || opts.some((o: any) => o.k === 'draw'))) st.stroke = colorAll;
       if ((cmd === 'fill' || cmd === 'filldraw' || opts.some((o: any) => o.k === 'fill' && o.v == null)) && !opts.some((o: any) => o.k === 'fill' && o.v != null)) st.fill = colorAll;
       if (!st.color) st.color = colorAll;
     }
-    const gradient = new Map(opts.filter((o: any) => /^(left|right|middle|top|bottom) color$/.test(o.k)).map((o: any) => [o.k,color(C,o.v)]));
-    if (gradient.size) {
-      const vertical = gradient.has('top color') || gradient.has('bottom color');
-      const a = gradient.get(vertical ? 'bottom color' : 'left color') || '#ffffff';
-      const b = gradient.get(vertical ? 'top color' : 'right color') || '#ffffff';
-      st.fill = { g:'linear', angle:vertical ? 90 : 0, stops:[[0,a], ...(gradient.has('middle color') ? [[.5,gradient.get('middle color')]] : []), [1,b]] };
+    if (ink && st.stroke && !opts.some((o: any) => o.k === 'draw' && o.v != null)) st.stroke = ink;
+    // TikZ's axis shading: grey at the top and white at the bottom unless the keys say (left is the top, right the bottom,
+    // turned); a middle colour holds if it comes after them
+    const shades = opts.filter((o: any) => /^(left|right|middle|top|bottom) color$/.test(o.k)), gradient = new Map<string, any>(shades.map((o: any) => [o.k, color(C, o.v)]));
+    if (gradient.size || ((cmd === 'shade' || cmd === 'shadedraw') && !st.ballColor)) {
+      const level = gradient.has('left color') || gradient.has('right color'), upright = !level || gradient.has('top color') || gradient.has('bottom color');
+      const first = gradient.get(upright ? 'top color' : 'left color') || '#808080', last = gradient.get(upright ? 'bottom color' : 'right color') || '#ffffff', mid = shades.length && shades[shades.length - 1].k === 'middle color' ? [[.5, gradient.get('middle color')]] : [];
+      st.fill = { g: 'linear', angle: upright ? 90 : 0, stops: upright ? [[0, last], ...mid, [1, first]] : [[0, first], ...mid, [1, last]] };
     }
     const withA = (c: any, a: any): any => !c || !(a < 1) ? c : typeof c === 'object'
       ? { ...c, stops:c.stops.map(([t,v]: any) => [t,withA(v,a)]) } : c + hex2(Math.max(0,a) * 255);
     st.stroke = withA(st.stroke, strokeOpacity);
     st.fill = withA(st.fill, fillOpacity);
+    // a node's text takes text opacity, else its fill opacity (pdf draws letters as fills). Its own opacity beside an
+    // opacity=: that one is the line's and the fill's, so it goes into their colours
+    if (cmd === 'node' && (textOpacity != null || fillOpacity < 1)) {
+      if (textOpacity != null && st.opacity < 1) { if (strokeOpacity === 1) st.stroke = withA(st.stroke, st.opacity); if (fillOpacity === 1) st.fill = withA(st.fill, st.opacity); st.opacity = 1; }
+      if ((textOpacity ?? fillOpacity) < 1) st.color = withA(st.color || '#000000', textOpacity ?? fillOpacity);
+    }
     return st;
     } finally { gtTip = gtSaved; }
   }
@@ -841,7 +979,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           if (s[i] === '[') { const e = shut(s, i, '[', ']'); opts += (opts ? ',' : '') + s.slice(i + 1, e); i = e + 1; continue; }
           // (a coordinate takes one name: a second (…) is the path's next point)
           if (s[i] === '(') { if (m[1] === 'coordinate' && name) break; const e = shut(s, i, '(', ')'); name = s.slice(i + 1, e); i = e + 1; continue; }
-          if (s.slice(i, i + 2) === 'at') { i += 2; ws(); const e = shut(s, i, '(', ')'); toks.push({ t: 'at', raw: s.slice(i + 1, e) }); i = e + 1; continue; }
+          if (s.slice(i, i + 2) === 'at') {
+            i += 2; ws();
+            // (at \c in a loop over points, \c in {(0,0),(1,2)}: the loop puts in the point in braces)
+            const be = s[i] === '{' ? matchClose(s, i, '{', '}') : -1, held = be > 0 ? s.slice(i + 1, be).trim() : '';
+            if (/^\([\s\S]*\)$/.test(held)) { toks.push({ t: 'at', raw: held.slice(1, -1) }); i = be + 1; continue; }
+            const e = shut(s, i, '(', ')'); toks.push({ t: 'at', raw: s.slice(i + 1, e) }); i = e + 1; continue; }
           break;
         }
         let text = '', textStart = -1, textEnd = -1;
@@ -904,6 +1047,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   function calcTerms(raw: string, names: any = {}) {
     // (x, y with arithmetic in it, as `0.2*(2),-0.5*(2)` from macros, is not a sum of points)
     if (splitTop(raw, ',').length > 1) return null;
+    // (nor is an angle and a radius: -10:(4.5cm), from -10:\rad; a partway's own angle is)
+    if (splitTop(raw, ':').length > 1 && splitTop(raw, '!').length === 1) return null;
     const pieces: { sign: number, text: string }[] = [];
     let level = 0, from = 0, sign = 1;
     const prevChar = (i: number) => { let j = i - 1; while (j >= 0 && /\s/.test(raw[j])) j--; return j < 0 ? '' : raw[j]; };
@@ -927,7 +1072,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (open < 0) return null;
       // a point is (x,y), (angle:r) or a name: `(2)` or `(1+2)` is arithmetic
       const inner = p.text.slice(open + 1, -1).trim();
-      if (/^[-+\d.\s*/()]*$/.test(inner) && !names[inner]) return null;
+      if (/^(?:[-+\d.\s*/()]|cm|mm|pt|bp|in|em|ex)*$/.test(inner) && !names[inner]) return null;
       const pre = p.text.slice(0, open).trim();
       if (!pre) terms.push({ sign: p.sign, factor: null, body: p.text });
       else if (pre.endsWith('*') && !pre.includes('!')) terms.push({ sign: p.sign, factor: pre.slice(0, -1).trim(), body: p.text.slice(open) });
@@ -1026,8 +1171,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     let m;
     const vx = C.vx || [PX, 0], vy = C.vy || [0, PX], vz = C.vz || [-0.385 * PX, -0.385 * PX];
     if ((m = raw.match(/^([^,:]+):([^,:]+)$/))) { // polar: a radius without a unit is in x and y vectors
-      const dirs: Record<string, number> = { right: 0, up: 90, left: 180, down: 270, 'north': 90, 'south': 270, 'east': 0, 'west': 180 };
-      const a = ((dirs[m[1].trim()] ?? pgfNum(expandMac(m[1]), NaN)) * Math.PI) / 180, radii = m[2].split(/\s+and\s+/);
+      const a = (angleOf(m[1]) * Math.PI) / 180, radii = m[2].split(/\s+and\s+/);
       const rx = part(radii[0]), ry = radii[1] != null ? part(radii[1]) : rx;
       if (!Number.isFinite(a) || (rx.n == null && rx.d == null) || (ry.n == null && ry.d == null)) return null;
       if (inPlane(C) && (rx.d != null || ry.d != null)) C.warnings.push('canvas is … plane: a point with units or in 3D');
@@ -1102,11 +1246,57 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   }
   // a path's line cap and line join when set (the shapes draw butt caps and round joins unless told)
   const capJoin = (st: any) => ({ ...(st.cap && st.cap !== 'butt' ? { cap: st.cap } : {}), ...(st.join ? { join: st.join } : {}) });
+  // where along a piece of path a node goes, by name (0 its start, 1 its end)
+  const POS_AT: Record<string, number> = { 'at start': 0, 'very near start': 0.125, 'near start': 0.25, midway: 0.5, 'near end': 0.75, 'very near end': 0.875, 'at end': 1 };
+  // ---------- to path ----------
+  // a `to` or an `edge` drawn along a path of the document's own (to path={-| (\tikztotarget) \tikztonodes}): the
+  // path the options end up with, where a bend, a loop or an angle given after it draws a curve instead
+  const TO_CURVE = /^(bend (left|right)|out|in|loop( (above|below|left|right))?)$/;
+  function toPathOf(list: any[]): string | null {
+    let path: string | null = null;
+    for (const o of list) { if (o.k === 'to path') path = o.v ?? ''; else if (TO_CURVE.test(o.k)) path = null; }
+    return path;
+  }
+  // what follows a `to` or `edge` at toks[i]: its options, the nodes on it and where its end is (null: no point there)
+  function toParts(toks: any[], i: number) {
+    const opts: string[] = [], nodes: any[] = [];
+    let j = i + 1;
+    for (; j < toks.length; j++) { const t = toks[j]; if (t.t === 'opts') opts.push(t.v); else if (t.t === 'node') nodes.push(t); else break; }
+    return toks[j]?.t === 'coord' ? { opts: opts.filter((v) => v.trim()).join(', '), nodes, j } : null;
+  }
+  // every edge's own options (a picture's every edge/.style), as written in a path's options
+  const everyEdge = (C: any) => (C.styles?.has('every edge') ? 'every edge' : '');
+  const toPathText = (path: string, from: string, to: string) => path.replace(/\\tikztostart(?![A-Za-z@])\s*/g, () => from).replace(/\\tikztotarget(?![A-Za-z@])\s*/g, () => to);
+  // a to path's tokens with its ends named: \tikztonodes are the nodes on the to, on the last piece before them (put
+  // before its end, where TikZ takes them the same way). Without \tikztonodes TikZ draws no nodes.
+  function toPathToks(C: any, text: string, nodes: any[]) {
+    const out: any[] = [];
+    text.split(/\\tikztonodes(?![A-Za-z@])/).forEach((part, n) => {
+      if (n && nodes.length) {
+        let k = out.length - 1;
+        if (out[k]?.t === 'coord') { do k--; while (out[k]?.t === 'node' || out[k]?.t === 'opts'); }
+        if (out[k]?.t === 'op' && ['--', '|-', '-|', '..'].includes(out[k].v)) out.splice(out.length - 1, 0, ...nodes);
+        else C.warnings.push('the labels of a to path away from its end');
+      }
+      pushAll(out, tokenizePath(C, part, (w: any) => C.warnings.push(w)));
+    });
+    return out;
+  }
+  // (a to path can name itself: so many of them in one path, so deep, and no more)
+  let TO_RUNS = 0;
+  const TO_MOST = 2000, TO_DEEP = 12;
   // ---------- shapes from a path command ----------
   function pathToShapes(C: any, cmd: any, optStr: any, body: any) {
+    // (points a to path starts from or ends at, named while the path is read)
+    const named: string[] = [];
+    TO_RUNS = 0;
+    try { return walkPath(C, cmd, optStr, body, named); }
+    finally { for (const nm of named) { delete C.names[nm]; if (C.kinds) delete C.kinds[nm]; } }
+  }
+  function walkPath(C: any, cmd: any, optStr: any, body: any, named: string[], depth = 0): any[] {
     const opts = parseOpts(optStr);
-    let st = style(C, opts, cmd);
-    const toks = tokenizePath(C, body, (w: any) => C.warnings.push(w));
+    let st = style(C, opts, cmd), inkOpts: any[] = opts; // (inkOpts: what the nodes on it take from, the edge's own with it)
+    const toks = Array.isArray(body) ? body : tokenizePath(C, body, (w: any) => C.warnings.push(w));
     const out: any[] = [], post: any[] = [];
     const L = { label: '', labelPos: 0.5, labelSide: 'left', size: 'normalsize', font: 'default', bold: false, italic: false, color: '#000000' };
     let lineStyle: Record<string, any> = { stroke: st.stroke, width: st.width, dash: st.dash, opacity: st.opacity, ...doubled(st), ...capJoin(st) };
@@ -1114,16 +1304,21 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const geoAt = (p: any) => p && p.bare && C.geo?.[p.node];
     const clip = (p: any, toward: any) => { const g = geoAt(p); return g ? toLocal(C, { ...borderToward(g, toAbs(C, toward)), node: p.node, border: true }) : p; };
     // a `to` (or edge) between a and b: straight, or the curve out=/in=/bend give (controls 0.3915 × the distance
-    // between its ends, times looseness; ends on the nodes' borders in those directions)
+    // between its ends, times looseness; ends on the nodes' borders in those directions). Any of these keys makes it a
+    // curve, 45° out and 135° in unless they say; after a bend the angles are from the line between the ends, where
+    // they leave their nodes (tikzlibrarytopaths.code.tex)
     const toSeg = (a0: any, b0: any, o: any) => {
-      const bend = o.bend, curved = Number.isFinite(o.out) || Number.isFinite(o.in) || (bend != null && bend !== 0) || o.loop;
-      if (!curved) { const a = clip(a0, b0), b = clip(b0, a0); return { k: 'L', pts: [a, b] }; }
-      const ang = Math.atan2(-(b0.y - a0.y), b0.x - a0.x) * 180 / Math.PI;
-      const outA = Number.isFinite(o.out) || Number.isFinite(o.in) ? (Number.isFinite(o.out) ? o.out : ang) : ang + bend;
-      const inA = Number.isFinite(o.out) || Number.isFinite(o.in) ? (Number.isFinite(o.in) ? o.in : ang + 180) : ang + 180 - bend;
+      const along = o.bend != null, curved = along || o.loop || [o.out, o.in, o.looseness, o.minDist, o.maxDist].some((x: any) => Number.isFinite(x));
+      if (!curved || (along && o.bend === 0 && !Number.isFinite(o.out) && !Number.isFinite(o.in))) { const a = clip(a0, b0), b = clip(b0, a0); return { k: 'L', pts: [a, b] }; }
+      const way = (p: any, q: any) => Math.atan2(-(q.y - p.y), q.x - p.x) * 180 / Math.PI;
+      const outA = Number.isFinite(o.out) ? o.out : along ? o.bend : 45, inA = Number.isFinite(o.in) ? o.in : along ? 180 - o.bend : 135;
       const dir = (t: number) => ({ x: Math.cos(t * Math.PI / 180), y: -Math.sin(t * Math.PI / 180) });
-      const da = dir(outA), db = dir(inA);
+      const line = along ? way(a0, b0) : 0; let da = dir(line + outA), db = dir(line + inA);
       const a = clip(a0, { x: a0.x + da.x, y: a0.y + da.y }), b = clip(b0, { x: b0.x + db.x, y: b0.y + db.y });
+      // (the line between the borders may run another way than the one between the centres: an end then isn't where the
+      // ray from its node's centre to its control point leaves the border, which is what `(a)` means in the export)
+      const stray = (e: any, c0: any, v: any) => { if (!e.border) return; const x = e.x - c0.x, y = e.y - c0.y; if (Math.abs(x * v.y - y * v.x) > 0.5) e.off = true; };
+      if (along) { const l = way(a, b); da = dir(l + outA); db = dir(l + inA); stray(a, a0, da); stray(b, b0, db); }
       const L0 = Math.hypot(b.x - a.x, b.y - a.y) * 0.3915 * (Number.isFinite(o.looseness) ? o.looseness : o.loop ? 8 : 1);
       const lo = Number.isFinite(o.minDist) ? o.minDist : o.loop ? 5 * PX / 10 : 0, hi = Number.isFinite(o.maxDist) ? o.maxDist : Infinity;
       const L = Math.min(hi, Math.max(lo, L0));
@@ -1157,24 +1352,18 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             out.push({ type: 'spring', x1: a.x, y1: a.y, x2: b.x, y2: b.y, coils: Math.max(1, Math.round((Lp - 2 * (pre || 0)) / (seg ? len(seg) : 10)!)), amplitude: amp ? len(amp) : 6, ...lineStyle, stroke: st.stroke || '#000000', dash: 'solid' });
             return;
           }
-          if (st.bend && false) { // to[bend ...] -> cubic (now built per `to` by toSeg)
-            const u = { x: b.x - a.x, y: b.y - a.y }, d = Math.hypot(u.x, u.y), th = (st.bend * Math.PI) / 180;
-            const ux = u.x / d, uy = u.y / d, c = Math.cos(th), sn = Math.sin(th), Lc = 0.3915 * d;
-            const dA = { x: ux * c + uy * sn, y: -ux * sn + uy * c }, dB = { x: -ux * c + uy * sn, y: -ux * sn - uy * c };
-            out.push({ type: 'curve', x1: a.x, y1: a.y, cx1: a.x + dA.x * Lc, cy1: a.y + dA.y * Lc, cx2: b.x + dB.x * Lc, cy2: b.y + dB.y * Lc, x2: b.x, y2: b.y, ...lineStyle, stroke: st.stroke || '#000000', startTip: tipStart, endTip: tipEnd, ...L, ...(g.label || {}) });
-            return;
-          }
-          out.push({ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...lineStyle, stroke: st.stroke || (st.fill ? null : '#000000'), startTip: tipStart, endTip: tipEnd, ...L, ...(g.label || {}), ...(a.border ? { _b1: a.node } : {}), ...(b.border ? { _b2: b.node } : {}) });
+          out.push({ type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...lineStyle, stroke: st.stroke || (st.fill ? null : '#000000'), startTip: tipStart, endTip: tipEnd, ...L, ...(g.label || {}), ...(a.border ? { _b1: a.node } : {}), ...(b.border ? { _b2: b.node } : {}), ...(g.label ? { _lab: { g, ink: inkOpts } } : {}) });
           if (!st.stroke && st.fill) out[out.length - 1].stroke = st.fill;
           return;
         }
         if (g.k === 'C') {
           const [a, c1, c2, b] = g.pts;
-          out.push({ type: 'curve', x1: a.x, y1: a.y, cx1: c1.x, cy1: c1.y, cx2: c2.x, cy2: c2.y, x2: b.x, y2: b.y, ...lineStyle, stroke: st.stroke || '#000000', startTip: tipStart, endTip: tipEnd, ...L, ...(g.label || {}), ...(a.border ? { _b1: a.node } : {}), ...(b.border ? { _b2: b.node } : {}) });
+          out.push({ type: 'curve', x1: a.x, y1: a.y, cx1: c1.x, cy1: c1.y, cx2: c2.x, cy2: c2.y, x2: b.x, y2: b.y, ...lineStyle, stroke: st.stroke || '#000000', startTip: tipStart, endTip: tipEnd, ...L, ...(g.label || {}), ...(a.border ? { _b1: a.node, ...(a.off ? { _off1: true } : {}) } : {}), ...(b.border ? { _b2: b.node, ...(b.off ? { _off2: true } : {}) } : {}), ...(g.label ? { _lab: { g, ink: inkOpts } } : {}) });
           return;
         }
       }
       // polyline / polygon (curves & arcs sampled)
+      for (const g of sg) if (g.label) { const n = nodeOfLabel.get(g.label); if (n) placeOn(n, pointOn(g, n.t), tangent(g, n.t)); }
       const pts = [];
       for (const g of sg) {
         if (g.k === 'L') { if (!pts.length) pts.push(g.pts[0]); pts.push(g.pts[1]); }
@@ -1185,15 +1374,20 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         } else if (g.k === 'A') { if (!pts.length) pts.push(g.pts[0]); pushAll(pts, g.pts.slice(1)); }
       }
       if (pts.length < 2) return;
+      // rounded corners: the corners between straight pieces (a curve's points are not corners). One where a curve meets
+      // another piece, and the far corner of an open path that is filled, are not rounded alike here: said
+      const radius = st.radius > 0 && pts.length > 2 ? { radius: st.radius } : {};
+      if (st.radius > 0 && (sg.some((g: any) => g.k !== 'L') || (!cl && st.fill))) C.warnings.push('rounded corners on a path with curves, or filled but not closed');
       // TikZ fills an open subpath as though closed, without closing its stroked outline.
       if (!cl && st.fill) {
-        if (st.stroke) out.push({type:'poly',pts:pts.map((p) => [p.x,p.y]),closed:true,...lineStyle,stroke:null,fill:st.fill,startTip:'none',endTip:'none'});
+        if (st.stroke) out.push({type:'poly',pts:pts.map((p) => [p.x,p.y]),closed:true,...radius,...lineStyle,stroke:null,fill:st.fill,startTip:'none',endTip:'none'});
         else cl = true;
       }
       if (cl && pts.length > 2 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 0.01) pts.pop();
-      out.push({ type: 'poly', pts: pts.map((p) => [p.x, p.y]), closed: cl, ...lineStyle, fill: cl ? st.fill : null, startTip: cl ? 'none' : tipStart, endTip: cl ? 'none' : tipEnd });
+      out.push({ type: 'poly', pts: pts.map((p) => [p.x, p.y]), closed: cl, ...radius, ...lineStyle, fill: cl ? st.fill : null, startTip: cl ? 'none' : tipStart, endTip: cl ? 'none' : tipEnd });
     };
     const resolve = (tk: any) => {
+      if (tk.point) return { ...tk.point };
       if (!String(tk.raw).trim() && cur && !tk.rel) return { ...cur }; // () : where the path is (edge[loop above] ())
       const p = coord(C, tk.raw, cur);
       if (!p) { C.warnings.push(`Unsupported coordinate (${tk.raw})`); return null; }
@@ -1201,45 +1395,124 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (tk.rel && b) return { x: b.x + p.x, y: b.y + p.y };
       return p;
     };
-    let pendingOp: any = null, ctrl: any[] = [], lastSegLabel: any = null, lastArc: any = null, toOpts: any[] = [], onSeg: any[] = [];
+    let pendingOp: any = null, ctrl: any[] = [], lastSegLabel: any = null, toOpts: any[] = [];
     // a rectangle just drawn (its corners), and the nodes written inside one (`rectangle node {…} (b)`) waiting for its
     // second corner: TikZ puts pos=t on a rectangle that far from its first corner to its second, so 0.5 is the centre
-    let lastRect: any = null, rectNodes: any[] = [];
-    // nodes on a -- or to with a placement of their own (above, anchor=…): at pos along it, by that anchor
-    const placeOnSeg = (g: any) => {
-      for (const n of onSeg) {
-        const t = n.t, q = g.pts, P = g.k === 'C'
-          ? { x: (1 - t) ** 3 * q[0].x + 3 * (1 - t) ** 2 * t * q[1].x + 3 * (1 - t) * t * t * q[2].x + t ** 3 * q[3].x, y: (1 - t) ** 3 * q[0].y + 3 * (1 - t) ** 2 * t * q[1].y + 3 * (1 - t) * t * t * q[2].y + t ** 3 * q[3].y }
-          : { x: q[0].x + (q[1].x - q[0].x) * t, y: q[0].y + (q[1].y - q[0].y) * t };
-        // (the point it hangs from: a scale moves that point, not the text's offset from it)
-        const sh = textShape(C, n.text, n.no, P, st.color); delete sh._box; sh._importNodeAt = { ...P }; post.push(sh);
-      }
-      onSeg = [];
+    let rectNodes: any[] = [];
+    // what a node after the path takes its pos (midway, near end …) along: the line, curve, -|, arc or rectangle drawn
+    // last. A to or an edge is a path of its own and leaves the one before it; with none TikZ puts the node at (0,0)
+    let timer: { g?: any, legs?: any[], arc?: any } | null = null;
+    // Nodes along a piece of path, each at its place on it (n: the node, its options, t from 0 to 1, the side auto puts
+    // it on), drawn over the path: where the piece is at t, and which way it runs there
+    const pointOn = (g: any, t: number) => {
+      const q = g.pts, u = 1 - t;
+      if (g.k !== 'C') return { x: q[0].x + (q[1].x - q[0].x) * t, y: q[0].y + (q[1].y - q[0].y) * t };
+      const at = (k: 'x' | 'y') => u ** 3 * q[0][k] + 3 * u * u * t * q[1][k] + 3 * u * t * t * q[2][k] + t ** 3 * q[3][k];
+      return { x: at('x'), y: at('y') };
     };
+    const tangent = (g: any, t: number) => {
+      const q = g.pts, u = 1 - t;
+      if (g.k !== 'C') return { x: q[1].x - q[0].x, y: q[1].y - q[0].y };
+      const at = (k: 'x' | 'y') => u * u * (q[1][k] - q[0][k]) + 2 * t * u * (q[2][k] - q[1][k]) + t * t * (q[3][k] - q[2][k]);
+      return { x: at('x'), y: at('y') };
+    };
+    // (\tikz@auto@anchor: one of eight anchors, from the signs of the direction; along a sloped node it is level)
+    const AUTO_SIDE = ['south', 'south east', 'east', 'north east', 'north', 'north west', 'west', 'south west'];
+    const beside = (side: string, v: any) => {
+      const L = Math.hypot(v.x, v.y) || 1, sign = (d: number) => (d / L > 0.05 ? 1 : d / L < -0.05 ? -1 : 0), sx = sign(v.x), sy = sign(-v.y);
+      const k = sx > 0 ? (sy > 0 ? 1 : sy < 0 ? 7 : 0) : sx < 0 ? (sy > 0 ? 3 : sy < 0 ? 5 : 4) : sy > 0 ? 2 : 6;
+      return { k: 'anchor', v: AUTO_SIDE[side === 'left' ? k : (k + 4) % 8] };
+    };
+    const placeOn = (n: any, P: any, v: any) => {
+      if (n.tk.coordinate) { pointAt(n.tk, P, true); return; }
+      const o = lastOpt(n.no, 'sloped'), sloped = !!o && o.v !== 'false';
+      let turn = sloped ? (Math.atan2(-v.y, v.x) * 180) / Math.PI : 0;
+      // (the right way up)
+      if (turn > 90 + 1e-6) turn -= 180; else if (turn < -90 + 1e-6) turn += 180;
+      if (sloped && (C.scopes || []).some((S: any) => S.xf?.some((x: any) => x.rot !== undefined || (x.sx !== undefined && x.sx !== x.sy)))) C.warnings.push('a sloped label in a turned or stretched scope');
+      nodeAt(n.tk, n.side === 'on' ? n.no : [...n.no, beside(n.side, sloped ? { x: 1, y: 0 } : v)], P, turn, true);
+    };
+    // an edge straight after a node starts at that node (after a point, at the point)
+    let afterNode: any = null;
+    const edgeFrom = () => {
+      if (!afterNode) return cur;
+      const p = afterNode.name ? coord(C, afterNode.name) : null;
+      if (!p) C.warnings.push('an edge from a node with no name');
+      return p || cur;
+    };
+    let onSeg: any[] = [];
+    const diagonal = (R: any) => ({ k: 'L', pts: [R.a, R.b] }); // (what a rectangle's nodes are placed along)
+    const nodeOfLabel = new Map<any, any>(); // (a line's own label → its node, for a piece that turns out to be part of a polyline)
+    const placeOnSeg = (g: any) => { const L = onSeg; onSeg = []; for (const n of L) placeOn(n, pointOn(g, n.t), tangent(g, n.t)); };
+    // (on a -| or |-, pos goes along both legs, half of it each)
+    const placeOnLegs = (legs: any[]) => { const L = onSeg; onSeg = []; for (const n of L) { const g = legs[n.t < 0.5 ? 0 : 1], t = n.t < 0.5 ? 2 * n.t : 2 * n.t - 1; placeOn(n, pointOn(g, t), tangent(g, t)); } };
     const no0 = (o: any) => parseOpts(o);
-    // a node at `at` (the current point, or a point along the last operation): a node with a border, or a text shape,
-    // drawn on top
-    const nodeAt = (tk: any, no: any[], at: any) => {
-      const pno = [...everyNode(C, nodeShapeName(no) || 'rectangle'), ...no];
-      const border = pno.some((o: any) => (o.k === 'draw' || o.k === 'fill') && o.v !== 'none'), shp = nodeShapeName(pno) || (border ? 'rectangle' : null);
-      if (at && shp && NODE_SHAPES[shp] && (border || pno.some((o: any) => /^minimum /.test(o.k)))) {
-        const pl = placeOf(pno, at, C), B = boxNode(C, lineBreaks(tk.text!), pno, pl.at, pl.anchor, shp), made = B.shape;
+    // coordinate (A): a name for a point; its labels are text by that point
+    // (kept as a named point, so the code after it that names it still finds it once this is rewritten)
+    const pointAt = (tk: any, from: any, onLine = false) => {
+      const co = parseOpts(tk.opts), pl = placeNode(C, co, from, onLine), own = aboutNode(readXf(C, co).xf, pl);
+      C.warnings.push(...pl.issues);
+      const d = applyXf([{ type: 'dot', cx: pl.at.x, cy: pl.at.y, r: 0 }], [{ xf: own, shape: true }])[0], here = { x: d.cx, y: d.cy };
+      d._importNodeAt = { ...pl.hang };
+      const abs = applyXf([{ ...d }], C.scopes || [])[0];
+      if (tk.name) { C.names[tk.name] = { x: abs.cx, y: abs.cy }; (C.kinds ||= {})[tk.name] = 'coordinate'; if (C.geo) delete C.geo[tk.name]; if (C.boxes) delete C.boxes[tk.name]; post.push({ type: 'coord', x: here.x, y: here.y, tikzName: tk.name, _importNodeAt: { ...pl.hang } }); }
+      const ls = labelShapes(C, co, { kind: 'rect', c: { ...here }, U: { x: 0, y: 0 }, V: { x: 0, y: 0 } }, st.color);
+      if (ls) post.push(...ls);
+    };
+    // a node at `at` (the current point, or a point along the last operation), turned with the line by `turn` if it is
+    // sloped, then moved by its own shift=, rotate= …: a node with a border, or a text shape, drawn on top
+    const nodeAt = (tk: any, no: any[], at: any, turn = 0, onLine = false) => {
+      if (!at) return;
+      if (!wholeNode(C, [...ofPath(C, inkOpts), ...everyNode(C, nodeShapeName(no) || 'rectangle'), ...no], opts)) { putNode(tk, no, at, turn, onLine); return; }
+      const was = C.scopes, n0 = post.length;
+      C.scopes = wholeScopes(C);
+      try { putNode(tk, no, at, turn, onLine); } finally { C.scopes = was; }
+      for (const s of post.slice(n0)) s._whole = true; // (for the path's own scopes, once it is drawn)
+    };
+    const putNode = (tk: any, no: any[], at: any, turn: number, onLine: boolean) => {
+      const pno = [...ofPath(C, inkOpts), ...everyNode(C, nodeShapeName(no) || 'rectangle'), ...no], fitO = lastOpt(pno, 'fit'), fitBox = fitO ? fitBounds(C, String(fitO.v || '')) : null;
+      const pl = fitBox ? { at: fitBox.c, hang: fitBox.c, anchor: 'center', issues: [], slid: 0 } : placeNode(C, pno, at, onLine);
+      C.warnings.push(...pl.issues, ...(fitO && !fitBox ? ['layout not evaluated: fit'] : []));
+      const own = aboutNode(readXf(C, pno).xf, pl);
+      const xf = [...(turn ? [{ rot: turn, px: at.x, py: at.y }] : []), ...own], moved = (list: any[]) => (xf.length ? applyXf(list, [{ xf, shape: true }]) : list);
+      // (the point it hangs from: a scope round the path moves that point, not the node's own shift from it)
+      const hung = (list: any[]) => { for (const s of list) s._importNodeAt = { ...pl.hang }; return list; };
+      const dot = () => hung(moved([{ type: 'dot', cx: pl.at.x, cy: pl.at.y, r: 0 }]))[0];
+      const border = pno.some((o: any) => (o.k === 'draw' || o.k === 'fill') && o.v !== 'none'), shp = nodeShapeName(pno) || (border || fitBox ? 'rectangle' : null);
+      // named, untransformed: its border, so the paths after it stop there as TikZ does
+      // (a scope moves its point, not its size)
+      // (under transform shape it takes it whole: with nothing but moves outside that)
+      const shaped = shapedBy(C, (xf) => xf.length > 0), first = (C.scopes || []).findIndex((L: any) => L.shape);
+      const plain = tk.name && (!shaped || (C.scopes || []).slice(0, first).every((L: any) => (L.xf || []).every((x: any) => x.dx !== undefined))) && !opts.some((o: any) => XF_KEYS.has(o.k));
+      const name = (g: any) => {
+        const h = pl.hang, q = toAbs(C, h);
+        if (shaped) { const c = toAbs(C, g.c), side = (v: any) => { const p = toAbs(C, { x: g.c.x + v.x, y: g.c.y + v.y }); return { x: p.x - c.x, y: p.y - c.y }; }; g.U = side(g.U); g.V = side(g.V); g.c = { x: c.x, y: c.y }; }
+        else g.c = { x: g.c.x + q.x - h.x, y: g.c.y + q.y - h.y };
+        (C.geo ||= {})[tk.name] = g; C.names[tk.name] = { ...g.c }; (C.kinds ||= {})[tk.name] = 'node'; };
+      if (shp && NODE_SHAPES[shp] && (border || fitBox || pno.some((o: any) => /^minimum /.test(o.k)))) {
+        const B = boxNode(C, lineBreaks(tk.text!, pno), pno, pl.at, pl.anchor, shp, fitBox, turns(xf) || shapedBy(C, turns), st.color);
+        if (B.held.length) C.warnings.push(`options the node does not hold: ${[...new Set(B.held)].join(', ')}`);
+        const [made, ...labels] = hung([...moved([B.shape, ...B.labels]), ...(B.beside?.(xf) || [])]);
         if (tk.name) made.nodeName = tk.name;
-        post.push(made, ...B.labels);
-        // named, untransformed: its border, so the paths after it stop there as TikZ does
-        const fr = tk.name && !(C.scopes || []).some((L: any) => L.xf && L.xf.length) && !opts.some((o: any) => XF_KEYS.has(o.k)) && TD.rotFrame(made);
-        if (fr) { const g = geoOf(B.kind, fr, B.os); (C.geo ||= {})[tk.name] = g; C.names[tk.name] = { ...g!.c }; (C.kinds ||= {})[tk.name] = 'node'; return; }
-      } else if (at && tk.text!.trim()) {
-        const t = textShape(C, tk.text, pno, at, st.color); delete t._box; t._importNodeAt = { ...at };
+        post.push(made, ...labels);
+        if (C.cellBoxes) C.cellBoxes.push({ s: made, c: made.type === 'rect' ? { x: made.x + made.w / 2, y: made.y + made.h / 2 } : { x: made.cx, y: made.cy }, hw: B.w / 2, hh: B.h / 2 });
+        const fr = plain && TD.rotFrame(made);
+        if (fr) { name(geoOf(B.kind, fr, B.os)); return; }
+      } else if (tk.text!.trim()) {
+        const t0 = textShape(C, tk.text, pno, pl.at, st.color, pl.anchor || 'center'), box = t0._box; delete t0._box;
+        const t = hung(moved([t0]))[0];
         // (its name too, so the statement written from its objects still defines it for the code that names it)
         if (tk.name) t.nodeName = tk.name;
         post.push(t);
-      } else if (at && tk.name) post.push({ type: 'coord', x: at.x, y: at.y, tikzName: tk.name }); // an empty node named on a path
-      if (tk.name && at) { C.names[tk.name] = toAbs(C, at); if (C.geo) delete C.geo[tk.name]; }
+        if (C.cellBoxes) C.cellBoxes.push({ s: t, c: { x: t.x, y: t.y }, hw: box.hw - box.os, hh: box.hh - box.os });
+        if (plain) { name(textGeo(t, box)); return; }
+      } else if (tk.name) { const d = dot(); post.push({ type: 'coord', x: d.cx, y: d.cy, tikzName: tk.name, _importNodeAt: d._importNodeAt }); } // an empty node named on a path
+      if (tk.name) { const d = applyXf([dot()], C.scopes || [])[0]; C.names[tk.name] = { x: d.cx, y: d.cy }; if (C.geo) delete C.geo[tk.name]; }
     };
-    const pathTo = () => ({ bend: st.bend, out: st.out, in: st.in, looseness: st.looseness, minDist: st.minDist, maxDist: st.maxDist, loop: st.loop });
+const toKeys = opts.filter((o: any) => TO_KEYS.has(o.k));
     for (let i = 0; i < toks.length; i++) {
       const tk = toks[i];
+      if (tk.t === 'timer') { timer = tk.was; continue; } // (the end of a to's own path)
       if (tk.t === 'pic') {
         const code = C.styles.get(PIC_CODE + tk.body), saved = { STY,MAC,styUsed,styOff };
         if (code == null) { C.warnings.push(`Unresolved pic (${tk.body})`); continue; }
@@ -1286,6 +1559,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (tk.t === 'coord') {
         const relKind = tk.rel;
         const p = resolve(tk);
+        if (pendingOp !== 'edge') afterNode = null; // (every edge after a node starts at that node)
         if (!p) { pendingOp = null; continue; }
         if (pendingOp === 'controls') { ctrl.push({ ...p, rel: tk.rel, offset: tk.rel ? coord(C, tk.raw) : null }); continue; }
         // nothing to draw from (the point before could not be read): this one starts the path again
@@ -1294,9 +1568,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           if (pendingOp === '|-') segs.push({ k: 'L', pts: [cur, { x: cur.x, y: p.y }] }, { k: 'L', pts: [{ x: cur.x, y: p.y }, p] });
           else if (pendingOp === '-|') segs.push({ k: 'L', pts: [cur, { x: p.x, y: cur.y }] }, { k: 'L', pts: [{ x: p.x, y: cur.y }, p] });
           else {
-            // (to[loop]: every loop as an edge's loop takes it)
-            const toSt = () => { const t = style(C, toOpts, cmd); return t.loop ? style(C, [...toOpts, ...everyLoop(C)], cmd) : t; };
-            const o = pendingOp === 'to' ? { ...pathTo(), ...(toOpts.length ? (({ bend, out, in: inn, looseness, minDist, maxDist, loop }: any) => ({ ...(bend != null ? { bend } : {}), ...(Number.isFinite(out) ? { out } : {}), ...(Number.isFinite(inn) ? { in: inn } : {}), ...(Number.isFinite(looseness) ? { looseness } : {}), ...(Number.isFinite(minDist) ? { minDist } : {}), ...(Number.isFinite(maxDist) ? { maxDist } : {}), ...(loop ? { loop } : {}) }))(toSt()) : {}) } : {};
+            // (what the path says of every to on it, then the to's own; to[loop]: every loop, as an edge's loop takes it)
+            const toSt = () => { const q = [...toKeys, ...toOpts], t = style(C, q, cmd); return t.loop ? style(C, [...q, ...everyLoop(C)], cmd) : t; };
+            const o = pendingOp === 'to' ? toSt() : {};
             const g = toSeg(cur, p, o);
             // TikZ starts a new piece where a line leaves a node's border; a curve goes on from where the path is (its
             // controls from there), and a fill fills each piece on its own: neither drawn here
@@ -1306,29 +1580,37 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
               flush();
             }
             segs.push({ ...g, label: lastSegLabel });
+            if (pendingOp === '--') timer = { g: segs[segs.length - 1] };
             placeOnSeg(g);
           }
           if (pendingOp === '|-' || pendingOp === '-|') {
             const sg = segs.slice(-2);
             sg[0].pts[0] = clip(sg[0].pts[0], sg[0].pts[1]); sg[1].pts[1] = clip(sg[1].pts[1], sg[1].pts[0]);
             if (sg[0].pts[0].border && segs.length > 2) { if (st.fill) C.warnings.push('a filled path broken where it leaves a node'); const keep = segs.splice(-2); flush(); segs.push(...keep); }
+            placeOnLegs(sg); timer = { legs: sg };
           }
           lastSegLabel = null; toOpts = [];
         } else if (pendingOp === '..') {
           const c1 = ctrl[0], last = ctrl[1] || ctrl[0];
           const c2 = ctrl[1]?.rel && last.offset ? { x: p.x + last.offset.x, y: p.y + last.offset.y } : last;
           if (!c1 || !c2) { C.warnings.push('Bezier controls not understood'); pendingOp = null; continue; }
-          segs.push({ k: 'C', pts: [cur, c1, c2, p] });
-          ctrl = [];
+          const g = { k: 'C', pts: [clip(cur, c1), c1, c2, clip(p, c2)] };
+          if (g.pts[0].border && segs.length) { if (st.fill) C.warnings.push('a filled path broken where it leaves a node'); flush(); }
+          segs.push({ ...g, label: lastSegLabel });
+          timer = { g: segs[segs.length - 1] };
+          placeOnSeg(g);
+          ctrl = []; lastSegLabel = null;
         } else if (pendingOp === 'rectangle') {
           flush();
           // (in slanted units a rectangle is still along the page between its corners; a plane turns it)
           if (inPlane(C)) C.warnings.push('canvas is … plane: a rectangle');
           const x = Math.min(cur.x, p.x), y = Math.min(cur.y, p.y);
-          out.push({ type: 'rect', x, y, w: Math.abs(p.x - cur.x), h: Math.abs(p.y - cur.y), radius: st.radius || 0, ...lineStyle, fill: st.fill });
-          lastRect = { a: cur, b: p };
-          for (const n of rectNodes) nodeAt(n.tk, n.no, { x: cur.x + (p.x - cur.x) * n.t, y: cur.y + (p.y - cur.y) * n.t });
-          rectNodes = [];
+          const rw = Math.abs(p.x - cur.x), rh = Math.abs(p.y - cur.y);
+          // (with no width or no height it is a line, if it is drawn; with neither, nothing)
+          if (rw > 1e-6 && rh > 1e-6) out.push({ type: 'rect', x, y, w: rw, h: rh, radius: st.radius || 0, ...lineStyle, fill: st.fill });
+          else if (st.stroke && (rw > 1e-6 || rh > 1e-6)) out.push({ type: 'line', x1: cur.x, y1: cur.y, x2: p.x, y2: p.y, ...lineStyle, startTip: 'none', endTip: 'none', ...L });
+          timer = { g: diagonal({ a: cur, b: p }) };
+          { const on = rectNodes, g = timer.g; rectNodes = []; for (const n of on) placeOn(n, pointOn(g, n.t), tangent(g, n.t)); }
         } else if (pendingOp === 'grid') {
           flush();
           // lines at the multiples of the step (TikZ's grid is aligned to the origin) inside the rectangle
@@ -1337,7 +1619,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           const xs = gs.xstep ?? gs.step ?? st.xstep ?? st.step ?? PX, ys = gs.ystep ?? gs.step ?? st.ystep ?? st.step ?? PX;
           const x0 = Math.min(cur.x, p.x), x1 = Math.max(cur.x, p.x), y0 = Math.min(cur.y, p.y), y1 = Math.max(cur.y, p.y);
           if (!(xs > 0) || !(ys > 0) || (x1 - x0) / xs + (y1 - y0) / ys > 400) C.warnings.push('grid not understood');
-          else {
+          else if (!invisible()) {
             const e = 1e-6;
             for (let n = Math.ceil(x0 / xs - e); n * xs <= x1 + e * xs; n++) out.push({ type: 'line', x1: n * xs, y1: y1, x2: n * xs, y2: y0, ...lineStyle, stroke: st.stroke || '#000000', startTip: 'none', endTip: 'none', ...L });
             for (let n = Math.ceil(y0 / ys - e); n * ys <= y1 + e * ys; n++) out.push({ type: 'line', x1: x0, y1: n * ys, x2: x1, y2: n * ys, ...lineStyle, stroke: st.stroke || '#000000', startTip: 'none', endTip: 'none', ...L });
@@ -1351,8 +1633,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           const drawn = cmd !== 'path' || !C.styles?.has('every edge') || [...ee, ...toOpts].some((o: any) => o.k === 'draw' && o.v !== 'none');
           let eo = [...ee, ...toOpts], es = style(C, [...opts, ...eo], cmd === 'path' ? 'draw' : cmd);
           if (es.loop) { eo = [...eo, ...everyLoop(C)]; es = style(C, [...opts, ...eo], cmd === 'path' ? 'draw' : cmd); }
-          const g = toSeg(cur, p, { bend: es.bend, out: es.out, in: es.in, looseness: es.looseness, minDist: es.minDist, maxDist: es.maxDist, loop: es.loop });
-          const keep: any[] = [st, lineStyle];
+          const g = toSeg(edgeFrom(), p, { bend: es.bend, out: es.out, in: es.in, looseness: es.looseness, minDist: es.minDist, maxDist: es.maxDist, loop: es.loop });
+          const keep: any[] = [st, lineStyle, inkOpts];
+          inkOpts = [...opts, ...eo];
           st = es; lineStyle = { stroke: es.stroke, width: es.width, dash: es.dash, opacity: es.opacity, ...doubled(es), ...capJoin(es) };
           // (an undrawn \path edge still typesets its nodes; a label kept on the line has nothing to sit on)
           try {
@@ -1363,7 +1646,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             out.slice(n0).forEach((x: any) => { x._edge = true; });
             if ((es.shStart || es.shEnd) && out.length > n0) { out[n0]._sh0 = es.shStart; out[out.length - 1]._sh1 = es.shEnd; }
             placeOnSeg(g);
-          } finally { [st, lineStyle] = keep; }
+          } finally { [st, lineStyle, inkOpts] = keep; }
           lastSegLabel = null; toOpts = []; pendingOp = null;
           continue;
         } else { // move-to
@@ -1374,6 +1657,41 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         pendingOp = null;
         continue;
       }
+      if (tk.t === 'op' && (tk.v === 'to' || tk.v === 'edge') && cur) {
+        const T = toParts(toks, i), eo = T && (tk.v === 'edge' ? [everyEdge(C), T.opts].filter(Boolean).join(', ') : T.opts);
+        const path = T && toPathOf([...opts, ...parseOpts(eo)]);
+        if (T && path != null && (++TO_RUNS > TO_MOST || depth > TO_DEEP)) C.warnings.push('a to path that never ends');
+        else if (T && path != null) {
+          const end = resolve(toks[T.j]);
+          if (!end) { i = T.j; continue; }
+          // (a node by its name, so a line stops at its border; any other point by a name of its own)
+          const ref = (p: any) => {
+            if (p.bare) return p.node;
+            const nm = `tikz@${named.length + 1}`;
+            named.push(nm); C.names[nm] = toAbs(C, p); (C.kinds ||= {})[nm] = 'coordinate';
+            return nm;
+          };
+          const from = ref(tk.v === 'edge' ? edgeFrom() : cur), text = toPathText(path, from, ref(end));
+          if (tk.v === 'edge') {
+            // (its own path from where this one is, in this one's options and its own)
+            const drawn = cmd !== 'path' || !everyEdge(C) || parseOpts(eo).some((o: any) => o.k === 'draw' && o.v !== 'none');
+            const made = walkPath(C, drawn && cmd === 'path' ? 'draw' : cmd, [optStr, eo].filter(Boolean).join(', '), [{ t: 'coord', raw: from, rel: 0 }, ...toPathToks(C, text, T.nodes)], named, depth + 1);
+            for (const x of made) x._edge = true;
+            out.push(...made);
+            i = T.j;
+          } else {
+            const inner = toPathToks(C, text, T.nodes);
+            // (a to's options are its own: rounded corners among them round its corners, the path's when it is all of it)
+            const rc = lastOpt(parseOpts(T.opts), 'rounded corners');
+            if (rc) { if (segs.length || toks.slice(T.j + 1).some((t: any) => t.t === 'coord' || t.t === 'op')) C.warnings.push('rounded corners on one to of a longer path'); else st.radius = style(C, [rc], cmd).radius; }
+            // (a move to where the path already is)
+            if (inner[0]?.t === 'coord' && inner[0].raw.trim() === from) inner.shift();
+            toks.splice(i, T.j - i + 1, ...inner, { t: 'timer', was: timer }); i--;
+          }
+          pendingOp = null; toOpts = [];
+          continue;
+        }
+      }
       if (tk.t === 'op') {
         switch (tk.v) {
           case '--': case 'to': case '|-': case '-|': case 'rectangle': case 'grid': case 'edge': pendingOp = tk.v; toOpts = []; break;
@@ -1381,14 +1699,16 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           case 'controls': pendingOp = 'controls'; ctrl = []; break;
           case 'and': break;
           case 'cycle':
-            if (pendingOp === '--' && start && cur) segs.push({ k: 'L', pts: [cur, start] });
+            // (.. cycle, to cycle, -| cycle: that far to where the subpath began, then closed)
+            if (pendingOp && pendingOp !== '--' && pendingOp !== 'edge' && start && cur) { toks.splice(i, 0, { t: 'coord', raw: '', rel: 0, point: start }); i--; break; }
+            if (pendingOp === '--' && start && cur) { const g = { k: 'L', pts: [cur, start], label: lastSegLabel }; segs.push(g); timer = { g }; placeOnSeg(g); lastSegLabel = null; }
             closed = true; pendingOp = null; cur = base = start; flush(); break;
           case 'circle': case 'ellipse': {
             if (!cur) cur = base = {x:0,y:0};
             let rx, ry;
             const nx = toks[i + 1];
             if (nx && nx.t === 'coord') { // (r) or (rx and ry)
-              const a = nx.raw.split(/\s+and\s+/);
+              const a = nx.raw.split(/\s+and\s+/).map((x: string) => /^\s*\{([^{}]*)\}\s*$/.exec(x)?.[1] ?? x);
               radiusUnits(C, a);
               rx = radiusLen(C, a[0], 0); ry = radiusLen(C, a[1] ?? a[0], 1); i++;
             } else if (nx && nx.t === 'opts') {
@@ -1398,8 +1718,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             } else { radiusUnits(C, opts.filter((o: any) => /radius$/.test(o.k)).map((o: any) => o.v)); rx = st.rx ?? st.r; ry = st.ry ?? st.r; if (!defaultUnits(C)) [rx, ry] = unitRadii(C, opts, rx, ry); }
             if (!cur || !isFinite(rx)) { C.warnings.push('circle without radius'); break; }
             flush();
-            if (cmd === 'shade' || st.ballColor) out.push({ type: 'ball', cx: cur.x, cy: cur.y, r: rx, ballColor: st.ballColor || '#a05a5a', opacity: st.opacity });
-            else if (!st.stroke && st.fill && rx <= 4.5 && Math.abs(rx - ry) < 1e-6) out.push({ type: 'dot', cx: cur.x, cy: cur.y, r: rx, color: st.fill, opacity: st.opacity });
+            if (st.ballColor) {
+              if (Math.abs(rx - ry) > 1e-6) C.warnings.push('a ball\'s shading on an ellipse');
+              out.push({ type: 'ball', cx: cur.x, cy: cur.y, r: rx, ballColor: st.ballColor, opacity: st.opacity });
+              if (st.stroke) out.push({ type: 'ellipse', cx: cur.x, cy: cur.y, rx, ry, ...lineStyle, fill: null });
+            }
+            else if (!st.stroke && typeof st.fill === 'string' && rx <= 4.5 && Math.abs(rx - ry) < 1e-6) out.push({ type: 'dot', cx: cur.x, cy: cur.y, r: rx, color: st.fill, opacity: st.opacity });
             else out.push({ type: 'ellipse', cx: cur.x, cy: cur.y, rx, ry, ...lineStyle, fill: st.fill });
             break;
           }
@@ -1417,7 +1741,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
               if (upright()) [r, ry] = unitRadii(C, po, r, ry);
             }
             else if (nx && nx.t === 'coord') {
-              const q = nx.raw.split(':'); a1 = pgfNum(expandMac(q[0]), NaN); a2 = pgfNum(expandMac(q[1]), NaN); const rr = (q[2] || '').split(/\s+and\s+/);
+              const q = nx.raw.split(':'); a1 = pgfNum(expandMac(q[0]), NaN); a2 = pgfNum(expandMac(q[1]), NaN); const rr = (q[2] || '').split(/\s+and\s+/).map((x: string) => /^\s*\{([^{}]*)\}\s*$/.exec(x)?.[1] ?? x);
               if (upright()) { r = radiusLen(C, rr[0], 0); ry = radiusLen(C, rr[1] ?? rr[0], 1); }
               else { unheld(rr); r = len(rr[0]); ry = rr[1] != null ? len(rr[1]) : r; }
               i++;
@@ -1427,7 +1751,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             const c = { x: cur.x - r * Math.cos((a1 * Math.PI) / 180), y: cur.y + ry * Math.sin((a1 * Math.PI) / 180) };
             const end = { x: c.x + r * Math.cos((a2 * Math.PI) / 180), y: c.y - ry * Math.sin((a2 * Math.PI) / 180) };
             const simple = !segs.length && !(toks.slice(i + 1).some((t) => t.t === 'op' && t.v !== 'node'));
-            if (simple && !st.fill) {
+            if (simple && !st.fill && !invisible()) {
               let A1 = a1, A2 = a2;
               if (A2 < A1) [A1, A2] = [A2, A1];
               out.push({ type: 'arc', cx: c.x, cy: c.y, r, ...(Math.abs(ry - r) > 1e-6 ? { ry } : {}), a1: A1, a2: A2, _rev: a2 < a1, ...lineStyle, stroke: st.stroke || '#000000', startTip: a2 < a1 ? st.endTip : st.startTip, endTip: a2 < a1 ? st.startTip : st.endTip });
@@ -1436,7 +1760,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
               for (let k = 1; k <= n; k++) { const a = ((a1 + ((a2 - a1) * k) / n) * Math.PI) / 180; pts.push({ x: c.x + r * Math.cos(a), y: c.y - ry * Math.sin(a) }); }
               segs.push({ k: 'A', pts });
             }
-            cur = base = end; lastArc = { c, r, a1, a2, end };
+            cur = base = end; timer = { arc: { c, r, ry, a1, a2 } };
             break;
           }
           default: C.warnings.push(`Path operation “${tk.v}” not supported`);
@@ -1445,61 +1769,55 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       }
       if (tk.t === 'opts') {
         if (pendingOp === 'to' || pendingOp === 'edge' || pendingOp === 'grid') { toOpts.push(...parseOpts(tk.v)); continue; }
-        const so = style(C, parseOpts(tk.v), cmd); if (so.bend) st.bend = so.bend; continue;
-      }
-      // coordinate (A) on a path: names the current point; its labels are text by that point
-      if (tk.t === 'node' && tk.coordinate) {
-        // (coordinate (B) at (x,y): there, not at the current point, which it leaves as it is)
-        const here = toks[i - 1]?.t === 'at' ? coord(C, toks[i - 1].raw) : cur;
-        if (here) {
-          // (kept as a named point, so the code after it that names it still finds it once this is rewritten)
-          if (tk.name) { C.names[tk.name] = toAbs(C, here); (C.kinds ||= {})[tk.name] = 'coordinate'; if (C.geo) delete C.geo[tk.name]; if (C.boxes) delete C.boxes[tk.name]; post.push({ type: 'coord', x: here.x, y: here.y, tikzName: tk.name }); }
-          const ls = labelShapes(C, parseOpts(tk.opts), { kind: 'rect', c: { ...here }, U: { x: 0, y: 0 }, V: { x: 0, y: 0 } }, st.color);
-          if (ls) post.push(...ls);
-        }
-        continue;
+        toKeys.push(...parseOpts(tk.v).filter((o: any) => TO_KEYS.has(o.k))); continue; // (in the middle of the path: for what follows)
       }
       if (tk.t === 'node') {
-        const toPos = pendingOp === 'to' ? lastOpt(toOpts, 'pos') : null;
-        const no = [...(toPos && !no0(tk.opts).some((o: any) => ['pos', 'midway', 'near start', 'near end', 'at start', 'at end'].includes(o.k)) ? [toPos] : []), ...no0(tk.opts)], pno = [...everyNode(C), ...no], ns = style(C, pno, 'node');
-        // (TikZ places a node on a -| or |- path at pos along both legs: not held)
-        if (pendingOp === '-|' || pendingOp === '|-') C.warnings.push('a node on a -| or |- path');
-        const fs = fontStyle(ns.font);
+        // (a point of its own, coordinate (B) at (x,y) or node (U) at (0,3) {…}: there, and the path goes on from where it was)
+        if (toks[i - 1]?.t === 'at') { const own = coord(C, toks[i - 1].raw); if (!cur) cur = base = start = { x: 0, y: 0 }; if (own) { if (tk.coordinate) pointAt(tk, own); else nodeAt(tk, no0(tk.opts), own); afterNode = tk; } else C.warnings.push(`Unsupported coordinate (${toks[i - 1].raw})`); continue; }
+        const toPos = pendingOp === 'to' ? lastOpt(toOpts, 'pos') : null, no1 = no0(tk.opts), atPos = (o: any) => o.k === 'pos' || o.k in POS_AT;
+        // (sloped said of the path, or of the to or edge: its nodes are)
+        const slope = lastOpt([...opts, ...toOpts], 'sloped');
+        const no = [...(toPos && !no1.some(atPos) ? [toPos] : []), ...(slope ? [slope] : []), ...no1], pno = tk.coordinate ? no : [...everyNode(C), ...no], ns = style(C, pno, 'node');
+        // (the last one said: every node/.style={midway} too, unless the node says another)
+        const atOpt = pno.filter(atPos).pop(), t = atOpt && atOpt.k !== 'pos' ? POS_AT[atOpt.k] : isFinite(ns.pos) ? ns.pos : 0.5;
+        const onPiece = ['--', 'to', 'edge', '..', '-|', '|-'].includes(pendingOp), along = !onPiece && !!atOpt;
+        // (a node placed of another, above left=of b: there, wherever the path is)
+        if (!onPiece && !along && no.some((o: any) => (PLACE_ANCHOR[o.k] && /\bof\b/.test(String(o.v ?? ''))) || OLD_OF.includes(o.k))) { if (!cur) cur = base = start = { x: 0, y: 0 }; if (tk.coordinate) pointAt(tk, cur); else nodeAt(tk, no, cur); afterNode = tk; continue; }
+        if (tk.coordinate && !onPiece && !along && pendingOp !== 'rectangle') { if (cur) { pointAt(tk, cur); afterNode = tk; } continue; }
+        // which side of the line auto puts it on (a placement of its own after auto, above or anchor=…, wins)
         const loopy = (pendingOp === 'edge' || pendingOp === 'to') && [...opts, ...toOpts].some((o: any) => LOOPS[o.k]); // loop above: its label above the loop
-        const lab = { label: tk.text, labelSide: autoSide([...(C.picAuto || []), ...opts, ...toOpts, ...no], loopy ? 'left' : 'on'), labelPos: isFinite(ns.pos) ? ns.pos : no.some((o: any) => o.k === 'near start') ? 0.25 : no.some((o: any) => o.k === 'near end') ? 0.75 : 0.5, ...fs, color: ns.color || st.color || '#000000' };
-        // a node with a placement of its own (above, anchor=…), or one centred on the line with nothing round it (TikZ
-        // centres its text on the point, no box): text at that point along the line. A line label stays for what
-        // the label draws exactly: beside the line (auto, swap), or on it in a white box (fill=white)
-        const boxed = pno.some((o: any) => ['sloped', 'draw', 'fill'].includes(o.k) && o.v !== 'none');
-        const onLine = lab.labelSide === 'on' && !boxed;
-        // (a line label on the line is drawn in a white box: exact only for fill=white with no border)
-        const inexactOn = () => { if (lab.labelSide === 'on' && !pno.some((o: any) => o.k === 'sloped') && (pno.some((o: any) => o.k === 'draw' && o.v !== 'none') || !pno.some((o: any) => o.k === 'fill' && /^white$/i.test(String(o.v || ''))))) C.warnings.push('a node with a border or fill on a path'); };
-        const placed = ((no.some((o: any) => PLACE_ANCHOR[o.k] || o.k === 'anchor') && !no.some((o: any) => ['sloped', 'auto', 'swap', "'", 'draw', 'fill'].includes(o.k))) || onLine) && !tk.name;
-        if ((pendingOp === '--' || pendingOp === 'to' || pendingOp === 'edge') && placed && tk.text!.trim()) { onSeg.push({ text: tk.text, no, t: lab.labelPos }); continue; }
-        if (pendingOp === 'rectangle') { rectNodes.push({ tk, no, t: lab.labelPos }); continue; }
-        // (a piece of line holds one label: a second is not drawn, so the statement stays code)
-        if (pendingOp === '--' || pendingOp === 'to' || pendingOp === 'edge') { inexactOn(); if (lastSegLabel) C.warnings.push('several labels on one piece of the path'); lastSegLabel = lab; continue; }
-        const along = no.some((o: any) => ['midway', 'near start', 'near end', 'pos', 'sloped', 'auto', 'swap'].includes(o.k));
-        // (after the operation's end: at pos along the last piece)
-        if (along && placed && tk.text!.trim() && segs.length && ['L', 'C'].includes(segs[segs.length - 1].k)) { onSeg.push({ text: tk.text, no, t: lab.labelPos }); placeOnSeg(segs[segs.length - 1]); continue; }
-        if (along && segs.length && segs[segs.length - 1].k === 'L' && segs.length === 1 && !segs[0].label) { inexactOn(); segs[0].label = lab; continue; }
-        // midway (or pos=) on the arc just drawn: the point that far round it
-        if (along && lastArc && lastArc.end === cur) {
-          const A = lastArc, a = ((A.a1 + (A.a2 - A.a1) * lab.labelPos) * Math.PI) / 180;
-          if (tk.text!.trim()) { const t = textShape(C, tk.text, no, { x: A.c.x + A.r * Math.cos(a), y: A.c.y - A.r * Math.sin(a) }, st.color); delete t._box; post.push(t); }
+        const last = (f: (o: any) => boolean) => no.reduce((n: number, o: any, q: number) => (f(o) ? q : n), -1);
+        const sideOf = autoSide([...(C.picAuto || []), ...opts, ...toOpts, ...pno], loopy ? 'left' : 'on'), place = last((o: any) => !!PLACE_ANCHOR[o.k] || o.k === 'anchor');
+        const side = place > last((o: any) => o.k === 'auto') ? 'on' : sideOf, node = { tk, no, t, side };
+        // the line's own label, for what it draws exactly: text beside the line (auto, swap), or on it in a white box
+        // (fill=white, inner sep=1pt: as it is exported), with nothing else said of it. Every other node is a shape or text of its own there, as a second
+        // one on the same piece is
+        const white = /^#ffffff$/i.test(ns.fill) && pno.some((o: any) => o.k === 'fill' && /^white$/i.test(String(o.v || ''))), only = pno.every((o: any) => atPos(o) || ['auto', 'swap', "'", 'font', 'text', 'color', 'fill', 'text opacity', 'transform shape'].includes(o.k) || (o.v === null && color(C, o.k) !== undefined) || (white && side === 'on' && o.k === 'inner sep' && Math.abs((len(o.v, 'pt') as number) - 1) < 0.5));
+        const lifted = liftSize(tk.text);
+        // (a text scaled or turned with the picture is one of its own)
+        const label = only && !shapedBy(C, turns) && !(wholeNode(C, pno, opts) && ((C.scopes || []).some((L: any) => turns(L.xf)) || opts.some((o: any) => XF_KEYS.has(o.k) && !/shift$/.test(o.k)))) && !tk.coordinate && !tk.name && !!tk.text.trim() && (pendingOp === 'edge' || !invisible()) && (side === 'on' ? white : !pno.some((o: any) => o.k === 'fill' && o.v !== 'none'))
+          ? { label: readSigns((typewriter(pno) ? (x: string) => x : printed)(joinLines(lifted?.text ?? tk.text))), labelSide: side, labelPos: t, ...fontStyle((ns.font || '') + (lifted ? ' \\' + lifted.size : '')), color: ns.color || st.color || '#000000' } : null;
+        if (onPiece) { if (label && !lastSegLabel && pendingOp !== '-|' && pendingOp !== '|-') { lastSegLabel = label; nodeOfLabel.set(label, node); } else onSeg.push(node); continue; }
+        if (pendingOp === 'rectangle') { rectNodes.push(node); continue; }
+        if (along) {
+          if (!timer) { placeOn(node, { x: 0, y: 0 }, { x: 1, y: 0 }); continue; }
+          if (timer.legs) { onSeg.push(node); placeOnLegs(timer.legs); continue; }
+          // the arc: the point that far round it
+          if (timer.arc) {
+            const A = timer.arc, a = ((A.a1 + (A.a2 - A.a1) * t) * Math.PI) / 180, w = A.a2 < A.a1 ? -1 : 1;
+            placeOn(node, { x: A.c.x + A.r * Math.cos(a), y: A.c.y - A.ry * Math.sin(a) }, { x: -w * A.r * Math.sin(a), y: -w * A.ry * Math.cos(a) });
+            continue;
+          }
+          const g = timer.g;
+          if (label && g.k === 'L' && segs.length === 1 && segs[0] === g && !g.label) { g.label = label; nodeOfLabel.set(label, node); continue; }
+          onSeg.push(node); placeOnSeg(g);
           continue;
         }
-        // midway (or pos=) on the rectangle just drawn: that far from its first corner to its second; otherwise the
-        // node is at the current point (e.g. after a coordinate)
-        const R = along && lastRect && lastRect.b === cur ? lastRect : null;
-        // (a node before any point, \path node (q) {q} -- …: at the origin, as TikZ puts it)
-        // (a node placed of another, above left=of b, on a path: TikZ's positioning, which only \node statements read)
-        if (no.some((o: any) => (PLACE_ANCHOR[o.k] && /\bof\b/.test(String(o.v ?? ''))) || OLD_OF.includes(o.k))) { C.warnings.push('a node on a path placed of another node'); continue; }
-        // (a node with a place of its own on a path, node (U2) at (0,3), or before any point, \path node (q) {q} -- …:
-        // not drawn here, so the statement stays code, written with its nodes as they are)
-        if (toks[i - 1]?.t === 'at') { C.warnings.push('a node at a point of its own on a path'); continue; }
-        if (!R && !cur) { C.warnings.push('a node before any point of its path'); continue; }
-        nodeAt(tk, no, R ? { x: R.a.x + (R.b.x - R.a.x) * lab.labelPos, y: R.a.y + (R.b.y - R.a.y) * lab.labelPos } : cur);
+        // the node is at the current point (e.g. after a coordinate)
+        // (a node before any point, \path node (q) {q} -- …: at the origin, where TikZ starts)
+        if (!cur) cur = base = start = { x: 0, y: 0 };
+        nodeAt(tk, no, cur);
+        afterNode = tk;
         continue;
       }
     }
@@ -1522,6 +1840,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const pull = (x: any, atStart: any, d0: any) => {
       if (!d0 || !Number.isFinite(d0)) return;
       const d = d0 / shK;
+      x[atStart ? '_off1' : '_off2'] = true; // (short of its node's border)
       if (x.type === 'curve') {
         const [ex, ey, cx, cy, ox, oy] = atStart ? [x.x1, x.y1, x.cx1, x.cy1, x.cx2, x.cy2] : [x.x2, x.y2, x.cx2, x.cy2, x.cx1, x.cy1];
         const [rx, ry] = Math.hypot(cx - ex, cy - ey) > 1e-9 ? [cx, cy] : [ox, oy], L = Math.hypot(rx - ex, ry - ey);
@@ -1546,11 +1865,25 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (x._sh0 || x._sh1) { if (!['line', 'arc', 'curve'].includes(x.type)) C.warnings.push('shorten at a curved end'); else { pull(x, true, x._sh0); pull(x, false, x._sh1); } }
       delete x._edge; delete x._sh0; delete x._sh1;
     }
-    for (const x of out) delete x._rev;
-    pushAll(out, post);
-    if (st.bend) for (const s of out) if (s.type === 'line') {
-      // `to[bend]` handled above for single segments; nothing else to do
+    // a label goes along the whole line, before it is shortened: at the same point of what is left of it, unless it would
+    // then hang by another side (the top of a loop): a text of its own there
+    for (const x of out) if (x._lab) {
+      const { g, ink } = x._lab; delete x._lab;
+      if (!(x._off1 || x._off2) || !x.label) continue;
+      const now = { k: g.k, pts: g.k === 'C' ? [{ x: x.x1, y: x.y1 }, { x: x.cx1, y: x.cy1 }, { x: x.cx2, y: x.cy2 }, { x: x.x2, y: x.y2 }] : [{ x: x.x1, y: x.y1 }, { x: x.x2, y: x.y2 }] };
+      const t = x.labelPos ?? 0.5, P = pointOn(g, t), far = (u: number) => { const q = pointOn(now, u); return Math.hypot(q.x - P.x, q.y - P.y); };
+      let best = t;
+      for (let w = 0.1; w > 1e-5; w /= 2) for (const u of [best - w, best + w]) if (u >= 0 && u <= 1 && far(u) < far(best)) best = u;
+      const n = nodeOfLabel.get(g.label), side = x.labelSide, want = beside(side, tangent(g, t)).v, hangs = (u: number) => beside(side, tangent(now, u)).v === want;
+      // (a point just beside it may hang the same way, as near the top of a loop)
+      const far0 = far(best), best0 = best;
+      if (n && side !== 'on' && !hangs(best)) for (let w = 0.005; w < 0.1 && !hangs(best); w += 0.005) best = [best0 - w, best0 + w].find((u) => hangs(u) && far(u) < far0 + 0.5) ?? best;
+      if (n && side !== 'on' && !hangs(best)) { const keep = inkOpts; inkOpts = ink; placeOn(n, P, tangent(g, t)); inkOpts = keep; x.label = ''; }
+      else x.labelPos = +best.toFixed(4);
     }
+    if (st.ballColor && out.some((x: any) => x.type === 'rect' || x.type === 'poly')) C.warnings.push('a ball\'s shading on a shape other than a circle');
+    for (const x of out) { delete x._rev; if (!x._b1) delete x._off1; if (!x._b2) delete x._off2; }
+    pushAll(out, post);
     return out;
   }
 
@@ -1641,7 +1974,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // `every node/.style` (and `every circle node` etc.): the options every node starts with
   function everyNode(C: any, shape?: string) {
     const keep = styUsed; styUsed = null;
-    try { return [...(C.styles?.has('every node') ? parseOpts('every node') : []), ...(shape && C.styles?.has(`every ${shape} node`) ? parseOpts(`every ${shape} node`) : [])]; }
+    try { return [...parseOpts(C.styles?.get(NODE_KEYS0)), ...(C.styles?.has('every node') ? parseOpts('every node') : []), ...(shape && C.styles?.has(`every ${shape} node`) ? parseOpts(`every ${shape} node`) : [])]; }
     finally { styUsed = keep; }
   }
   const OLD_OF = ['above of', 'below of', 'left of', 'right of', 'above left of', 'above right of', 'below left of', 'below right of'];
@@ -1657,24 +1990,95 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   }
   const lastOpt = (opts: any[], k: string) => [...opts].reverse().find((o: any) => o.k === k);
   // the anchor a node's options put at its position, and that position moved by above=2pt and the like
-  // below=0.5 (no `of`): a plain number is in cm with the positioning library, pt without (measured with pdflatex);
-  // a picture with no \usetikzlibrary seen is taken to have it
-  const placeUnit = (C: any) => !C?.libs || C.libs.includes('positioning') ? undefined : 'pt';
-  function placeOf(opts: any[], P: any, C?: any) {
-    const last = [...opts].reverse().find((o: any) => o.k === 'anchor' || PLACE_ANCHOR[o.k]);
-    if (!last) return { anchor: 'center', at: P, bad: null };
-    if (last.k === 'anchor') return { anchor: String(last.v || '').trim(), at: P, bad: null };
-    if (last.v == null || /\bof\b/.test(last.v)) return { anchor: PLACE_ANCHOR[last.k], at: P, bad: null };
-    const d = String(last.v).split(/\s+and\s+/).map((x: any) => len(x, placeUnit(C)) as number), sy = d[0], sx = d[1] ?? d[0];
-    if (!Number.isFinite(sx) || !Number.isFinite(sy)) return { anchor: PLACE_ANCHOR[last.k], at: P, bad: `${last.k}=${last.v}` };
-    return { anchor: PLACE_ANCHOR[last.k], at: { x: P.x + (/left/.test(last.k) ? -sx : /right/.test(last.k) ? sx : 0), y: P.y + (/above/.test(last.k) ? -sy : /below/.test(last.k) ? sy : 0) }, bad: null };
+  // Where a node's options put it, its options read in the order they are given. at: where its anchor goes (P, the place
+  // it is written at, unless right=of a …); hang: the point that is moved from (a's border, P): the distance between
+  // them is a shift of the node's own, which a scope round it does not scale or turn; anchor: null when none is given;
+  // pos: how it was placed of another node, when the canvas can keep it so; issues: what is not understood
+  const OPPOSITE: Record<string, string> = { above: 'north', below: 'south', left: 'west', right: 'east', 'above left': 'north west', 'above right': 'north east', 'below left': 'south west', 'below right': 'south east' };
+  const sideSigns = (k: string) => [/left/.test(k) ? -1 : /right/.test(k) ? 1 : 0, /above/.test(k) ? -1 : /below/.test(k) ? 1 : 0];
+  // above=5mm, right=1 and 2: how far up (first) and across, px (measured with pdflatex). A number on its own is along
+  // the picture's x and y vectors, and one value on a diagonal is its length (0.707 of it each way); without the
+  // positioning library (a picture with no \usetikzlibrary seen is taken to have it) a number is in pt and one value
+  // goes the whole way both ways
+  function placeDist(C: any, v: string, key: string, lib: boolean): number[] | null {
+    const ps = String(v).split(/\s+and\s+/), [dx, dy] = sideSigns(key), diag = dx && dy;
+    const along = (q: string, axis: 'vx' | 'vy'): number[] => {
+      const e = expandMac(q), n = lib && !UNIT.test(e) ? pgfNum(e, NaN) : NaN;
+      if (Number.isFinite(n)) return (C?.[axis] || unitVectors()[axis]).map((u: number) => u * n);
+      const d = len(q, 'pt') as number;
+      return axis === 'vx' ? [d, 0] : [0, d];
+    };
+    const up = along(ps[0], 'vy'), over = along(ps[1] ?? ps[0], 'vx'), f = lib && diag && ps.length < 2 ? Math.SQRT1_2 : 1;
+    const x = dx * f * (up[0] + over[0]), y = dy * f * (up[1] + over[1]);
+    return ps.length < 3 && Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+  }
+  function placeNode(C: any, nopts: any[], P: any, onLine = false) {
+    const issues: string[] = [], approx = (of: string) => C.approx && C.approx.has(of);
+    let hang = P, slide = [0, 0], step = [0, 0], anchor: string | null = null, pos: any = null, ownDist = false, slid = 0;
+    let dist = C?.nodeDist ?? '1cm and 1cm', grid = C ? (setting(C, 'on grid') ?? 'false') !== 'false' : false;
+    for (const [i, { k, v }] of nopts.entries()) {
+      if (k === 'node distance' && v != null) { dist = v; ownDist = true; continue; }
+      if (k === 'on grid') { grid = v !== 'false'; continue; }
+      if (k === 'anchor') { if (v) { anchor = String(v).trim(); pos = null; } continue; }
+      // the old syntax, right of=a: centre to centre, the (first) node distance apart, a number in pt: the distance the
+      // node has once all its options are read (right= takes the one before it)
+      if (OLD_OF.includes(k) && v) {
+        const of = v.trim(), ref = coord(C, of), [dx, dy] = sideSigns(k), last = lastOpt(nopts, 'node distance')?.v ?? dist, d = len(String(last).split(/\s+and\s+/)[0], 'pt') as number, f = dx && dy ? Math.SQRT1_2 : 1;
+        if (!ref || C.unresolved?.has(of)) { issues.push(`Unresolved layout dependency (${of})`); continue; }
+        if (approx(of)) issues.push(`placed ${k}=${of}, whose own place is only near`);
+        if (!Number.isFinite(d)) { issues.push('node distance=' + last); continue; }
+        if (!onLine) hang = { x: ref.x, y: ref.y };
+        step = [step[0] + dx * d * f, step[1] + dy * d * f]; slid = nopts.length - i; anchor = 'center'; pos = null;
+        continue;
+      }
+      if (!PLACE_ANCHOR[k]) continue;
+      anchor = PLACE_ANCHOR[k]; pos = null;
+      const pm = v != null && /^(?:([\s\S]*?)\s*)?\bof\s+([\s\S]+)$/.exec(String(v).trim());
+      let nums = v == null ? '' : String(v).trim();
+      if (pm) {
+        // `of` placement needs the library: the code written as is takes it with it (a snippet names none)
+        if (!(C.libs || []).includes('positioning')) C.libs = [...(C.libs || []), 'positioning'];
+        const of = pm[2].trim(), ref = coord(C, of), [dx, dy] = sideSigns(k);
+        nums = (pm[1] || '').trim() || dist;
+        if (!ref || C.unresolved?.has(of)) issues.push(`Unresolved layout dependency (${of})`);
+        // from the other node's border (its anchor on this side; a coordinate is its own point) to this one's
+        const g = ref && ref.bare && C.geo?.[of], bx = C.boxes[of];
+        let base: any = ref || hang;
+        // (on a grid, from a node's centre to this one's; a coordinate, or a point it names, a.west, is taken as it is)
+        if (grid && ref && (ref.bare || (Object.prototype.hasOwnProperty.call(C.names, of) && C.kinds?.[of] && C.kinds[of] !== 'coordinate'))) anchor = 'center';
+        else if (grid) { /* from the point itself */ }
+        else if (g) { const q = anchorOf(g, OPPOSITE[k]); if (q) base = toLocal(C, q); }
+        else if (ref && bx && !bx.pt) { const sep = bx.native ? 0 : 3.33 / K, c = toAbs(C, ref); base = toLocal(C, { x: c.x + dx * (bx.w / 2 + sep), y: c.y + dy * (bx.h / 2 + sep) }); }
+        // (on a line it is at its place along it: only the distance and the anchor are taken)
+        if (!onLine) hang = { x: base.x, y: base.y };
+        const plain = !(C.scopes || []).some((L: any) => L.xf && L.xf.length) && bx && !approx(of) && /^[^().,:$\\]+$/.test(of);
+        // (a distance of the node's own: written as the point, so the export keeps it)
+        if (plain) pos = ownDist ? null : { k, v: String(v).trim(), of };
+        // of a point (B.south, a |- b, a coordinate): placed from that point, written back at where it lands
+        else if (!ref || approx(of) || (ref.node && (C.kinds || {})[ref.node] !== 'coordinate' && !C.geo?.[ref.node])) issues.push(`placed ${k} of (${of}) with the positioning library`);
+      }
+      if (nums) {
+        // (the library moves the node before all its own turns and scales, wherever it is written)
+        const library = !!pm || positioned(C), d = placeDist(C, nums, k, library);
+        if (d) { slide = d; if (!library) slid = nopts.length - i; } else issues.push(`Unresolved placement ${k}=${v}`);
+      }
+    }
+    if (slide[0] || slide[1] || step[0] || step[1]) return { at: { x: hang.x + slide[0] + step[0], y: hang.y + slide[1] + step[1] }, hang, anchor, pos, issues, slid };
+    return { at: hang, hang, anchor, pos, issues, slid };
+  }
+  // a node's own turns and scales, about the point they turn it round: where it is placed, or, for those written before
+  // `above of=a` (or above=1cm without the positioning library), the point it is placed from, as they turn and scale
+  // that distance too
+  function aboutNode(xf: any[], pl: any): any[] {
+    return xf.map((t: any) => (t.dx !== undefined || t.px || t.py ? t : { ...t, ...(pl.slid && t.n > pl.slid ? { px: pl.hang.x, py: pl.hang.y } : { px: pl.at.x, py: pl.at.y }) }));
   }
   // a node with a border (rectangle, circle, ellipse) as a rect or ellipse holding its text; `at` is where its
   // `anchor` goes. Returns the shape (before transforms), its size and the options it does not hold.
-  function boxNode(C: any, text: string, nopts: any[], at: any, anchor: string | null, shapeName: string, fit?: { w: number; h: number } | null) {
+  // (turned: the node turns, or is scaled on its own, which its labels do not take: they are shapes by it)
+  function boxNode(C: any, text: string, nopts: any[], at: any, anchor: string | null, shapeName: string, fit?: { w: number; h: number } | null, turned = false, inherit: string | null = null) {
     const lift = liftSize(text);
     if (lift) { text = lift.text; nopts = [...nopts, { k: 'font', v: '\\' + lift.size }]; }
-    const st = style(C, nopts, 'node'), decoration = nodeDecorations(nopts), fs = fontStyle(st.font);
+    const st = style(C, nopts, 'node'), fs = fontStyle(st.font), decoration = nodeDecorations(nopts, C, { ...fs, color: st.color });
     if (!nopts.some((o: any) => o.k === 'draw' && o.v !== 'none')) st.stroke = null;
     const sz = nodeSize(C, nopts, text, fs, shapeName, fit), bad: string[] = [];
     const os = outerSep(nopts, st.width);
@@ -1703,15 +2107,30 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     // outer sep only moves where anchors and line ends are (geo): the drawing is the same
     const allowed = new Set([...PATH_KEYS, ...NODE_KEYS, ...NODE_BOX_KEYS, ...OLD_OF]);
     // labels the model does not hold: separate text shapes (not when the node is turned or scaled)
-    let labels: any[] = [], dIss = decoration.issues;
-    if (dIss.some((w: string) => /label/.test(w)) && !nopts.some((o: any) => o.k === 'pin')) {
-      const L = labelShapes(C, nopts, { ...g0, c }, st.color);
-      if (L) { labels = L; dIss = dIss.filter((w: string) => !/label/.test(w)); delete made.nodeLabel; delete made.nodeLabelPosition; }
+    const labels: any[] = [], pin = nopts.some((o: any) => o.k === 'pin');
+    let dIss = decoration.issues, beside: ((own: any[]) => any[]) | null = null;
+    if (turned && pin) dIss = [...dIss, 'a pin on a turned or scaled node'];
+    if (!pin && nopts.some((o: any) => o.k === 'label') && (turned || dIss.some((w: string) => /label/.test(w)))) {
+      const g = { ...g0, c };
+      // (tried here, so what can't be drawn is said; drawn where the node's own turns leave its border)
+      if (labelShapes({ ...C, names: { ...C.names }, kinds: { ...(C.kinds || {}) } }, nopts, g, null)) {
+        beside = (own: any[]) => labelShapes(C, nopts, turnedBorder(g, own), inherit) || [];
+        dIss = dIss.filter((w: string) => !/label/.test(w)); delete made.nodeLabel; delete made.nodeLabelPosition; delete made.nodeLabelDistance;
+      }
     }
     const arrows = automataArrows(C, nopts, { ...g0, c }, st.color);
     labels.push(...arrows.shapes);
+    // (the fit library gives the text half the box's height above its baseline, less half its own depth: the text sits
+    // half its first line's height above the middle, a text of its own here)
+    if (fit && text.trim()) {
+      const t = textShape(C, text, nopts.filter((o: any) => o.k !== 'fit' && o.k !== 'anchor' && !PLACE_ANCHOR[o.k]), { x: c.x, y: c.y - (sz.tb.ht - (sz.tb.base || 0) / 2) / 2 }, inherit, 'center');
+      delete t._box; for (const k of ['nodeLabel', 'nodePin', 'nodeLabelPosition', 'nodePinPosition', 'nodeLabelDistance', 'nodePinDistance']) delete t[k];
+      labels.push(t); delete made.nodeText;
+      if (sz.tb.w > fit.w + 1) bad.push('text width');
+    }
+    const held = [...bad, ...dIss, ...arrows.bad]; // (what it can't show, but for the keys no node here has)
     bad.push(...unknownKeys(C, nopts, allowed), ...dIss, ...arrows.bad);
-    return { shape: made, kind: sz.kind, w: sz.w, h: sz.h, os, bad, labels };
+    return { shape: made, kind: sz.kind, w: sz.w, h: sz.h, os, bad, held, labels, beside };
   }
   // the box fit=… asks for (tikzlibraryfit.code.tex): round its points, and each node's west, east, north and south
   // (on its outer border); null when one can't be read
@@ -1730,6 +2149,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       }
       const g = C.geo?.[it], bx = C.boxes?.[it];
       if (g) { for (const a of ['west', 'east', 'north', 'south']) { const q = anchorOf(g, a); if (!q) return null; ext(toLocal(C, q)); } continue; }
+      if (/\.(base|mid)( east| west)?$/.test(it) && nameIssue(C, it)) return null; // (how far down its text's baseline is isn't known)
       const p = coord(C, it);
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
       // a text node: its box (and inner sep, unless the box holds it)
@@ -1763,20 +2183,47 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     }
     return { shapes, bad };
   }
-  function nodeDecorations(opts: any[]) {
+  // own: the node's font and colour, which the model gives its label too (TikZ gives it neither)
+  // a label's or a pin's options: it is a node, so it takes what every node takes, then every label's, then its own
+  function labelOpts(C: any, kind: string, own: any[]): any[] {
+    if (!C) return own;
+    const su = styUsed; styUsed = null;
+    try { return [...everyNode(C, 'rectangle'), ...parseOpts(C.styles?.get('every ' + kind) ?? STYLE0['every ' + kind]), ...own]; } finally { styUsed = su; }
+  }
+  const NO_BORDER = new Set(['rectangle', 'align', 'text centered', 'transform shape', 'rounded corners', 'sharp corners', 'line width', 'ultra thin', 'very thin', 'thin', 'semithick', 'thick', 'very thick', 'ultra thick', 'dashed', 'dotted', 'solid', 'line cap', 'line join', 'draw opacity']);
+  function nodeDecorations(opts: any[], C?: any, own?: any) {
     const fields: Record<string, any> = {}, issues: string[] = [];
     const seen = new Set();
     for (const o of opts) if (o.k === 'label' || o.k === 'pin') {
       if (seen.has(o.k)) { issues.push('multiple ' + o.k + ' options'); continue; } seen.add(o.k);
       let value = String(o.v || '').trim(), settings: any[] = [];
       if (value[0] === '[') { const end = shut(value, 0, '[', ']'); settings = parseOpts(value.slice(1,end)); value = value.slice(end+1); }
+      settings = labelOpts(C, o.k, settings);
       const parts = splitTop(value, ':'), position = parts.length > 1 ? parts.shift()!.trim() : 'above';
-      const text = parts.join(':').trim().replace(/^\{([\s\S]*)\}$/, '$1'), key = o.k === 'pin' ? 'Pin' : 'Label';
+      const typed = joinLines(parts.join(':').trim().replace(/^\{([\s\S]*)\}$/, '$1').trim()), text = readSigns(typewriter(settings) ? typed : printed(typed)), key = o.k === 'pin' ? 'Pin' : 'Label';
       if (!/^(above|below|left|right|above left|above right|below left|below right)$/.test(position)) issues.push('unsupported ' + o.k + ' angle');
       else { fields['node'+key] = text; fields['node'+key+'Position'] = position; }
+      if (o.k === 'pin') fields.nodePinDistance = len(setting(C, 'pin distance') ?? '3ex', 'pt'); // (TikZ's own distance; the app's new pins have more)
+      const inkKey = (x: any) => /^(?:font|node font|text|color)$/.test(x.k) || (x.v === null && C && color(C, x.k) !== undefined);
+      if (o.k === 'pin' && own && settings.some(inkKey)) {
+        const st = style(C, settings.filter(inkKey), 'node'), fs = fontStyle(st.font);
+        if (['size', 'font', 'bold', 'italic'].some((k) => (fs as any)[k] !== (own[k] ?? fontStyle('')[k as 'size'])) || (st.color || '#000000') !== (own.color || '#000000')) issues.push('a pin in its own font or colour');
+        else settings = settings.filter((x: any) => !inkKey(x));
+      }
+      if (o.k === 'label') {
+        const dv = lastOpt(settings, 'label distance')?.v ?? setting(C, 'label distance'), d = dv != null ? len(dv, 'pt') as number : 0;
+        if (Number.isFinite(d) && d >= 0) fields.nodeLabelDistance = d; else issues.push('unsupported label distance');
+        if (own) {
+          const st = style(C, settings.filter(inkKey), 'node'), fs = fontStyle(st.font);
+          if (['size', 'font', 'bold', 'italic'].some((k) => (fs as any)[k] !== (own[k] ?? fontStyle('')[k as 'size'])) || (st.color || '#000000') !== (own.color || '#000000')) issues.push('a label in its own font or colour');
+          else settings = settings.filter((x: any) => !inkKey(x));
+        }
+      }
+      const bare = ['draw', 'fill'].every((k) => { const x = lastOpt(settings, k); return !x || x.v === 'none'; });
       for (const set of settings) {
         if (set.k === 'pin distance' && o.k === 'pin' && Number.isFinite(len(set.v))) fields.nodePinDistance = len(set.v);
-        else if (!(set.k === 'label distance' && o.k === 'label' && Math.abs((len(set.v) || 0) - 6)<.01)) issues.push('unsupported ' + o.k + ' option ' + set.k);
+        else if (bare && (NO_BORDER.has(set.k) || /^(draw|fill)$/.test(set.k))) continue; // (how a border it does not have would look)
+        else if (!(set.k === 'label distance' && o.k === 'label')) issues.push('unsupported ' + o.k + ' option ' + set.k);
       }
     }
     return { fields, issues };
@@ -1786,34 +2233,54 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // angle (above right = 45°), label distance further out, by its anchor on the other side (30° → south west),
   // then moves it by its shift (all measured with pdflatex)
   const LABEL_ANGLE: Record<string, number> = { above: 90, below: 270, left: 180, right: 0, 'above left': 135, 'above right': 45, 'below left': 225, 'below right': 315 };
-  const LABEL_SET = new Set(['shift', 'xshift', 'yshift', 'label distance', 'font', 'text', 'color', 'opacity', 'text opacity', 'inner sep', 'inner xsep', 'inner ysep', 'outer sep', 'anchor', 'name', 'align']);
   function labelShapes(C: any, nopts: any[], g: any, inherit: any) {
     const out: any[] = [];
     for (const o of nopts) {
       if (o.k !== 'label') continue;
       let value = String(o.v || '').trim(), settings: any[] = [];
       if (value[0] === '[') { const end = shut(value, 0, '[', ']'); settings = parseOpts(value.slice(1, end)); value = value.slice(end + 1); }
+      settings = labelOpts(C, 'label', settings);
       const parts = splitTop(value, ':'), position = parts.length > 1 ? parts.shift()!.trim() : 'above';
       const text = parts.join(':').trim().replace(/^\{([\s\S]*)\}$/, '$1');
       const th = LABEL_ANGLE[position] ?? pgfNum(expandMac(position), NaN);
       if (!Number.isFinite(th) || !text) return null;
-      if (settings.some((x: any) => !LABEL_SET.has(x.k) && color(C, x.k) === undefined)) return null;
+      const held = (x: any) => x.k === 'label distance' || (!['label', 'pin', 'on chain', 'join', 'text width', 'decorate', 'decoration'].includes(x.k) && !PLACE_ANCHOR[x.k] && (NODE_KEYS.has(x.k) || NODE_BOX_KEYS.has(x.k) || PATH_KEYS.has(x.k))) || (x.v === null && color(C, x.k) !== undefined);
+      if (settings.some((x: any) => !held(x))) return null;
       const r = th * Math.PI / 180, dir = { x: Math.cos(r), y: -Math.sin(r) };
-      const B = anchorOf(g, String(th));
+      // (the angle is the node's own: it turns with it)
+      const lu = Math.hypot(g.U.x, g.U.y), lv = Math.hypot(g.V.x, g.V.y);
+      const way = lu && lv ? { x: g.c.x + dir.x * g.U.x / lu + dir.y * g.V.x / lv, y: g.c.y + dir.x * g.U.y / lu + dir.y * g.V.y / lv } : null;
+      const B = way ? borderToward(g, way) : anchorOf(g, String(th));
       if (!B) return null;
-      const dv = lastOpt(settings, 'label distance')?.v ?? C.labelDist, d = dv != null ? len(dv, 'pt') as number : 0;
+      const dv = lastOpt(settings, 'label distance')?.v ?? setting(C, 'label distance'), d = dv != null ? len(dv, 'pt') as number : 0;
       if (!Number.isFinite(d)) return null;
-      let at = { x: B.x + d * dir.x, y: B.y + d * dir.y };
-      for (const x of settings) {
-        if (x.k === 'shift') { const q = coord(C, String(x.v).trim().replace(/^\{([\s\S]*)\}$/, '$1')); if (!q) return null; at = { x: at.x + q.x, y: at.y + q.y }; }
-        else if (x.k === 'xshift' || x.k === 'yshift') { const q = len(x.v, 'pt') as number; if (!Number.isFinite(q)) return null; at = x.k === 'xshift' ? { x: at.x + q, y: at.y } : { x: at.x, y: at.y - q }; }
-      }
-      const h = Math.abs(dir.x) > 1e-3 ? (dir.x > 0 ? 'west' : 'east') : '', v = Math.abs(dir.y) > 1e-3 ? (dir.y < 0 ? 'south' : 'north') : '';
+      // from a node's border the way out is from its middle, as it is drawn (a turned node's right may be up), and the
+      // label hangs by the side or corner facing back, as an auto label does; at a point it is the angle's
+      const away = way ? (() => { const a = shapedBy(C, turns) ? toAbs(C, B) : B, c = shapedBy(C, turns) ? toAbs(C, g.c) : g.c, n = Math.hypot(a.x - c.x, a.y - c.y) || 1; return { x: (a.x - c.x) / n, y: (a.y - c.y) / n }; })() : null;
+      const at = { x: B.x + d * (away || dir).x, y: B.y + d * (away || dir).y };
+      // (\tikz@compute@direction: a side within three degrees or so of it, a corner anywhere else)
+      const w = Math.trunc((th % 360 + 360) % 360), h = w < 4 || w > 356 ? 'west' : w > 176 && w < 184 ? 'east' : w < 87 || w > 273 ? 'west' : w > 93 && w < 267 ? 'east' : '', v = w < 4 || w > 356 || (w > 176 && w < 184) ? '' : w < 180 ? 'south' : 'north';
+      const facing = away ? [Math.abs(away.y) > 0.05 ? (away.y < 0 ? 'south' : 'north') : '', Math.abs(away.x) > 0.05 ? (away.x > 0 ? 'west' : 'east') : ''] : [v, h];
       const own = lastOpt(settings, 'anchor')?.v?.trim();
-      const t = textShape(C, text, settings.filter((x: any) => !/^(shift|xshift|yshift|label distance|name|anchor)$/.test(x.k)), at, inherit, own || [v, h].filter(Boolean).join(' ') || 'center');
+      const set = settings.filter((x: any) => x.k !== 'label distance' && x.k !== 'name' && x.k !== 'anchor' && !XF_KEYS.has(x.k)), anchor = own || facing.filter(Boolean).join(' ') || 'center';
+      // (with a border, or a size or shape that moves its text, it is placed as a node is)
+      const shp = nodeShapeName(set) || 'rectangle', border = set.some((x: any) => (x.k === 'draw' || x.k === 'fill') && x.v !== 'none');
+      let t: any;
+      if (border || shp !== 'rectangle' || set.some((x: any) => /^minimum /.test(x.k))) {
+        if (!NODE_SHAPES[shp]) return null;
+        const N = boxNode(C, lineBreaks(text, set), set, at, anchor, shp);
+        if (N.held.length) return null;
+        t = N.shape;
+        if (!border) { const c = t.type === 'rect' ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : { x: t.cx, y: t.cy }; t = textShape(C, text, set, c, inherit, 'center'); }
+      } else t = textShape(C, text, set, at, inherit, anchor);
+      // its own shift, turn and scale, about the point of the border: they turn and scale the distance too
+      const own2 = readXf(C, settings.filter((x: any) => XF_KEYS.has(x.k)));
+      if (own2.unresolved.length) return null;
+      if (own2.xf.length) applyXf([t], [{ xf: aboutNode(own2.xf, { at: B, hang: B, slid: 0 }), shape: true }]);
+      delete t._importNodeAt;
       // (a label named, label={[name=aLabel]below:…}: code after it names its node)
       const nm = String(lastOpt(settings, 'name')?.v ?? '').trim();
-      if (nm) { t.nodeName = nm; C.names[nm] = { x: t.x, y: t.y }; (C.kinds ||= {})[nm] = 'node'; }
+      if (nm) { t.nodeName = nm; C.names[nm] = t.type === 'rect' ? { x: t.x + t.w / 2, y: t.y + t.h / 2 } : t.type === 'ellipse' ? { x: t.cx, y: t.cy } : { x: t.x, y: t.y }; (C.kinds ||= {})[nm] = 'node'; }
       delete t._box; out.push(t);
     }
     return out;
@@ -1837,13 +2304,18 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     if (SIZE_SW.test(rest) || !rest.trim()) return null;
     return { size: m[2], text: rest.trimEnd() };
   }
+  // a text node's border as it is drawn, turned and scaled (box: its half sides with the outer sep)
+  function textGeo(t: any, box: any) {
+    const k = t.objectScale || 1, a = ((+t.angle || 0) * Math.PI) / 180, cos = Math.cos(a) * k, sin = Math.sin(a) * k;
+    return { kind: 'rect', c: { x: t.x, y: t.y }, U: { x: box.hw * cos, y: -box.hw * sin }, V: { x: box.hh * sin, y: box.hh * cos } };
+  }
   function textShape(C: any, text: any, opts: any, P: any, inherit?: any, anchor?: string | null) {
     const lift = liftSize(text);
     if (lift) { text = lift.text; opts = [...opts, { k: 'font', v: '\\' + lift.size }]; }
     const st = style(C, opts, 'node');
     const fs = fontStyle(st.font);
     text = text.replace(/\$\s*\\displaystyle\b\s*([^$]*)\$/g, (m: any, x: any) => `$$${x.trim()}$$`);
-    const s: any = { ...nodeDecorations(opts).fields, type: 'text', x: P.x, y: P.y, text: lineBreaks(text), ...fs, color: st.color || inherit || '#000000', opacity: st.opacity ?? 1 };
+    const s: any = { ...nodeDecorations(opts, C).fields, type: 'text', x: P.x, y: P.y, text: lineBreaks(text, opts), ...fs, color: st.color || inherit || '#000000', opacity: st.opacity ?? 1 };
     const al = lastOpt(opts, 'align')?.v?.trim();
     if (al === 'left' || al === 'right' || al === 'flush left' || al === 'flush right') s.align = al.replace('flush ', '');
     // TikZ puts the node's anchor (on its box: TeX's text box and inner sep) at the position
@@ -1852,7 +2324,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const os = outerSep(opts, st.width);
     const hw = tb.w / 2 + (Number.isFinite(sx) ? sx as number : 3.333 / K) + os, hh = (tb.ht + tb.dp) / 2 + (Number.isFinite(sy) ? sy as number : 3.333 / K) + os;
     let at = P;
-    if (anchor == null) { const pl = placeOf(opts, P, C); anchor = pl.anchor; at = pl.at; }
+    if (anchor == null) { const pl = placeNode(C, opts, P); anchor = pl.anchor; at = pl.at; }
     // base: the text's baseline ((height − depth)/2 below the centre); mid: half an ex above it
     const bm = /^(base|mid)(?: (west|east))?$/.exec(String(anchor || '').trim());
     const off = bm ? { x: bm[2] === 'west' ? -hw : bm[2] === 'east' ? hw : 0, y: (tb.ht - tb.dp) / 2 - (bm[1] === 'mid' ? 2.15 * sizePt(fs) / 10 / K : 0) }
@@ -1869,8 +2341,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   const XF_KEYS = new Set(['shift', 'xshift', 'yshift', 'rotate', 'rotate around', 'scale', 'scale around', 'xscale', 'yscale']);
   function readXf(C: any, list: any) {
     const xf = [], rest = [], unresolved: string[] = [];
-    for (const { k, v } of list) {
-      const before = xf.length;
+    for (const [i, { k, v }] of list.entries()) {
+      const before = xf.length, last = xf[before - 1];
       if (k === 'shift' && v) { const c = coord(C, String(v).trim().replace(/^\{|\}$/g, '').trim().replace(/^\(|\)$/g, '')); if (c) xf.push({ dx: c.x, dy: c.y }); }
       // (a shift without a unit is in pt: \pgftransformxshift sets a length)
       else if (k === 'xshift' && v) { const d = len(v, 'pt'); if (isFinite(d!)) xf.push({ dx: d, dy: 0 }); }
@@ -1879,31 +2351,42 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       else if ((k === 'xscale' || k === 'yscale') && v) {
         // one axis only (a negative factor mirrors): applied to coordinates, not to nodes' own size
         const f = pgfNum(expandMac(v), NaN);
-        if (isFinite(f) && f !== 0) xf.push({ sx: k === 'xscale' ? f : 1, sy: k === 'yscale' ? f : 1, px: 0, py: 0 });
+        const was: any = xf[xf.length - 1], both = was?.sx !== undefined ? { sx: was.sx, sy: was.sy } : { sx: 1, sy: 1 };
+        if (isFinite(f) && f !== 0) {
+          // (xscale=.6, yscale=.6 is a scale)
+          if (was?.sx !== undefined) xf.pop();
+          both[k === 'xscale' ? 'sx' : 'sy'] *= f;
+          xf.push(both.sx === both.sy && both.sx > 0 ? { scale: both.sx, px: 0, py: 0 } : { ...both, px: 0, py: 0 });
+        }
       }
       else if (k === 'scale around' && v) {
         const m = String(v).match(/^([^:]+):\s*\((.*)\)\s*$/);
         const k = m && pgfNum(expandMac(m[1]), NaN), c = m && coord(C, m[2]);
         if (isFinite(k) && k > 0 && c) xf.push({ scale: k, px: c.x, py: c.y });
       }
-      else if (k === 'rotate' && v) { const a = pgfNum(v, NaN); if (isFinite(a)) xf.push({ rot: a, px: 0, py: 0 }); }
+      else if (k === 'rotate' && v) { const a = pgfNum(expandMac(v), NaN); if (isFinite(a)) xf.push({ rot: a, px: 0, py: 0 }); }
       else if (k === 'rotate around' && v) {
         const m = String(v).trim().replace(/^\{|\}$/g, '').match(/^([^:]+):\s*\((.*)\)\s*$/);
-        const a = m && pgfNum(m[1], NaN), c = m && coord(C, m[2]);
+        const a = m && pgfNum(expandMac(m[1]), NaN), c = m && coord(C, m[2]);
         if (isFinite(a) && c) xf.push({ rot: a, px: c.x, py: c.y });
       } else rest.push({ k, v });
-      if (XF_KEYS.has(k) && xf.length === before) unresolved.push(`Unresolved transform ${k}=${v}`);
+      if (XF_KEYS.has(k) && xf.length === before && xf[before - 1] === last) unresolved.push(`Unresolved transform ${k}=${v}`);
+      if (xf.length && xf[xf.length - 1] !== last) (xf[xf.length - 1] as any).n = list.length - i; // (how far from the end)
     }
     C.warnings.push(...unresolved);
     return { xf, rest, unresolved };
   }
   // xscale / yscale about (px, py): coordinates scale per axis; nodes and blocks only move with their anchor (TikZ
-  // leaves a node's own size alone without `transform shape`); a circle arc becomes an elliptical one, or a
+  // leaves a node's own size alone without `transform shape`, `shape`, which stretches its border; its text too, which
+  // the canvas does not do: marked, and said by done()); a circle arc becomes an elliptical one, or a
   // polyline when mirrored
-  function scaleAxes(s: any, sx: number, sy: number, px: number, py: number) {
+  function scaleAxes(s: any, sx: number, sy: number, px: number, py: number, shape = false) {
     const point = (x: number, y: number) => [px + (x - px) * sx, py + (y - py) * sy];
     const node = s.type === 'text' || s._importNodeAt || s.nodeText != null || s.nodeName || TD.blocks?.get(s.type);
-    if (node) {
+    const border = (s.type === 'rect' || s.type === 'ellipse' || s.type === 'dot') && !s.nodeText && !s.nodeLabel && !s.nodePin && !+s.angle;
+    if (node && shape && !border && s.type !== 'coord') s._stretched = true;
+    if (node && shape && border && s._importNodeAt) { const [x, y] = point(s._importNodeAt.x, s._importNodeAt.y); s._importNodeAt = { x, y }; }
+    if (node && !(shape && border)) {
       const b = TD.bbox(s), anchor = s._importNodeAt || { x: b.x + b.w / 2, y: b.y + b.h / 2 }, [x, y] = point(anchor.x, anchor.y);
       TD.translate(s, x - anchor.x, y - anchor.y);
       if (s._importNodeAt) s._importNodeAt = { x, y };
@@ -1962,7 +2445,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     if (Math.abs(k - 1) > 1e-9) o.push(`scale=${Math.round(k * 1e6) / 1e6}`);
     if ((C.scopes || []).some((l: any) => l.shape)) o.push('transform shape');
     for (const x of C.base || []) o.push(x.v == null ? x.k : `${x.k}=${x.v}`);
-    const font = innermost(C)?.fonts, every = C.styles?.get('every node');
+    const font = innermost(C)?.fonts, every = everyNodeText(C);
     if (font) o.push(`font=${font}`);
     if (every) o.push(`every node/.style={${every}}`);
     return { ox: M ? M.ox : 0, oy: M ? M.oy : 0, wrap: o.join(', ') };
@@ -2012,21 +2495,21 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const shapeFrom: boolean[] = new Array(lists.length);
     for (let li = 0, on = false; li < lists.length; li++) shapeFrom[li] = on = on || !!lists[li].shape;
     for (const s of shapes) {
+      const size = s.objectScale || 1;
       for (let li = lists.length - 1; li >= 0; li--) {
-        const L = lists[li], transformShape = shapeFrom[li];
+        const L = lists[li], transformShape = shapeFrom[li] || !!s._whole;
         if (L.opacity != null) s.opacity = (s.opacity ?? 1) * L.opacity;
         for (let i = L.xf.length - 1; i >= 0; i--) {
           const t = L.xf[i];
-          if (t.sx !== undefined) { scaleAxes(s, t.sx, t.sy, t.px, t.py); continue; }
+          if (t.sx !== undefined) { scaleAxes(s, t.sx, t.sy, t.px, t.py, transformShape); continue; }
           if (t.scale !== undefined) {
-            const k = t.scale, node = s.type === 'text' || s._importNodeAt || s.nodeText != null || s.nodeName || TD.blocks?.get(s.type);
+            // (a picture's scale takes an axis whole, its texts, marks and lines too, as pgfplots draws it)
+            const whole = s.type === 'plot', k = t.scale, node = whole || s.type === 'text' || s._importNodeAt || s.nodeText != null || s.nodeName || TD.blocks?.get(s.type);
             const point = (x: number, y: number) => [t.px + (x - t.px) * k, t.py + (y - t.py) * k];
             if (node) {
-              const b = TD.bboxOf(TD.TYPES[s.type].samples({ ...s, objectScale: 1 }), 0);
-              const anchor = s._importNodeAt || { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-              const centre = transformShape ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : anchor;
+              const mid = TD.scaleCentre(s), anchor = s._importNodeAt || mid, centre = transformShape || whole ? mid : anchor;
               TD.translate(s, (centre.x - t.px) * (k - 1), (centre.y - t.py) * (k - 1));
-              if (transformShape) s.objectScale = (s.objectScale || 1) * k;
+              if (transformShape || whole) s.objectScale = +((s.objectScale || 1) * k).toFixed(6);
               if (s._importNodeAt) { const [x, y] = point(anchor.x, anchor.y); s._importNodeAt = { x, y }; }
             } else {
               // Bake path coordinates into world space, keeping editable endpoints
@@ -2041,7 +2524,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           }
           if (t.rot === undefined) { TD.translate(s, t.dx, t.dy); if (s._importNodeAt) { s._importNodeAt.x += t.dx; s._importNodeAt.y += t.dy; } continue; }
           // a node turns with the picture only under transform shape: otherwise just its position moves
-          const upright = !transformShape && (s.type === 'text' || s.nodeText != null), keep = upright ? s.angle : null;
+          const upright = !transformShape && (s.type === 'text' || s.nodeText != null || s._importNodeAt), keep = upright ? s.angle : null;
           // (an upright node with the point it hangs from: that point turns, the node keeps its offset from it)
           if (upright && s._importNodeAt) {
             const a = -t.rot * Math.PI / 180, dx = s._importNodeAt.x - t.px, dy = s._importNodeAt.y - t.py;
@@ -2057,9 +2540,36 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           if (upright) { if (keep) s.angle = keep; else delete s.angle; }
         }
       }
+      // (a node scaled keeps its line widths, dashes and corners, which its objectScale would scale)
+      if ((s.objectScale || 1) !== size && s.type !== 'plot' && s.type !== 'text' && !TD.blocks?.get(s.type)) TD.scaleInk(s, size / s.objectScale);
     }
-    for (const s of shapes) delete s._importNodeAt;
+    for (const s of shapes) { delete s._importNodeAt; delete s._whole; }
     return shapes;
+  }
+  // a node (and what is beside it) placed at `at`, moved by its own shift, turn and scale, then by its scopes: without
+  // transform shape those move only the point it is placed at, as TikZ does, so its own shift stays as long and as turned
+  // (do the scopes that reach a node's own shape, those from a transform shape inwards, pass the test?)
+  // a node's border (its middle and half its sides) once its own turns and scales are done
+  function turnedBorder(g: any, xf: any[]): any {
+    if (!xf.length) return g;
+    const at = (x: number, y: number) => { const d = applyXf([{ type: 'dot', cx: x, cy: y, r: 0 }], [{ xf, shape: true }])[0]; return { x: d.cx, y: d.cy }; };
+    const c = at(g.c.x, g.c.y), u = at(g.c.x + g.U.x, g.c.y + g.U.y), v = at(g.c.x + g.V.x, g.c.y + g.V.y);
+    return { ...g, c, U: { x: u.x - c.x, y: u.y - c.y }, V: { x: v.x - c.x, y: v.y - c.y } };
+  }
+  // (more than a move: a shift moves the labels with the node)
+  const turns = (list: any[]) => (list || []).some((t: any) => t.dx === undefined);
+  // a node with transform shape among its own options (every node/.style={transform shape}): all the scopes round it
+  // take its shape with them. For such a node, the scopes as ones that do
+  const wholeNode = (C: any, opts: any[], path: any[] = []) => { const o = lastOpt(opts, 'transform shape'); return !!o && o.v !== 'false' && ((C.scopes || []).some((L: any) => !L.shape && L.xf?.length) || path.some((x: any) => XF_KEYS.has(x.k))); };
+  const wholeScopes = (C: any) => (C.scopes || []).map((L: any) => ({ ...L, shape: true }));
+  function shapedBy(C: any, test: (xf: any[]) => boolean) {
+    let on = false;
+    return (C.scopes || []).some((L: any) => { on = on || !!L.shape; return on && test(L.xf || []); });
+  }
+  function hungXf(shapes: any[], at: any, scopes: any, own: any, beside: any[] = []) {
+    const list = [...applyXf(shapes, [own]), ...beside];
+    for (const s of list) s._importNodeAt = { ...at };
+    return applyXf(list, scopes || []);
   }
   // \draw[even odd rule] with several closed parts → one Region with holes
   function evenOdd(shapes: any) {
@@ -2074,13 +2584,18 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // ---------- what the model holds exactly ----------
   // A statement becomes shapes only when every option and coordinate in it is one the shapes hold exactly;
   // anything else stays TikZ code (src/domain/rawtikz.ts), with the shapes as its preview.
-  const W_KEYS = ['ultra thin', 'very thin', 'thin', 'semithick', 'thick', 'very thick', 'ultra thick', 'dashed', 'densely dashed', 'loosely dashed', 'dotted', 'densely dotted', 'loosely dotted', 'dash dot', 'dashdotted', 'solid'];
-  const PATH_KEYS = new Set([...W_KEYS, 'draw', 'fill', 'color', 'line width', 'line cap', 'cap', 'line join', 'opacity', 'draw opacity', 'fill opacity', 'rounded corners', 'sharp corners', 'ball color', 'left color', 'right color', 'middle color', 'top color', 'bottom color', 'dash pattern',
+  const W_KEYS = ['ultra thin', 'very thin', 'thin', 'semithick', 'thick', 'very thick', 'ultra thick', 'dashed', 'densely dashed', 'loosely dashed', 'dotted', 'densely dotted', 'loosely dotted', 'dash dot', 'dashdotted', 'solid', ...Object.keys(DASHES)];
+  // what shapes the curve of a to or an edge
+  const TO_KEYS = new Set(['bend left', 'bend right', 'bend angle', 'out', 'in', 'looseness', 'min distance', 'max distance', 'loop', ...Object.keys(LOOPS)]);
+  const PATH_KEYS = new Set([...W_KEYS, 'bend angle', 'to path', 'draw', 'fill', 'color', 'line width', 'line cap', 'cap', 'line join', 'opacity', 'draw opacity', 'fill opacity', 'rounded corners', 'sharp corners', 'ball color', 'left color', 'right color', 'middle color', 'top color', 'bottom color', 'dash pattern',
     'radius', 'x radius', 'y radius', 'start angle', 'end angle', 'delta angle', 'bend left', 'bend right', 'even odd rule', 'out', 'in', 'looseness', 'min distance', 'max distance',
-    ...PLOT_KEYS, 'double', 'double distance', 'loop', 'loop above', 'loop below', 'loop left', 'loop right', 'shorten >', 'shorten <', 'auto', 'swap', "'", 'help lines', 'step', 'xstep', 'ystep', 'shift', 'xshift', 'yshift', 'rotate', 'rotate around', 'scale', 'scale around', 'transform shape']);
-  const NODE_KEYS = new Set(['name', 'on chain', 'join', 'label', 'pin', 'outer sep', 'font', 'text', 'color', 'opacity', 'anchor', 'rotate', 'above', 'below', 'left', 'right', 'above left', 'above right', 'below left', 'below right', 'shift', 'xshift', 'yshift', 'scale', 'scale around', 'transform shape']);
+    ...PLOT_KEYS, 'double', 'double distance', 'loop', 'loop above', 'loop below', 'loop left', 'loop right', 'shorten >', 'shorten <', 'auto', 'swap', "'", 'sloped', 'help lines', 'step', 'xstep', 'ystep', 'shift', 'xshift', 'yshift', 'rotate', 'rotate around', 'scale', 'scale around', 'transform shape']);
+  // (auto, swap and sloped are for a node along a line: one placed by itself takes nothing from them)
+  const NODE_KEYS = new Set(['auto', 'swap', "'", 'sloped', 'name', 'on chain', 'join', 'label', 'pin', 'outer sep', 'font', 'text', 'color', 'opacity', 'text opacity', 'fill opacity', 'anchor', 'rotate', 'above', 'below', 'left', 'right', 'above left', 'above right', 'below left', 'below right', 'shift', 'xshift', 'yshift', 'scale', 'scale around', 'transform shape']);
   const TEXT_KEYS = new Set([...NODE_KEYS, 'inner sep', 'inner xsep', 'inner ysep', 'align', 'text centered', 'node distance', 'on grid', 'above left of', 'above right of', 'below left of', 'below right of', 'above of', 'below of', 'left of', 'right of']);
-  const LABEL_KEYS = new Set(['above', 'below', 'left', 'right', 'midway', 'pos', 'near start', 'near end', 'swap', "'", 'auto', 'font', 'text', 'color', 'fill']);
+  const LABEL_KEYS = new Set(['above', 'below', 'left', 'right', ...Object.keys(POS_AT), 'pos', 'swap', "'", 'auto', 'font', 'text', 'color', 'fill']);
+  // what else a text on a path may say of itself (its place, its turn, its own room)
+  const TEXT_ON_PATH = ['above left', 'above right', 'below left', 'below right', 'anchor', 'inner sep', 'inner xsep', 'inner ysep', 'outer sep', 'align', 'opacity', 'text opacity', 'sloped', 'shift', 'xshift', 'yshift', 'rotate', 'scale', 'name'];
   const COLOR_KEYS = new Set(['draw', 'fill', 'color', 'text', 'ball color', 'left color', 'right color', 'middle color', 'top color', 'bottom color']);
   function pathNameUnused(C: any, v: string) {
     const nm = String(v).trim().replace(/^\{|\}$/g, '').trim(), body = String(C.picBody || '');
@@ -2090,7 +2605,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   }
   function exactTip(t: any) {
     t = t.trim().replace(/^\{|\}$/g, '').trim();
-    if (!t) return true;
+    if (!t || CLASSIC_TIPS[t]) return true;
     const k = t.toLowerCase().replace(/\s+/g, '');
     return !!(TIP_EXACT()[k] || TIP_NAMES[k]);
   }
@@ -2121,6 +2636,18 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     }
     return bad;
   }
+  // What a node is kept as code for may make it another size than the shapes' guess (text width, a font, a style of the
+  // scope's nobody read, a text LaTeX sets and the canvas doesn't): what is drawn to its border, or placed beside it, is
+  // then only near. Not these, which leave its border where it is
+  const BORDER_SAFE = /^(?:decorat|[\w ]*shadow|path picture|label$|pin$|[\w ]*opacity|pattern|shad|[\w ]+ color$|color$|draw$|fill$|text$|overlay$|remember picture|visible on|local bounding box|transparency group|on (?:background|foreground) layer|name|alias|baseline|every (?:path|edge|label|pin)|>$|<$|tips|line (?:cap|join|width)|dash|execute at|show background|behind path|ultra|very|semi|thick|thin|-|styles used)/;
+  function borderUnsure(issues: string[]): boolean {
+    return issues.some((w) => {
+      const x = w.replace(/^(?:in the loop: |cell [\d-]+: )+/, '').replace(/ \(styles used:[^]*\)$/, '');
+      if (x.startsWith('text the canvas shows as typed')) return true;
+      const m = /^(?:options the (?:node|text|shapes) do(?:es)? not hold|scope options not drawn|picture options the shapes do not hold): ([^]*)$/.exec(x);
+      return !!m && splitTop(m[1], ',').some((k: string) => !BORDER_SAFE.test(k.trim().replace(/^\{|\}$/g, '')));
+    });
+  }
   // option lists of a path statement: its own, each to[…]/circle[…]/arc[…], and the nodes on it
   // a point given by name that the shapes cannot hold exactly: a node (TikZ starts and ends lines at its border,
   // and its anchors depend on its size) or a point the importer only placed approximately
@@ -2135,15 +2662,22 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     if (!r || r.includes('|-') || r.includes('-|') || r.includes(',') || r.includes(':') || r.includes('$') || (/^[-+\d.\s]/.test(r) && !Object.prototype.hasOwnProperty.call(C.names, nm))) return null;
     if (!C.names[nm]) return `Unresolved node or coordinate (${nm})`;
     if (C.unresolved?.has(nm)) return `Unresolved layout dependency (${nm})`;
-    if (C.approx && C.approx.has(nm)) return `(${nm}) is placed approximately`;
+    if (C.approx && C.approx.has(nm)) return `(${nm}) is placed or sized approximately`;
     if (anchor && C.boxes[nm]?.native && TD.nodeFeatures?.anchors.includes(r.slice(nm.length+1))) return null;
     // a node whose border is known: lines stop at it as TikZ's do; its anchors are points on it
     if (C.geo?.[nm] && (!anchor || !/\.(base|mid)$/.test(r))) return null;
     if ((C.kinds || {})[nm] !== 'coordinate') return anchor ? `an anchor of node (${nm})` : `node (${nm}) as an end (TikZ stops at its border)`;
     return null;
   }
-  function pathIssues(C: any, optStr: any, body: any) {
-    const toks = tokenizePath(C, body);
+  // (asked once the path is drawn, so the names it gives are there; later: those it gave that were not names before it,
+  // each of which the path can use only after the node that has it)
+  function pathIssues(C: any, optStr: any, body: any, depth = 0, later = new Set<string>()): string[] {
+    if (!depth) TO_RUNS = 0;
+    const pointIssue = (raw: any) => {
+      const nm = [...later].find((n) => String(raw).trim().replace(/\.[A-Za-z0-9 -]+$/, '') === n);
+      return nm ? `Unresolved node or coordinate (${nm})` : nameIssue(C, raw);
+    };
+    const toks = tokenizePath(C, body), issues: string[] = [];
     const own = parseOpts(optStr);
     const keys = new Set(PATH_KEYS);
     if (own.some((o: any) => o.k === 'decorate') && own.some((o: any) => o.k === 'decoration')) { keys.add('decorate'); keys.add('decoration'); }
@@ -2152,31 +2686,27 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const bad = unknownKeys(C, own, keys), pts = [];
     for (let ti = 0; ti < toks.length; ti++) {
       const t = toks[ti];
+      if (t.t === 'node' && t.name) later.delete(t.name);
       // to[pos=…] node {…}: the nodes on that to are put at pos (the to's options are around them)
       if (t.t === 'opts') {
         bad.push(...unknownKeys(C, parseOpts(t.v), toks[ti - 1]?.t === 'op' && toks[ti - 1].v === 'to' && toks[ti + 1]?.t === 'node' ? new Set([...PATH_KEYS, 'pos']) : PATH_KEYS));
-        // (options in the middle of the path, not an operation's (to, edge, circle, arc …): only a bend is held there)
+        // (options in the middle of the path, not an operation's (to, edge, circle, arc …): only what a to takes is held there)
         const ofOp = !toks[ti - 1] || toks[ti - 1].t === 'op' || toks[ti - 1].t === 'opts';
-        if (!ofOp) for (const o of parseOpts(t.v)) if (!['bend left', 'bend right'].includes(o.k)) bad.push('options in the middle of the path: ' + o.k);
+        if (!ofOp) for (const o of parseOpts(t.v)) if (!TO_KEYS.has(o.k)) bad.push('options in the middle of the path: ' + o.k);
       }
-      // a coordinate with labels only (see pathToShapes)
+      // a coordinate: its labels, and where along the path it is (see walkPath)
+      if (t.t === 'at') { const w = pointIssue(t.raw); if (w) pts.push(w); }
       if (t.t === 'node' && t.coordinate) {
-        const co = parseOpts(t.opts);
-        if (co.some((o: any) => o.k !== 'label' && o.k !== 'name') || !labelShapes(C, co, { kind: 'rect', c: { x: 0, y: 0 }, U: { x: 0, y: 0 }, V: { x: 0, y: 0 } }, null)) bad.push('coordinate on a path');
+        const co = parseOpts(t.opts).filter((o: any) => o.k !== 'pos' && !(o.k in POS_AT));
+        if (co.some((o: any) => !['label', 'name', 'node distance', 'on grid'].includes(o.k) && !PLACE_ANCHOR[o.k] && !OLD_OF.includes(o.k) && !XF_KEYS.has(o.k)) || !labelShapes(C, co, { kind: 'rect', c: { x: 0, y: 0 }, U: { x: 0, y: 0 }, V: { x: 0, y: 0 } }, null)) bad.push('coordinate on a path');
         continue;
       }
       if (t.t === 'node') {
-        const opts = [...everyNode(C), ...parseOpts(t.opts)], allowed = new Set(LABEL_KEYS);
-        for (const k of ['above left', 'above right', 'below left', 'below right', 'inner sep', 'inner xsep', 'inner ysep']) allowed.add(k);
+        const opts = [...everyNode(C), ...parseOpts(t.opts)], allowed = new Set([...LABEL_KEYS, ...TEXT_ON_PATH, ...OLD_OF, 'node distance', 'on grid', 'transform shape']);
         const border = opts.some((o: any) => (o.k === 'draw' || o.k === 'fill') && o.v !== 'none') || opts.some((o: any) => /^minimum /.test(o.k)), shp = nodeShapeName(opts) || (border ? 'rectangle' : null);
-        if (shp && NODE_SHAPES[shp] && border && !opts.some((o: any) => ['midway', 'near start', 'near end', 'pos', 'sloped', 'auto', 'swap', "'"].includes(o.k))) {
-          for (const k of [...PATH_KEYS, ...NODE_KEYS, ...NODE_BOX_KEYS]) allowed.add(k);
-          allowed.add('anchor');
-        }
-        // A node placed at the current point is a separate text object. Its anchor is
-        // implemented by textShape; labels attached along a segment use a different model.
-        const along = opts.some((o: any) => ['midway', 'near start', 'near end', 'pos', 'sloped', 'auto', 'swap'].includes(o.k));
-        if (!along && opts.some((o: any) => o.k === 'anchor' && /^(center|north|south|east|west|north east|north west|south east|south west)$/.test(o.v))) allowed.add('anchor');
+        if (shp && NODE_SHAPES[shp] && border) for (const k of [...PATH_KEYS, ...NODE_KEYS, ...NODE_BOX_KEYS]) allowed.add(k);
+        else if (opts.some((o: any) => o.k === 'outer sep' && len(o.v, 'pt') !== 0)) bad.push('outer sep');
+        for (const o of opts) if (o.k === 'anchor' && !/^(center|(north|south)( east| west)?|east|west|(base|mid)( east| west)?|-?\d+(\.\d+)?)$/.test(String(o.v).trim())) bad.push('anchor=' + o.v);
         bad.push(...unknownKeys(C, opts, allowed));
       }
       if (t.t === 'plot') {
@@ -2184,13 +2714,23 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         if (po.some((o: any) => !['smooth', 'smooth cycle', 'sharp plot', 'sharp cycle', 'tension', ...PLOT_KEYS].includes(o.k))) bad.push('plot');
         // (a smooth or closed plot is its own shape: not joined to the path round it)
         if (po.some((o: any) => ['smooth', 'smooth cycle', 'sharp cycle'].includes(o.k)) && ((toks[ti - 1]?.t === 'op' && toks[ti - 1].v === '--') || (toks[ti + 1] && toks[ti + 1].t !== 'node'))) bad.push('plot joined to the path');
-        for (const r of t.raws || []) { const w = nameIssue(C, r); if (w) pts.push(w); }
+        for (const r of t.raws || []) { const w = pointIssue(r); if (w) pts.push(w); }
       }
       if (t.t === 'op' && ['let', 'plot', 'sin', 'cos', 'parabola', 'in'].includes(t.v)) bad.push(t.v);
+      // a to or an edge along a path of its own: what that path has in it (its ends by name where they have one)
+      if (t.t === 'op' && (t.v === 'to' || t.v === 'edge') && depth < 8) {
+        const T = toParts(toks, ti), eo = parseOpts([t.v === 'edge' ? everyEdge(C) : '', T?.opts].filter(Boolean).join(', ')), path = toPathOf([...own, ...eo]);
+        if (path != null) {
+          const by = (c: any) => (c?.t === 'coord' && !c.rel && C.names[c.raw.trim()] ? c.raw.trim() : '0,0');
+          if (!T || ++TO_RUNS > TO_MOST) bad.push('to path');
+          else issues.push(...pathIssues(C, '', `(${by(toks[ti - 1])}) ${toPathText(path, by(toks[ti - 1]), by(toks[T.j])).replace(/\\tikztonodes(?![A-Za-z@])/g, ' ')}`, depth + 1));
+        }
+      }
       if (t.t === 'brace') bad.push('{…}');
-      if (t.t === 'coord') { const w = nameIssue(C, t.raw); if (w) pts.push(w); }
+      // (after circle, ellipse or arc the parentheses hold sizes: walkPath says when they aren't read)
+      if (t.t === 'coord' && !(toks[ti - 1]?.t === 'op' && ['circle', 'ellipse', 'arc'].includes(toks[ti - 1].v))) { const w = pointIssue(t.raw); if (w) pts.push(w); }
     }
-    return [...(bad.length ? [`options the shapes do not hold: ${[...new Set(bad)].join(', ')}`] : []), ...new Set(pts)];
+    return [...new Set([...(bad.length ? [`options the shapes do not hold: ${[...new Set(bad)].join(', ')}`] : []), ...pts as string[], ...issues])];
   }
 
   // ---------- statement extents ----------
@@ -2234,32 +2774,82 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     while (/\s/.test(s[k])) k++;
     let body, end;
     if (s[k] === '{') { const e = matchClose(s, k, '{', '}'); if (e < 0) return { end: s.length }; body = s.slice(k + 1, e); end = e + 1; }
-    else if (s.startsWith('\\foreach', k) && depth < 64) { const r: any = foreachParse(s, k + 8, depth + 1); body = s.slice(k, r.end); end = r.end; }
+    else if (s.startsWith('\\foreach', k) && depth < 64) { const r: any = foreachParse(s, k + 8, depth + 1); body = innerForeach(s.slice(k, r.end)); end = r.end; }
     else { end = semiEnd(s, k); body = s.slice(k, end); }
     return { end, vars, opts: m[2] || '', list, body };
   }
+  // a decimal number (or a length) in TeX's scaled points, as TeX reads it
+  function texSp(x: string): number {
+    const m = /^([+-]?)(\d*)(?:\.(\d*))?\s*(cm|mm|pt|in|bp|sp|em|ex)?$/.exec(x.trim());
+    if (!m || !(m[2] || m[3])) return NaN;
+    let f = 0;
+    for (const d of (m[3] || '').slice(0, 17).split('').reverse()) f = Math.trunc((f + +d * 131072) / 10);
+    const n = +(m[2] || 0) * 65536 + Math.trunc((f + 1) / 2);
+    return (m[1] === '-' ? -1 : 1) * (m[4] && m[4] !== 'pt' ? Math.trunc(n * PT_PER[m[4]]) : n);
+  }
+  // scaled points as TeX prints them, without pt and a last .0: 11.20001
+  function spText(v: number): string {
+    let a = Math.abs(v), out = (v < 0 ? '-' : '') + Math.trunc(a / 65536) + '.', d = 10;
+    a = 10 * (a % 65536) + 5;
+    do { if (d > 65536) a += 32768 - 50000; out += Math.trunc(a / 65536); a = 10 * (a % 65536); d *= 10; } while (a > d);
+    return out.replace(/\.0$/, '');
+  }
+  // a \foreach's values: {0,0.1,...,1} counts in scaled points from the value before the dots, by its distance from
+  // the one before that, as long as it is not past the last (so TeX stops at 0.90005 here, and so does this); letters
+  // count too, and text round the dots goes round each number (x_1,x_...,x_4)
   function foreachValues(list: any) {
     const it = splitTop(list, ',').map((x) => x.trim()).filter((x) => x !== '');
-    const out = [];
+    const out: string[] = [];
     for (let i = 0; i < it.length; i++) {
-      if (it[i] !== '...') { out.push(it[i]); continue; }
-      const a = parseFloat(it[i - 2] ?? it[i - 1]), b = parseFloat(it[i - 1]), c = parseFloat(it[i + 1]);
-      const step = it[i - 2] !== undefined && isFinite(a) ? b - a : (b <= c ? 1 : -1);
-      if (![b, c, step].every(isFinite) || !step) return null;
-      for (let v = b + step, n = 0; (step > 0 ? v < c - 1e-9 : v > c + 1e-9) && n < 400; v += step, n++) out.push(String(Math.round(v * 1e6) / 1e6));
-      if (out.length > 400) return null;
+      const at = it[i].indexOf('...');
+      if (at < 0 || i + 1 >= it.length || !i) { if (at >= 0) return null; out.push(it[i]); continue; }
+      const pre = it[i].slice(0, at), post = it[i].slice(at + 3);
+      const bare = (x: string | undefined) => {
+        if (x === undefined) return '';
+        if (pre && x.startsWith(pre)) x = x.slice(pre.length);
+        if (post && x.endsWith(post)) x = x.slice(0, -post.length);
+        x = x.trim(); if (x[0] === '{' && matchClose(x, 0, '{', '}') === x.length - 1) x = x.slice(1, -1).trim();
+        return expandMac(x).trim();
+      };
+      // (after other dots, the value before these is the one written before them)
+      const last = bare(it[i - 1]), end = bare(it[i + 1]), first = i > 1 ? bare(it[i - 2].includes('...') ? it[i - 3] : it[i - 2]) : '';
+      const letters = /^[A-Za-z]$/.test(last) && /^[A-Za-z]$/.test(end);
+      const num = (x: string) => (letters ? (/^[A-Za-z]$/.test(x) ? x.charCodeAt(0) * 65536 : NaN) : texSp(x));
+      const b = num(last), c = num(end), step = i > 1 ? b - num(first) : c > b ? 65536 : -65536;
+      if (![b, c, step].every(Number.isFinite) || !step) return null;
+      for (let v = b + step; step > 0 ? v <= c : v >= c; v += step) { out.push(pre + (letters ? String.fromCharCode(v / 65536) : spText(v)) + post); if (out.length > 400) return null; }
+      i++;
     }
     return out;
   }
+  // a \foreach that is the whole body of another, without braces: PGF takes it apart at the first "in" it finds, which
+  // may be the one in an option's "using": LaTeX then works out \x as \y and leaves the rest
+  function innerForeach(code: string): string {
+    const m = /^\\foreach\s*(?:\\[A-Za-z@]+\s*(?:\/\s*)?)*\[/.exec(code);
+    if (!m) return code;
+    const end = matchClose(code, m[0].length - 1, '[', ']');
+    let d = 0, cut = -1;
+    for (let k = m[0].length; k < end; k++) {
+      const c = code[k];
+      if (c === '{') d++; else if (c === '}') d--;
+      else if (c === '\\') while (/[A-Za-z@]/.test(code[k + 1] || '')) k++;
+      else if (cut >= 0) { if (c === ',' && !d) return code.slice(0, cut) + code.slice(k); } else if (!d && code.startsWith('in', k)) { if (code.slice(k - 2, k + 3) !== 'using') return code; cut = k - 2; }
+    }
+    return cut < 0 ? code : code.slice(0, cut) + code.slice(end);
+  }
   function expandForeach(C: any, f: any) {
     const vals = foreachValues(f.list);
-    if (!vals || !f.vars || /remember/.test(f.opts)) { C.warnings.push('\\foreach list not understood: no preview'); return []; }
+    if (!vals || !f.vars) { C.warnings.push('\\foreach list not understood: no preview'); return []; }
     const settings = parseOpts((f.opts || '').replace(/^\[|\]$/g,''),0,true);
     const evaluation = settings.filter((o: any) => o.k === 'evaluate');
-    if (settings.some((o: any) => o.k !== 'evaluate' && o.k !== 'count') || evaluation.some((o: any) => o.v == null)) {
+    // remember=\x as \y (initially a): the pass before's \x
+    const kept = settings.filter((o: any) => o.k === 'remember').map((o: any) => /^\s*(\\[A-Za-z@]+)\s+as\s+(\\[A-Za-z@]+)\s*(?:\(\s*initially\s+([\s\S]*)\))?\s*$/.exec(o.v || ''));
+    const before = new Map<string, string>(kept.filter((m: any) => m?.[3] != null).map((m: any) => [m[2], m[3].trim()]));
+    if (settings.some((o: any) => !['evaluate', 'count', 'remember'].includes(o.k)) || kept.some((m: any) => !m) || evaluation.some((o: any) => o.v == null)) {
       C.warnings.push('Unsupported foreach options: no preview'); return [];
     }
-    const count = /count\s*=\s*(\\[a-zA-Z@]+)/.exec(f.opts || '');
+    const count = /count\s*=\s*(\\[a-zA-Z@]+)(?:\s+from\s+([^,\]]+))?/.exec(f.opts || ''), from = count?.[2] ? pgfNum(expandMac(count[2]), NaN) : 1;
+    if (!Number.isFinite(from)) { C.warnings.push('Unsupported foreach options: no preview'); return []; }
     const out: any[] = [];
     if ((FOREACH_PASSES += vals.length) > 100000) { C.warnings.push('\\foreach makes too many passes: no preview'); return []; }
     vals.forEach((v, n) => {
@@ -2277,15 +2867,22 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val);
         body = replace(body, nm, val.includes('$') || /^[-\d.]+$/.test(val) ? val : `{${val}}`); P.macros.set(nm.slice(1), val);
       });
-      if (count) { body = replace(body,count[1],String(n+1)); P.macros.set(count[1].slice(1),String(n+1)); }
+      if (count) { body = replace(body,count[1],String(n+from)); P.macros.set(count[1].slice(1),String(n+from)); }
+      // (a value the loop works out, or keeps from the pass before, goes into the body like its own)
+      const put = (nm: string, val: string) => { if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val); body = replace(body, nm, /^[-\w.]+$/.test(val) || val.includes('$') ? val : `{${val}}`); P.macros.set(nm.slice(1), val); };
+      for (const [nm, val] of before) put(nm, val);
       const saved = MAC; MAC=P.macros;
       try {
         for (const setting of evaluation) for (const assignment of splitTop(setting.v,';').filter((v: string) => v.trim())) {
-          const m = /^\s*\\([A-Za-z@]+)\s*=\s*([\s\S]+)$/.exec(assignment);
-          const value = m ? pgfNum(expandMac(m[2]),NaN) : NaN;
-          if (!m || !Number.isFinite(value)) { C.warnings.push('Unsupported foreach evaluate assignment: no preview'); return; }
-          P.macros.set(m[1],String(value));
+          // (\y=\x+1, or \x as \y using \x+1; \x on its own works \x itself out)
+          const as = /^\s*(\\[A-Za-z@]+)(?:\s+as\s+(\\[A-Za-z@]+))?(?:\s+using\s+([\s\S]+))?\s*$/.exec(assignment), m = /^\s*(\\[A-Za-z@]+)\s*=\s*([\s\S]+)$/.exec(assignment);
+          const nm = as ? as[2] || as[1] : m?.[1], ex = (as ? (as[3] || as[1]).trim().replace(/^\{([\s\S]*)\}$/, '$1') : m?.[2] || '').trim();
+          const value = nm ? pgfNum(expandMac(ex),NaN) : NaN;
+          if (!nm || !Number.isFinite(value)) { C.warnings.push('Unsupported foreach evaluate assignment: no preview'); return; }
+          put(nm, TD.graph.loopValue(value, expandMac(ex)));
         }
+        before.clear();
+        for (const m of kept) { const v = P.macros.get(m![1].slice(1)); if (v != null) before.set(m![2], v); }
         pushAll(out, parseStatements(P, body));
       } finally { MAC=saved; STY=C.styles; }
     });
@@ -2320,38 +2917,27 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     if (!made.length || Q.warnings.length || !Q.stmts.length || Q.stmts.some((st: any) => st.raw)) { undoLog(log); return null; }
     return { made };
   }
-  // the edges a \graph draws between nodes the picture already has, as TikZ statements, or null when it makes nodes
-  // of its own or uses what this doesn't write out
-  function graphEdgeCode(C: any, code: string) {
-    let M: any = null;
-    try { M = TD.graph.parse(`\\begin{tikzpicture}\n${code}\n\\end{tikzpicture}`); } catch { return null; }
-    if (!M || !M.found || !M.edges.length || M.warnings.length || M.pre.length || M.post.length) return null;
-    const existing = M.gopts.some((g: string) => /^use existing nodes\s*(=\s*true)?$/.test(g.trim())) || /use existing nodes/.test(C.picOptStr || '');
-    const edgeDef: string[] = [];
-    for (const g of M.gopts) {
-      const t = g.trim(), m = /^edges\s*=\s*\{([\s\S]*)\}$/.exec(t) || /^edges\s*=\s*([^{][\s\S]*)$/.exec(t);
-      if (m) { edgeDef.push(m[1].trim()); continue; }
-      if (/^use existing nodes\s*(=\s*true)?$/.test(t)) continue;
-      return null;
-    }
-    const ref = new Map<string, string>();
-    for (const n of M.nodes) {
-      const nm = String(n.name).trim(), paren = /^\((.+)\)$/.exec(nm);
-      if (!paren && !existing) return null;
-      if (n.o.length || n.labs.length || (n.text != null && n.text !== n.name) || n.x != null) return null;
-      const target = (paren ? paren[1] : nm).trim(), base = target.replace(/\.[^.]*$/, '');
-      if (!(target in C.names) && !(base in C.names)) return null;
-      ref.set(n.name, target);
-    }
-    const TIP: Record<string, string> = { '->': '->', '--': '-', '<-': '<-', '<->': '<->' };
-    const out: string[] = [];
-    for (const e of M.edges) {
-      if (!TIP[e.op]) return null;
-      const lab = e.t == null ? '' : ` node[${['auto', e.sw ? 'swap' : '', ...(e.lo || [])].filter(Boolean).join(', ')}] {${e.t}}`;
-      const eo = [...edgeDef, ...e.o].filter(Boolean).join(', ');
-      out.push(`\\path[${TIP[e.op]}] (${ref.get(e.a)}) edge${eo ? `[${eo}]` : ''}${lab} (${ref.get(e.b)});`);
-    }
-    return out.join('\n');
+  // a \graph as the statements it runs (TD.graph.asTikz): what the picture's own nodes, styles and options make of them,
+  // which a Graph block doesn't know. null when it isn't written out whole
+  function graphCode(C: any, code: string) {
+    const trial = (stmt: string, name: string) => {
+      const Q = { ...C, preview: false, stmts: [], struct: null, warnings: [] };
+      let box: any = null, log: any[] = [];
+      try {
+        const run = recordTables(Q, ['names', 'kinds', 'boxes', 'geo'], () => { parseStatements(Q, stmt); const g = C.geo?.[name]; if (C.names[name] && /[\[,]\s*(?:shape\s*=\s*)?coordinate\s*[,\]]/.test(stmt)) return { hw: 0, hh: 0, shape: 'coordinate' }; return g && C.names[name] ? { hw: Math.abs(g.U.x) / PX, hh: Math.abs(g.V.y) / PX, shape: g.kind === 'ellipse' ? (Math.abs(g.U.x - g.V.y) < 0.01 ? 'circle' : 'ellipse') : 'rectangle' } : C.boxes?.[name]?.pt ? { hw: 0, hh: 0, shape: 'coordinate' } : null; });
+        box = run.result; log = run.log;
+      } catch { /* not read: no size */ }
+      undoLog(log);
+      return box;
+    };
+    for (const k of ['kinds', 'boxes', 'geo']) C[k] ||= {};
+    // (its own options with the document's macros worked out, clockwise=\n; the body's loops have macros of their own)
+    const gm = /^\s*\\graph\s*\[/.exec(code), ge = gm ? matchClose(code, gm[0].length - 1, '[', ']') : -1;
+    if (ge > 0) code = code.slice(0, gm![0].length) + expandMac(code.slice(gm![0].length, ge)) + code.slice(ge);
+    code = code.replace(/=\((-?[\d.]+)\)/g, '=$1'); // (a macro's value comes in parentheses)
+    return TD.graph.asTikz(`\\begin{tikzpicture}\n${code}\n\\end{tikzpicture}`, {
+      has: (n: string) => n in C.names, box: trial, every: (n: string) => !!C.styles?.has(n), all: /use existing nodes/.test(C.picOptStr || ''), num: (t: string) => pgfNum(expandMac(t), NaN),
+    });
   }
   // ---------- \matrix ----------
   // \matrix [opts] (name) at (x,y) {cells}: what TikZ draws for each cell (\node … ;, \draw … ;, or with `matrix of
@@ -2360,10 +2946,11 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // - a column reaches as far left and right of its line as its widest cell does on that side; a row as far up and
   //   down, and never less than its line (both start at 0pt);
   // - column sep / row sep (and &[len], \\[len]) go between those borders, or with `between origins` between lines;
-  // - a cell's box is the node's border without its outer sep;
+  // - a cell's box is the node's border without its outer sep, with half the line's width round it where it is drawn;
   // - the matrix is a node round the cells (inner sep, outer sep, anchor center at `at`); cells inherit its node
   //   options (inner sep, minimum size, outer sep, shape, font …) but not how it is drawn (draw, fill …);
-  // - matrix of (math) nodes: each cell is \node[anchor=base, cells, column/row styles, nodes] (name-r-c) {text}.
+  // - matrix of (math) nodes: each cell is \node[anchor=base, cells, column/row styles, every node, nodes] (name-r-c)
+  //   {text}; the matrix's own `every node/.style` takes the place of the one round it and of the nodes={…} before it.
   const MATRIX_OWN = new Set(['matrix', 'matrix of nodes', 'matrix of math nodes', 'column sep', 'row sep', 'nodes', 'cells', 'nodes in empty cells', 'ampersand replacement', 'name', 'anchor', 'at']);
   const MATRIX_CELL_STYLE = /^(row \d+|column \d+|row \d+ column \d+|every (?:odd|even) (?:row|column))\/\.(append )?style$/;
   const MATRIX_INHERIT = /^(inner sep|inner xsep|inner ysep|outer sep|outer xsep|outer ysep|minimum size|minimum width|minimum height|font|node font|text|text width|text opacity|align|text centered|shape|rectangle|circle|ellipse)$/;
@@ -2403,6 +2990,31 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     }
     return { n, fixed, ok };
   }
+  // what pgf counts a shape of a cell as taking up: its points and control points (an arc's too, in the pieces pgf draws
+  // it in), and half the line's width round them where it is drawn
+  function pgfBox(x: any) {
+    const pad = x.stroke ? (x.double ? 2 * x.width + (x.ddist ?? 0.6 / K) : x.width || 0) / 2 : 0;
+    let P: number[][] | null = null;
+    if (x.type === 'line' && !x.label) P = [[x.x1, x.y1], [x.x2, x.y2]];
+    else if (x.type === 'curve' && !x.label) P = [[x.x1, x.y1], [x.cx1, x.cy1], [x.cx2, x.cy2], [x.x2, x.y2]];
+    else if (x.type === 'poly' && !x.smooth) P = x.pts;
+    else if (x.type === 'arc') {
+      P = [];
+      const ry = x.ry ?? x.r, at = (a: number) => [x.cx + x.r * Math.cos(a), x.cy - ry * Math.sin(a)], rad = Math.PI / 180;
+      for (let a = x.a1; a < x.a2 - 1e-9;) {
+        const left = x.a2 - a, step = left > 115 ? 90 : left > 90 ? 60 : left, t = (4 / 3) * Math.tan((step * rad) / 4), A = a * rad, B = (a + step) * rad, [ax, ay] = at(A), [bx, by] = at(B);
+        P.push([ax, ay], [ax - t * x.r * Math.sin(A), ay - t * ry * Math.cos(A)], [bx + t * x.r * Math.sin(B), by + t * ry * Math.cos(B)], [bx, by]);
+        a += step;
+      }
+    }
+    // (an arrow tip's points as well)
+    if (P && (x.type === 'line' || x.type === 'curve')) for (const [kind, i, j] of [[x.startTip, 0, 1], [x.endTip, P.length - 1, P.length - 2]] as [string, number, number][]) if (kind && kind !== 'none') {
+      const E = P[i], N = P[j], l = Math.hypot(E[0] - N[0], E[1] - N[1]);
+      if (l > 0) for (const m of TD.tip(kind, { x: E[0], y: E[1] }, { x: (E[0] - N[0]) / l, y: (E[1] - N[1]) / l }, x.width, '#000000').svg.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)(?=["MLCZ ])/g)) P.push([+m[1], +m[2]]);
+    }
+    if (!P?.length) { const b = TD.bbox(x), o = x.stroke || x.type === 'tikz' ? 0 : (x.width || 0) / 2; return { x0: b.x + o, x1: b.x + b.w - o, y0: b.y + o, y1: b.y + b.h - o }; }
+    return { x0: least(P.map((p) => p[0])) - pad, x1: -least(P.map((p) => -p[0])) + pad, y0: least(P.map((p) => p[1])) - pad, y1: -least(P.map((p) => -p[1])) + pad };
+  }
   // the statement after \matrix: its shapes (the matrix's own node when it is drawn or named, then the cells'), the
   // names it makes, and what it does not hold (none: native)
   function matrixStatement(C: any, stmt: string) {
@@ -2420,10 +3032,19 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       else return { made, names, issues: ['\\matrix not understood'] };
     }
     if (body == null) return { made, names, issues: ['\\matrix without cells'] };
-    const every = C.styles?.has('every matrix') ? 'every matrix,' : '';
-    const opts = parseOpts(every + optList.join(','));
+    // (the matrix is a node itself: what every node takes, it takes too, its border and anchor among them)
+    const opts = parseOpts([everyNodeText(C), C.styles?.has('every matrix') ? 'every matrix' : '', ...optList].filter((t) => t.trim()).join(','));
     const last = (k: string) => lastOpt(opts, k);
-    const ofNodes = opts.some((o: any) => o.k === 'matrix of nodes' || o.k === 'matrix of math nodes'), math = opts.some((o: any) => o.k === 'matrix of math nodes');
+    const ofNodes = opts.some((o: any) => o.k === 'matrix of nodes' || o.k === 'matrix of math nodes');
+    // every node in the cells: the keys round the matrix, then the style every node has there, as this matrix changes it
+    let every1: string = C.styles?.get('every node') || '', nodesOpt = '', math = false;
+    for (const o of opts) {
+      if (o.k === 'matrix of math nodes') math = true;
+      else if (o.k === 'nodes' && o.v) nodesOpt = [nodesOpt, o.v].filter(Boolean).join(', ');
+      else if (o.k === 'every node/.style') { every1 = o.v || ''; nodesOpt = ''; math = false; }
+      else if (o.k === 'every node/.append style') nodesOpt = [nodesOpt, o.v].filter(Boolean).join(', ');
+    }
+    const keys0: string = C.styles?.get(NODE_KEYS0) || '';
     if (last('name')?.v) name = String(last('name').v).trim();
     if (last('at')?.v) atRaw = String(last('at').v).trim().replace(/^\(([\s\S]*)\)$/, '$1');
     const colSep = matrixSep(last('column sep')?.v), rowSep = matrixSep(last('row sep')?.v);
@@ -2440,7 +3061,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const placeKey = (o: any) => !!PLACE_ANCHOR[o.k] || OLD_OF.includes(o.k) || o.k === 'on grid' || o.k === 'node distance';
     const placed = opts.some((o: any) => placeKey(o) && o.k !== 'on grid' && o.k !== 'node distance');
     for (const o of opts) {
-      if (XF_KEYS.has(o.k) || MATRIX_OWN.has(o.k) || placeKey(o)) continue;
+      if (XF_KEYS.has(o.k) || MATRIX_OWN.has(o.k) || placeKey(o) || /^every node\/\.(append )?style$/.test(o.k)) continue;
       if (MATRIX_CELL_STYLE.test(o.k)) { const k = o.k.replace(/\/\.(append )?style$/, ''); cellStyle[k] = (/append/.test(o.k) && cellStyle[k] ? cellStyle[k] + ',' : '') + (o.v ?? ''); continue; }
       if (MATRIX_INHERIT.test(o.k) || (o.v === null && NODE_SHAPES[o.k])) { inherit.push(o); if (!/^(font|node font|text|text opacity|align|text centered|text width)$/.test(o.k)) frame.push(o); continue; }
       if (/^(execute at|every cell|every outer matrix|left delimiter|right delimiter|above delimiter|below delimiter|matrix anchor|append after command|label|pin)/.test(o.k)) { issues.push(`matrix option ${o.k}`); continue; }
@@ -2448,11 +3069,10 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     }
     if (Object.keys(cellStyle).length && !ofNodes) issues.push('row and column styles in a matrix of code cells');
     const o2s = (L: any[]) => L.map((o: any) => o.v == null ? o.k : `${o.k}={${o.v}}`).join(', ');
-    const nodesOpt = opts.filter((o: any) => o.k === 'nodes' && o.v).map((o: any) => o.v).join(', ');
     const cellsOpt = opts.filter((o: any) => o.k === 'cells' && o.v).map((o: any) => o.v).join(', ');
     const { rows, rowGap, colGap } = matrixRows(body, amp);
     if (!rows.length) return { made, names, issues: [...issues, '\\matrix without cells'] };
-    const transformShape = (C.scopes || []).some((L: any) => L.shape && L.xf?.length);
+    const transformShape = (C.scopes || []).some((L: any) => L.shape && L.xf?.length) || wholeNode(C, [...everyNode(C, 'rectangle'), ...opts]);
     if (transformShape) issues.push('matrix in a scope with transform shape');
     // each cell as TikZ code (null: no node) with its origin at (0,0)
     const mname = name || '';
@@ -2466,7 +3086,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       // a cell style's own keys come before the matrix's nodes={…}; its nodes={…} is appended to that, so after it
       const part = (v: string, inner: boolean) => parseOpts(v, 0, true).filter((o: any) => (o.k === 'nodes') === inner).map((o: any) => inner ? o.v : o.v == null ? o.k : `${o.k}={${o.v}}`).filter(Boolean).join(', ');
       const styles = [cellsOpt, ...sty];
-      const pre = [o2s(inherit), 'anchor=base', ...styles.map((v) => part(v, false)), nodesOpt, ...styles.map((v) => part(v, true))].filter(Boolean).join(', ');
+      const pre = [keys0, o2s(inherit), 'anchor=base', ...styles.map((v) => part(v, false)), every1, nodesOpt, ...styles.map((v) => part(v, true))].filter(Boolean).join(', ');
       if (math && text) text = `$${text}$`;
       return `\\node[${pre ? pre + ', ' : ''}name=${mname}-${R}-${K2}]${own} {${text}};`;
     }));
@@ -2474,12 +3094,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     // it does not hold. Transforms around the matrix move only the matrix: they are taken off here.
     const plain = (C.scopes || []).map((L: any) => ({ ...L, xf: [] }));
     // how the matrix's paths look (thick, dashed, a colour, rounded corners) holds for the cells' paths too
-    const base = [...(C.base || []), ...frame.filter((o: any) => baseOpt(C, o) || o.k === 'rounded corners')];
+    const base = [...(C.base || []), ...frame.filter((o: any) => baseOpt(C, o))];
     const sub = (src: string, o: any) => {
-      const every = !ofNodes && inherit.length ? `${C.styles.get('every node') ? C.styles.get('every node') + ', ' : ''}${o2s(inherit)}${nodesOpt ? ', ' + nodesOpt : ''}` : (!ofNodes && nodesOpt ? `${C.styles.get('every node') ? C.styles.get('every node') + ', ' : ''}${nodesOpt}` : null);
+      const every = ofNodes ? '' : [keys0, o2s(inherit), every1, nodesOpt].filter(Boolean).join(', ');
       const Q: any = { ...C, preview: false, stmts: [], struct: null, warnings: [], names: { ...C.names }, kinds: { ...(C.kinds || {}) }, boxes: { ...(C.boxes || {}) }, geo: { ...(C.geo || {}) }, styles: new Map(C.styles), macros: new Map(C.macros), cellBoxes: [], chainPending: null, base,
         scopes: [...plain, { xf: o.x || o.y ? [{ dx: o.x, dy: o.y }] : [], shape: false, opts: '', fonts: plain.length ? plain[plain.length - 1].fonts : '' }] };
-      if (every != null) Q.styles.set('every node', every);
+      Q.styles.delete(NODE_KEYS0);
+      if (every) Q.styles.set('every node', every); else Q.styles.delete('every node');
       let shapes: any[] = [];
       try { shapes = parseStatements(Q, src); } catch (e: any) { Q.warnings.push('matrix cell: ' + e.message); } finally { STY = C.styles; MAC = C.macros; }
       const why = [...Q.warnings, ...Q.stmts.filter((st: any) => st.raw).flatMap((st: any) => st.shapes.flatMap((x: any) => x.issues || []))];
@@ -2490,8 +3111,14 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (!src) return { x0: 0, x1: 0, y0: 0, y1: 0 };
       const { Q, shapes } = sub(src, { x: 0, y: 0 });
       const boxed = new Set(Q.cellBoxes.map((b: any) => b.s));
-      const parts = [...Q.cellBoxes.map((b: any) => ({ x0: b.c.x - b.hw, x1: b.c.x + b.hw, y0: b.c.y - b.hh, y1: b.c.y + b.hh })),
-        ...shapes.filter((x: any) => !boxed.has(x) && x.type !== 'coord').map((x: any) => { const b = TD.bbox(x); return { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }; })];
+      // (a label is a node of its own, with its inner sep round it, in the cell as well)
+      const round = (b: any) => ({ x0: b.x - b.hw, x1: b.x + b.hw, y0: b.y - b.hh, y1: b.y + b.hh });
+      // (where its scopes have put it, at the size it is drawn)
+      const at = (b: any) => (b.s?.type === 'rect' ? { x: b.s.x + b.s.w / 2, y: b.s.y + b.s.h / 2 } : b.s?.type === 'ellipse' ? { x: b.s.cx, y: b.s.cy } : b.s?.type === 'text' ? { x: b.s.x, y: b.s.y } : b.c);
+      const parts = [...Q.cellBoxes.map((b: any) => { const c = at(b), k = b.s?.objectScale || 1, a = ((+b.s?.angle || 0) * Math.PI) / 180, u = Math.abs(Math.cos(a)) * k, v = Math.abs(Math.sin(a)) * k, w = b.hw * u + b.hh * v, h = b.hw * v + b.hh * u, e = b.s?.stroke ? ((b.s.double ? 2 * b.s.width + (b.s.ddist ?? 0.6 / K) : b.s.width || 0) / 2) * k : 0; return { x0: c.x - w - e, x1: c.x + w + e, y0: c.y - h - e, y1: c.y + h + e }; }),
+        ...shapes.flatMap((x: any) => (TD.nodeFeatures?.labelBoxes(x) || []).map(round)),
+        ...shapes.filter((x: any) => !boxed.has(x) && x.type === 'text').map((x: any) => round(TD.nodeFeatures.textBorder(x))),
+        ...shapes.filter((x: any) => !boxed.has(x) && x.type !== 'coord' && x.type !== 'text').map(pgfBox)];
       if (!parts.length) return { x0: 0, x1: 0, y0: 0, y1: 0 };
       return { x0: least(parts.map((p) => p.x0)), x1: -least(parts.map((p) => -p.x1)), y0: least(parts.map((p) => p.y0)), y1: -least(parts.map((p) => -p.y1)) };
     }));
@@ -2508,7 +3135,10 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const g = colGap.find((gs) => gs.length >= c)?.[c - 1] || '', extra = matrixSep(g);
       if (!extra.ok) issues.push('matrix separation not understood');
       const fixed = colSep.fixed || extra.fixed, sep = colSep.n + extra.n;
-      X[c] = X[c - 1] + (fixed ? sep : Rt[c - 1] + sep + L[c]);
+      // (pgf learns of a column at the first row that has it: the rows before it, which ended at the last one, keep
+      // their room on its right even between origins)
+      const before = rows.findIndex((r) => r.length > c), short = ext.slice(0, before).map((r) => r[c - 1]).filter(Boolean).map((e) => -e.x1);
+      X[c] = X[c - 1] + (fixed ? (short.length ? Math.max(0, -least(short)) : 0) + sep : Rt[c - 1] + sep + L[c]);
     }
     for (let r = 1; r < nr; r++) {
       const extra = matrixSep(rowGap[r - 1]);
@@ -2670,11 +3300,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     let base = null;
     // (the build without styles only shows what they changed: the names it would set are not the picture's)
     const tables = C ? { names: C.names, geo: C.geo || (C.geo = {}), kinds: C.kinds || (C.kinds = {}), boxes: C.boxes || (C.boxes = {}) } : null;
+    // (nor are its complaints: without its to path an edge with two labels isn't drawn, say)
+    const told = C?.warnings.length;
     styOff = true;
     let log: any[] = [];
     try { if (C) { const run = recordTables(C, ['names', 'geo', 'kinds', 'boxes'], () => { try { return build(); } catch (e: any) { return null; } }); base = run.result; log = run.log; } else base = build(); }
     catch (e: any) { base = null; }
-    finally { styOff = false; if (tables) { undoLog(log); Object.assign(C, tables); } }
+    finally { styOff = false; if (tables) { undoLog(log); Object.assign(C, tables); C.warnings.length = told; } }
     if (!base || base.length !== made.length) return;
     const J = (v: any) => JSON.stringify(v ?? null);
     made.forEach((m: any, n: any) => {
@@ -2689,7 +3321,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // Statements of a picture. `s` is the code with comments blanked (same length as `o`, the code as written).
   // Every statement becomes shapes (C.preview, or when it is exact) or one TikZ code object; C.stmts gets
   // where each one was, for the source write-back (s.tex).
-  const PATHS: Record<string, any> = { pic: 'path', draw: 'draw', fill: 'fill', filldraw: 'filldraw', path: 'path', shade: 'shade', shadedraw: 'shade', clip: null, useasboundingbox: null };
+  const PATHS: Record<string, any> = { pic: 'path', draw: 'draw', fill: 'fill', filldraw: 'filldraw', path: 'path', shade: 'shade', shadedraw: 'shadedraw', clip: null, useasboundingbox: null };
   const SEMI = new Set(['pic', 'matrix', 'graph', 'datavisualization', 'calendar', 'spy', 'pattern', 'shadedraw']);
   const DEFS = new Set(['tikzset', 'tikzstyle', 'def', 'gdef', 'edef', 'xdef', 'let', 'newcommand', 'renewcommand', 'providecommand', 'definecolor', 'colorlet', 'pgfmathsetmacro', 'pgfmathtruncatemacro',
     'pgfmathparse', 'pgfplotsset', 'pgfdeclarelayer', 'pgfsetlayers', 'usetikzlibrary', 'tikzmath', 'pgfkeys', 'newlength', 'setlength', 'pgfmathsetlengthmacro', 'tikzcdset', 'ctikzset', 'pgfdeclarepatternformonly', 'pgfdeclarepattern', 'pgfdeclarehorizontalshading', 'pgfdeclareverticalshading', 'pgfdeclareradialshading', 'pgfdeclarefunctionalshading', 'pgfdeclareplotmark', 'pgfdeclarearrow', 'forestset', 'useforestlibrary', 'newcounter', 'setcounter', ...TDPLOT,
@@ -2718,7 +3350,19 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const shapes: any[] = [];
     // (what is drawn on the background layer goes below everything on the main layer, after what went there before)
     let bgAt = 0;
+    // The steps of a Beamer slide the code is on (src/domain/steps.ts): \visible<2->{…} and its like, an environment or a
+    // statement's own <2-> is a frame until it ends (end: a place in s; none: an environment's \end or a scope's); a
+    // plain \onslide<3-> or a \pause changes the steps for the rest of the frame it is in. C.step: those now.
+    const step0 = C.step || '', stepFrames: { base: string; cur: string; end: number; alt?: [number, number, string] }[] = [{ base: step0, cur: step0, end: Infinity }];
+    C.pauses ||= { n: 1 };
+    const stepTop = () => stepFrames[stepFrames.length - 1];
+    const stepOpen = (spec: string, end = Infinity, alt?: [number, number, string]) => { const c = bothSteps(C.step || '', spec); stepFrames.push({ base: c, cur: c, end, ...(alt ? { alt } : {}) }); C.step = c; };
+    const stepShut = () => { if (stepFrames.length > 1) stepFrames.pop(); C.step = stepTop().cur; };
+    // <2-> written at q: its steps in plain numbers (null: not read) and where it ends
+    const stepAt = (q: number) => { const m = /^\s*<([^<>]*)>\s*/.exec(s.slice(q, q + 200)); return m ? { spec: readSteps(expandMac(m[1]), C.pauses), end: q + m[0].length } : null; };
+    const onSteps = (list: any[]) => { if (C.step) for (const x of list) if (!x.steps && !(x.type === 'tikz' && x.kind === 'defs')) x.steps = C.step; };
     const place = (list: any[]) => {
+      onSteps(list);
       if ((C.scopes || []).some((L: any) => L.layer === 'background')) { shapes.splice(bgAt, 0, ...list); bgAt += list.length; }
       else pushAll(shapes, list);
     };
@@ -2759,6 +3403,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const picLeft = extra.treeKeys ? (C.picOdd || []).filter((k: string) => !extra.treeKeys.has(k)) : null;
       const picIssue = !picLeft || C.picXf ? C.picIssue : picLeft.length ? 'picture options the shapes do not hold: ' + picLeft.join(', ') : null;
       issues = [...issues, ...scopeIssue(), ...(picIssue ? [picIssue] : []), ...(feat.length ? ['picture options the shapes do not hold: ' + feat.join(', ')] : [])];
+      if (made.some((x: any) => x._stretched)) { for (const x of made) delete x._stretched; issues = [...issues, 'text stretched along one axis (xscale or yscale with transform shape)']; }
       // a size or place that is not a number (inner xsep=\w where \w could not be worked out, a node placed from one)
       // (only a size that is not a number, inner xsep=\w: the place is known, so names stay usable as approximate)
       if (made.some((x: any) => !finiteShape(x))) {
@@ -2787,6 +3432,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         // operation was not read
         if ((C.scopes || []).some((L: any) => L.inexactXf)) for (const nm of extra.names || []) (C.approx ||= new Set()).add(nm);
         if (issues.some((w: string) => /Path operation “|Unknown path text/.test(w))) for (const nm of extra.names || []) (C.unresolved ||= new Set()).add(nm);
+        else if (borderUnsure(issues)) for (const nm of extra.names || []) if ((C.kinds || {})[nm] !== 'coordinate') (C.approx ||= new Set()).add(nm);
         // (and fit= does not trust any of them: their boxes are the shapes' guess)
         for (const nm of extra.names || []) (C.kept ||= new Set()).add(nm);
       }
@@ -2800,15 +3446,24 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         list = [r];
       }
       if (exact && extra.group && list.length > 1) { const g = uid8(); for (const x of list) { x.g = g; x.gname = extra.group; } }
-      C.stmts.push({ start, end, shapes: list, raw: !exact, ctx: scopeCtx(), names: extra.names, ...(extra.tree ? { tree: extra.tree } : {}) });
+      onSteps(list);
+      C.stmts.push({ start, end, shapes: list, raw: !exact, ctx: scopeCtx(), names: extra.names, ...(C.step && stepTop().end !== end - 1 ? { out: C.step } : stepFrames.length > 1 && stepFrames[stepFrames.length - 2].cur ? { out: stepFrames[stepFrames.length - 2].cur } : {}), ...(extra.tree ? { tree: extra.tree } : {}) });
       place(list);
     };
-    let last = -1;
+    let last = -1, nodeScopes: any[] | null = null; // (the scopes as they are, while a node with transform shape of its own is read)
     while (i < s.length) {
+      if (nodeScopes) { C.scopes = nodeScopes; nodeScopes = null; }
       // always move on: unbalanced input must not send the reader back (it would loop for ever)
       if (i <= last) i = last + 1;
       last = i;
-      const bs = s.indexOf('\\', i);
+      let bs = s.indexOf('\\', i);
+      // what ended before it (the } of a \visible, a statement that had steps of its own)
+      while (stepTop().end < (bs < 0 ? s.length : bs)) {
+        const f = stepFrames[stepFrames.length - 1], at = f.end + 1;
+        stepShut();
+        if (f.alt) { stepOpen(f.alt[2], f.alt[1]); if (C.struct) C.struct.push(f.alt[0]); }
+        else if (C.struct) C.struct.push(at + (/^\s*;/.exec(s.slice(at))?.[0].length ?? 0));
+      }
       if (bs < 0) break;
       const m = s.slice(bs).match(/^\\([a-zA-Z@]+)\*?/);
       if (!m) { i = bs + 2; continue; }
@@ -2834,11 +3489,22 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           const lab = stop > 0 && TD.chemlab.USES.test(s.slice(bs, stop)) ? TD.chemlab.fromPicture(`\\begin{tikzpicture}\n${o.slice(bs, stop)}\n\\end{tikzpicture}`) : null;
           if (lab) { done(bs, stop, applyXf([lab], C.scopes || []), issues()); i = stop; continue; }
         }
+        if (/^(visible|uncover|only)env$/.test(env)) {
+          const at = name === 'begin' ? stepAt(e + 1) : null;
+          if (name === 'begin') stepOpen(at?.spec ?? ''); else stepShut();
+          i = at ? at.end : e + 1;
+          if (C.struct) C.struct.push(i);
+          continue;
+        }
         if (name === 'begin' && env === 'scope') {
           i = e + 1; while (/\s/.test(s[i])) i++;
-          let L: Record<string, any> = { xf: [], shape: false, opts: '' };
+          let L: Record<string, any> = { xf: [], shape: false, opts: '', saved: { vx: C.vx, vy: C.vy, vz: C.vz, base: C.base, nodeDist: C.nodeDist, styles: new Map(C.styles) } };
+          let onKey: string | null = null;
           if (s[i] === '[') {
             const e2 = shut(s, i, '[', ']');
+            // visible on=<2->: its steps, not one of the scope's options
+            const vk = e2 > 0 ? stepKey(s.slice(i + 1, e2)) : null;
+            if (vk) { onKey = readSteps(expandMac(vk.spec), C.pauses); s = s.slice(0, i + 1 + vk.at) + vk.keep.padEnd(vk.length) + s.slice(i + 1 + vk.at + vk.length); }
             const str = s.slice(i + 1, e2);
             // an empty scope that starts a branch or chain ({[start branch=c2 going above]}): it draws nothing, but the
             // nodes after it continue what it started, so it is kept as code
@@ -2855,7 +3521,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             const op = rest.find((x) => x.k === 'opacity'), opv = op ? parseFloat(op.v) : NaN;
             // what the scope sets for what is inside it: styles, unit vectors, node distance and how paths look
             // (restored at \end{scope})
-            const saved = { vx: C.vx, vy: C.vy, vz: C.vz, base: C.base, nodeDist: C.nodeDist, nodeDistH: C.nodeDistH, styles: new Map(C.styles) };
+            const saved = { vx: C.vx, vy: C.vy, vz: C.vz, base: C.base, nodeDist: C.nodeDist, styles: new Map(C.styles) };
             // canvas is xy plane at z=v (the 3d library): the scope's points along the plane's two axes, from the
             // point v along the third (so the x and y units become those axes, and the origin moves there)
             let plane = false, background = false;
@@ -2872,21 +3538,17 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
                 return true;
               }
               const sm = /^(.+?)\/\.(style|append style)$/.exec(x.k);
-              if (sm && x.v != null) { const nm = sm[1].trim(), old = C.styles.get(nm); addStyle(C, nm, sm[2] === 'append style' && old ? `${old},${x.v}` : x.v); return C.styles.has(nm); }
+              if (sm && x.v != null) { const nm = sm[1].trim(), old = C.styles.get(nm) ?? STYLE0[nm]; addStyle(C, nm, sm[2] === 'append style' && old ? `${old},${x.v}` : x.v); return C.styles.has(nm); }
               if ((x.k === 'x' || x.k === 'y' || x.k === 'z') && x.v) { const u = unitVector(C, x.k, x.v); if (u) { C['v' + x.k] = u; return true; } return false; }
+              if (SETTINGS.test(x.k)) { C.styles.set(SETTING + x.k, x.v ?? 'true'); return true; } // (label distance=, on grid …: the scope's, put back at its end)
               if (x.k === 'node distance') {
-                const [a, b] = String(x.v).split(/\s+and\s+/).map((q: any) => len(q));
-                if (isFinite(a!) && (b == null || isFinite(b))) { C.nodeDist = a; C.nodeDistH = b ?? undefined; return true; }
-                return false;
+                if (!placeDist(C, x.v, 'right', true)) return false;
+                C.nodeDist = x.v; return true;
               }
               if (baseOpt(C, x)) { C.base = [...(C.base || []), x]; return true; }
               if (x.k === 'start chain') return startChain(C, x.v, true);
               // nodes={…} and keys only nodes read: what every node in the scope takes
-              if ((x.k === 'nodes' && x.v) || (NODE_ONLY.test(x.k) && x.v != null)) {
-                const add = x.k === 'nodes' ? x.v : `${x.k}=${x.v}`, old = C.styles.get('every node');
-                addStyle(C, 'every node', old ? `${old},${add}` : add);
-                return C.styles.has('every node');
-              }
+              if ((x.k === 'nodes' && x.v) || (NODE_ONLY.test(x.k) && x.v != null)) return addNodeKeys(C, x.k === 'nodes' ? x.v : `${x.k}={${x.v}}`);
               return false;
             };
             const rawRest = parseOpts(str, 0, true).filter((x: any) => !XF_KEYS.has(x.k));
@@ -2899,7 +3561,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
               if (ex.some((y: any) => XF_KEYS.has(y.k))) continue;
               for (const y of ex) if (['x', 'y', 'z'].includes(y.k) && read(y)) handled.add(y.k);
             }
-            const other = rest.filter((x) => x.k !== 'transform shape' && x.k !== 'transparency group' && x.k !== 'opacity' && x.k !== 'font' && !handled.has(x.k) && !(x.v === null && W_KEYS.includes(x.k)) && !(x.v === null && color(C, x.k) !== undefined));
+            const other = rest.filter((x) => x.k !== 'transform shape' && !(x.k === 'local bounding box' && x.v != null && pathNameUnused(C, x.v)) && x.k !== 'transparency group' && x.k !== 'opacity' && x.k !== 'font' && !handled.has(x.k) && !(x.v === null && W_KEYS.includes(x.k)) && !(x.v === null && color(C, x.k) !== undefined));
             L = { saved, xf, shape, ...(plane ? { plane: true } : {}), ...(background ? { layer: 'background' } : {}), font: rest.filter((x: any) => x.k === 'font').map((x: any) => x.v).join(' '), ...(opv >= 0 && opv < 1 ? { opacity: opv } : {}), opts: str.replace(/\s+/g, ' ').trim() };
             const scopeIssues = [...unresolved, ...(other.length ? ['scope options not drawn: ' + other.map((x) => x.k).join(', ')] : [])];
             if (scopeIssues.length) L.issue = scopeIssues.join('; ');
@@ -2907,12 +3569,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
             L.inexactXf = other.some((x: any) => /slant|^cm$|^[xyz]$|canvas is|rotate around|transform canvas/.test(x.k));
             i = e2 + 1;
           } else i = e + 1;
-          L.styles = new Map(C.styles); L.macros = new Map(C.macros);
+          L.styles = new Map(C.styles); L.macros = new Map(C.macros); L.auto = (C.picAuto || []).slice();
           openScope(C, L);
+          L.stepDepth = stepFrames.length; stepOpen(onKey || '');
           if (C.struct) C.struct.push(i);
           continue;
         }
-        if (name === 'end' && env === 'scope') { if (C.scopes && C.scopes.length) { const scope = C.scopes.pop(); if (scope.saved) { C.vx = scope.saved.vx; C.vy = scope.saved.vy; C.vz = scope.saved.vz; C.base = scope.saved.base; C.nodeDist = scope.saved.nodeDist; C.nodeDistH = scope.saved.nodeDistH; scope.styles = scope.saved.styles; } C.styles = scope.styles || C.styles; STY = C.styles; C.macros = scope.macros || C.macros; MAC = C.macros; } i = e + 1; if (C.struct) C.struct.push(i); continue; }
+        if (name === 'end' && env === 'scope') { if (C.scopes && C.scopes.length) { const scope = C.scopes.pop(); while (scope.stepDepth && stepFrames.length > scope.stepDepth) stepShut(); if (scope.saved) { C.vx = scope.saved.vx; C.vy = scope.saved.vy; C.vz = scope.saved.vz; C.base = scope.saved.base; C.nodeDist = scope.saved.nodeDist; scope.styles = scope.saved.styles; } C.styles = scope.styles || C.styles; STY = C.styles; C.macros = scope.macros || C.macros; MAC = C.macros; C.picAuto = scope.auto || C.picAuto; } i = e + 1; if (C.struct) C.struct.push(i); continue; }
         if (name === 'end') { i = e + 1; continue; }
         const stop = envEnd(s, env, e + 1);
         if (env === 'feynman' && TD.TYPES.feynman) {
@@ -2945,10 +3608,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         const PM = PA ? applyXf(PA.shapes || [PA.shape], C.scopes || []) : [];
         // the axes' names (name=, a group's cells) and `current axis` (the last) are their boxes, for the statements after
         PM.forEach((q: any, k: number) => {
-          for (const nm of [q.name, k === PM.length - 1 ? 'current axis' : null]) if (nm) { const c = { x: q.x + q.w / 2, y: q.y + q.h / 2 }; C.names[nm] = c; (C.geo ||= {})[nm] = { kind: 'rect', c, U: { x: q.w / 2, y: 0 }, V: { x: 0, y: q.h / 2 } }; (C.boxes ||= {})[nm] = { w: q.w, h: q.h }; }
+          for (const nm of [q.name, k === PM.length - 1 ? 'current axis' : null]) if (nm) { const k = q.objectScale || 1, [cx, cy] = TD.drawnAt(q)(q.x + q.w / 2, q.y + q.h / 2), c = { x: cx, y: cy }; C.names[nm] = c; (C.geo ||= {})[nm] = { kind: 'rect', c, U: { x: (k * q.w) / 2, y: 0 }, V: { x: 0, y: (k * q.h) / 2 } }; (C.boxes ||= {})[nm] = { w: k * q.w, h: k * q.h }; }
         });
+        // (a picture turned, or scaled in x and y apart, turns or stretches the axis and everything in it)
+        if (PA) { const M = scopeMap(C); if (M && (Math.abs(M.b) > 1e-9 || Math.abs(M.c) > 1e-9 || Math.abs(M.a - M.d) > 1e-9 || !(M.a > 0))) PA.issues.push('an axis in a picture turned, mirrored or stretched one way'); }
         if (PA && preview) { pushAll(shapes, PM); continue; }
-        if (PA) { done(bs, stop, PM, PA.issues.length ? [`\\begin{${env}} is kept as code`, ...PA.issues] : []); continue; }
+        if (PA) { done(bs, stop, PM, PA.issues.length ? [`\\begin{${env}} is kept as code`, ...PA.issues] : [], PA.group ? { group: PA.group } : {}); continue; }
         if (preview) { if (!/axis$/.test(env)) pushAll(shapes, parseStatements(C, s.slice(e + 1, stop - env.length - 6))); continue; }
         const P = { ...C, preview: true, warnings: [], struct: null };
         const inner = /axis$|^tikzcd$/.test(env) ? [] : parseStatements(P, s.slice(e + 1, stop - env.length - 6));
@@ -2961,13 +3626,34 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         done(bs, stop, applyXf(inner, C.scopes || []), [`\\begin{${env}} is kept as code`], { raw: true, at, size });
         continue;
       }
+      // Beamer's overlays: \visible<2->{…}, \uncover, \only, \onslide, \alt<2>{…}{…}, \onslide<3-> and \pause for what follows
+      if (/^(visible|uncover|only|onslide|alt|pause)$/.test(name)) {
+        if (name === 'pause') { C.pauses.n++; const f = stepTop(); C.step = f.cur = bothSteps(f.base, `${C.pauses.n}-`); i = j; if (C.struct) C.struct.push(i); continue; }
+        const at = stepAt(s[j] === '+' ? j + 1 : j), q = at ? at.end : j, close = s[q] === '{' ? matchClose(s, q, '{', '}') : -1;
+        if (close < 0 && name === 'onslide' && (!at || at.spec != null)) {
+          const f = stepTop(); C.step = f.cur = bothSteps(f.base, at?.spec || ''); i = q; if (C.struct) C.struct.push(i); continue;
+        }
+        if (close > 0 && at && at.spec != null) {
+          let alt: [number, number, string] | undefined, ok = true;
+          if (name === 'alt') { const q2 = close + 1 + (/^\s*/.exec(s.slice(close + 1)))![0].length, c2 = s[q2] === '{' ? matchClose(s, q2, '{', '}') : -1; if (c2 > 0) alt = [q2 + 1, c2, otherSteps(at.spec)]; else ok = false; }
+          if (ok) { stepOpen(at.spec, close, alt); i = q + 1; if (C.struct) C.struct.push(i); continue; }
+        }
+        // (steps it can't read: the command and what it holds, kept as code)
+        if (close > 0 && !preview) {
+          i = close + 1;
+          const P = { ...C, preview: true, warnings: [], struct: null, names: { ...C.names } };
+          done(bs, i, applyXf(parseStatements(P, s.slice(q + 1, close)), []), [`\\${name} is kept as code`], { raw: true });
+          continue;
+        }
+      }
       if (name === 'foreach') {
-        const f = foreachParse(s, j);
+        const f = foreachParse(s, j), count0 = C.pauses.n;
         i = f.end;
         // a loop whose every pass is shapes held exactly: those shapes, as one group, written as the loop until
         // one of them is edited (then as the shapes, unrolled)
         const E: any = !preview && f.body != null ? foreachExact(C, f) : null;
         if (E && E.made) { done(bs, f.end, E.made, [], { names: E.names.length ? E.names : undefined, group: 'foreach loop' }); continue; }
+        C.pauses.n = count0; // (read again: a + in the loop counts once)
         const P = { ...C, preview: true, warnings: [], struct: null, names: { ...C.names } };
         const made = f.body != null ? applyXf(expandForeach(P, f), C.scopes || []) : [];
         if (preview) { pushAll(shapes, made); continue; }
@@ -3000,6 +3686,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         }
         if ((name === 'tikzset' || name === 'tikzstyle') && C.styles) defineStyles(C, name, s.slice(j, end));
         if (name === 'pgfplotsset' && C.styles) TD.pgfplotsImport?.pgfplotsset(C.styles, s.slice(j, end));
+        if (name === 'pgfmathdeclarefunction' && C.styles) TD.pgfplotsImport?.declareFunctions(C.styles, s.slice(j, end), true);
         if (TDPLOT.includes(name)) {
           const nm = tdplot(C, name, s.slice(j, end));
           if (nm.length && !preview) { done(bs, end, [], [], { raw: true, kind: 'defs', names: nm }); continue; }
@@ -3025,9 +3712,17 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       // them (graphs library: \path [->, every new ->] (a) edge [the graph's edges=, the edge's options] (b), a quote
       // or edge label an edge node [auto]), when every one of them is held exactly; written as the \graph
       if (name === 'graph' && TD.graph && o.slice(j - 6, j) === '\\graph' && !preview) {
-        const end = semiEnd(s, j), code = graphEdgeCode(C, o.slice(j - 6, end).trim());
-        const E: any = code ? exactCode(C, code) : null;
-        if (E && E.made) { i = end; done(bs, end, E.made, [], { group: 'graph' }); continue; }
+        const end = semiEnd(s, j), code = o.slice(j - 6, end).trim(), own = graphCode(C, code);
+        // (or one that makes its own, with what the Graph block would leave out: a style of the document's on every
+        // node, an option it doesn't draw)
+        const left = () => {
+          const opts = C.picOptStr ? splitTop(C.picOptStr, ',') : [], src = `\\begin{tikzpicture}${C.picOptStr ? `[${C.picOptStr}]` : ''}\n  ${code}\n\\end{tikzpicture}`;
+          try { return withOutside(C, { at: null, opts, body: code }, /^$/).rough || TD.graph.unread(src).length > 0; } catch { return false; }
+        };
+        if (own && (!own.nodes.length || left())) {
+          const E: any = exactCode(C, own.code);
+          if (E && E.made) { i = end; done(bs, end, E.made, [], { group: 'graph', names: own.nodes.length ? own.nodes : undefined }); continue; }
+        }
       }
       if (name === 'graph' && TD.graph && TD.TYPES.graph && o.slice(j - 6, j) === '\\graph' && (C.scopes || []).every((Lr: any) => (Lr.xf || []).every((x: any) => x.dx !== undefined && Object.keys(x).every((k) => k === 'dx' || k === 'dy')))) {
         const end = semiEnd(s, j), code = o.slice(j - 6, end).trim();
@@ -3057,12 +3752,32 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           continue;
         }
       }
+      // one that makes nodes the Graph block can't draw (a style of the picture's, a place worked out from another node):
+      // its nodes and edges as shapes, when every one of them is held exactly; written as the \graph
+      if (name === 'graph' && TD.graph && o.slice(j - 6, j) === '\\graph' && !preview) {
+        const end = semiEnd(s, j), own = graphCode(C, o.slice(j - 6, end).trim()), E: any = own && own.nodes.length ? exactCode(C, own.code) : null;
+        if (E && E.made) { i = end; done(bs, end, E.made, [], { group: 'graph', names: own!.nodes }); continue; }
+      }
       if (name in PATHS || name === 'node' || name === 'coordinate' || SEMI.has(name)) {
         const k = semiEnd(s, j);
+        // steps of its own, \draw<2-> … or [visible on=<2->]: taken off what is read (the source keeps them)
+        {
+          const at = stepAt(j);
+          let own: string | null = at && at.spec != null ? at.spec : null;
+          if (own != null) s = s.slice(0, j) + ' '.repeat(at!.end - j) + s.slice(at!.end);
+          const b0 = (/^(?:\s*(?:at\s*)?\([^()]*\))*\s*\[/.exec(s.slice(j, k)))?.[0].length, b1 = b0 ? matchClose(s, j + b0 - 1, '[', ']') : -1, vk = b0 && b1 > 0 && b1 < k ? stepKey(s.slice(j + b0, b1)) : null;
+          if (vk) {
+            const sp = readSteps(expandMac(vk.spec), C.pauses);
+            if (sp != null) { const p0 = j + b0! + vk.at; s = s.slice(0, p0) + vk.keep.padEnd(vk.length) + s.slice(p0 + vk.length); own = bothSteps(own || '', sp); }
+          }
+          if (own) stepOpen(own, k - 1);
+        }
         let stmt = s.slice(j, k - 1);
         i = k;
         // \coordinate (A) at (…) coordinate (B) at (…) …: a path of named points, each one of them
-        if (name === 'coordinate' && tokenizePath(C, 'coordinate ' + stmt.trim()).filter((t: any) => t.t === 'node' && t.coordinate).length > 1) { name = 'path'; stmt = 'coordinate ' + stmt; }
+        // \node (b) at (1,0) {B} edge (a): a path with that node on it
+        if (name === 'node' && /[\])}]\s*(?:edge|to|--|-\||\|-|\.\.|\(|node|coordinate)(?![A-Za-z])/.test(stmt) && tokenizePath(C, 'node ' + stmt.trim()).some((t: any, n: number, all: any[]) => (t.t === 'op' || t.t === 'coord' || t.t === 'node') && all.slice(0, n).some((q: any) => q.t === 'node'))) { name = 'path'; stmt = 'node ' + stmt; }
+        if (name === 'coordinate' && ((T) => T.some((t: any) => t.t === 'op') || T.filter((t: any) => t.t === 'node' && t.coordinate).length > 1)(tokenizePath(C, 'coordinate ' + stmt.trim()))) { name = 'path'; stmt = 'coordinate ' + stmt; }
         if (name in PATHS) {
           // (a \clip clips everything after it to the end of its scope: kept as code, and so is what it clips)
           const clipScope = () => { const L = innermost(C); if (L && !/\\clip/.test(L.issue || '')) L.issue = [L.issue, 'drawn under a \\clip kept as code'].filter(Boolean).join('; '); };
@@ -3078,21 +3793,25 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           const savedUnits = { vx: C.vx, vy: C.vy, vz: C.vz };
           for (const [ax, u] of units) C['v' + ax] = u;
           const su = styUsed = new Set();
-          const lossy = preview ? [] : pathIssues(C, optStr, body);
           const build = () => {
-            let L = pathToShapes(C, PATHS[name], optStr, body);
-            const po = parseOpts(optStr);
-            if (po.some((x: any) => x.k === 'even odd rule')) L = evenOdd(L);
-            const own = readXf(C, po);
-            // (a path's own scale moves its nodes but sizes them only under transform shape)
-            return applyXf(L, [...(C.scopes || []), { xf: own.xf, shape: po.some((x: any) => x.k === 'transform shape' && x.v !== 'false') }]);
+            const po = parseOpts(optStr), own = readXf(C, po), was = C.scopes;
+            // (its own rotate, scale or shift is a scope round it: a point or node named before is where it was drawn, and
+            // a name the path gives is where its own transform puts it; its scale moves its nodes but sizes them only
+            // under transform shape)
+            if (own.xf.length) { C.scopes = [...(was || [])]; openScope(C, { xf: own.xf, shape: po.some((x: any) => x.k === 'transform shape' && x.v !== 'false') }); }
+            try {
+              let L = pathToShapes(C, PATHS[name], optStr, body);
+              if (po.some((x: any) => x.k === 'even odd rule')) L = evenOdd(L);
+              return applyXf(L, C.scopes || []);
+            } finally { C.scopes = was; }
           };
           // the names this statement set, in the order the names table holds them
           const run = recordTables(C, ['names'], () => { try { return build(); } catch (err: any) { C.warnings.push(`\\${name}: ${err.message}`); return []; } });
           made = run.result;
-          styUsed = null;
           const first = new Map<string, any>(); // each key's value before the statement
           for (const [o, key, had, old] of run.log) if (o === C.names && !first.has(key)) first.set(key, had ? old : undefined);
+          const lossy = preview ? [] : pathIssues(C, optStr, body, 0, new Set([...first].filter(([, old]) => old === undefined).map(([key]) => key)));
+          styUsed = null;
           const set = new Set<string>();
           for (const [key, old] of first) if (OWN.call(C.names, key) && C.names[key] !== old) set.add(key);
           const names = set.size > 1 ? Object.keys(C.names).filter((n) => set.has(n)) : [...set];
@@ -3146,6 +3865,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         const ev0 = node.coordinate ? [] : everyNode(C);
         let shapeName = nodeShapeName([...ev0, ...own0]);
         const nopts = node.coordinate ? own0 : [...everyNode(C, shapeName || 'rectangle'), ...own0];
+        if (!node.coordinate && wholeNode(C, nopts)) { nodeScopes = C.scopes; C.scopes = wholeScopes(C); } // (till the next statement)
         // chains: a node on chain goes the chain's way from its last node (right=of it, …); unnamed, it is
         // chain-<n>; join draws a line from the node before it (by {…}: with those options; with x: from x)
         const onc = node.coordinate ? null : lastOpt(nopts, 'on chain');
@@ -3174,105 +3894,45 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         const fitO = node.coordinate ? null : lastOpt(nopts, 'fit'), fitBox = fitO ? fitBounds(C, String(fitO.v || '')) : null;
         const layoutKeys = nopts.filter((o: any) => /^(fit|span|Minimum Width|Minimum Height|append after command|to path|east above|west above|north left|north right|east below|west below|south left|south right)$/.test(o.k) && !(o.k === 'fit' && fitBox));
         if (layoutKeys.length) placeIss.push('layout not evaluated: ' + layoutKeys.map((o: any) => o.k).join(', '));
-        // where the node goes: `at` is where its anchor is (center unless anchor=…, above, right=of a, …)
-        let myAnchor: string | null = null;
-        // (the node's own node distance=, from its options or style, wins over the picture's or scope's)
-        const ndO = lastOpt(nopts, 'node distance'), ndV = ndO?.v != null ? String(ndO.v).split(/\s+and\s+/).map((q: any) => len(q)) : null;
-        const ownDist = !!ndV && Number.isFinite(ndV[0]);
-        if (ndO && !ownDist) placeIss.push('node distance=' + ndO.v);
-        const dist = ownDist ? ndV![0] : (C.nodeDist ?? PX), distH = ownDist ? (Number.isFinite(ndV![1]) ? ndV![1] : ndV![0]) : C.nodeDistH, transformed = (C.scopes || []).some((L: any) => L.xf && L.xf.length);
-        const OTHER: Record<string, string> = { above: 'north', below: 'south', left: 'west', right: 'east', 'above left': 'north west', 'above right': 'north east', 'below left': 'south west', 'below right': 'south east' };
-        for (const { k: pk, v } of nopts) {
-          const dx = /left/.test(pk) ? -1 : /right/.test(pk) ? 1 : 0, dy = /above/.test(pk) ? -1 : /below/.test(pk) ? 1 : 0;
-          // the old syntax, right of=a: centre to centre, the node distance apart (diagonals: that along each axis ÷ √2)
-          const old = /^(above|below|left|right|above left|above right|below left|below right) of$/.exec(pk);
-          if (old && v) {
-            const of = v.trim(), ref = coord(C, of);
-            if (!ref || C.unresolved?.has(of)) { placeIss.push(`Unresolved layout dependency (${of})`); continue; }
-            if (transformed || (C.approx && C.approx.has(of))) placeIss.push(`placed ${pk}=${of} in a transformed scope`);
-            if (ownDist && ndV!.length > 1) placeIss.push(`${pk}= with node distance=${ndO.v}`);
-            const f = dx && dy ? Math.SQRT1_2 : 1;
-            at = { x: ref.x + dx * dist * f, y: ref.y + dy * dist * f }; myAnchor = 'center';
-            continue;
-          }
-          const pm = v && PLACE_ANCHOR[pk] && /^(?:(.*?)\s+)?of\s+(.+)$/.exec(v.trim());
-          if (!pm) continue;
-          // `of` placement needs the library: the code written as is takes it with it (a snippet names none)
-          if (!(C.libs || []).includes('positioning')) C.libs = [...(C.libs || []), 'positioning'];
-          const of = pm[2].trim(), resolved = coord(C, of), ref: any = resolved || at;
-          if (!resolved || C.unresolved?.has(of)) placeIss.push(`Unresolved layout dependency (${of})`);
-          const dd = (pm[1] || '').split(/\s+and\s+/).map((x: any) => len(x));
-          const diag = / /.test(pk);
-          // a diagonal moves the node distance along each axis (measured with pdflatex)
-          // (node distance=a and b: a vertically, b horizontally; one value both ways)
-          const dy0 = isFinite(dd[0]) ? dd[0] : dist, dx0 = isFinite(dd[1]) ? dd[1] : isFinite(dd[0]) ? dd[0] : (distH ?? dist);
-          const og = lastOpt(nopts, 'on grid'), onGrid = og ? og.v !== 'false' : (setting(C, 'on grid') ?? 'false') !== 'false';
-          // from the other node's border (its anchor on this side; a coordinate is its own point) to this one's
-          const g = resolved && resolved.bare && C.geo?.[of], bx = C.boxes[of];
-          let base = ref;
-          if (!onGrid && g) { const q = anchorOf(g, OTHER[pk]); base = q ? toLocal(C, q) : ref; }
-          else if (!onGrid && bx && !bx.pt) { const sep = bx.native ? 0 : 3.33 / K; base = { x: ref.x + dx * (bx.w / 2 + sep), y: ref.y + dy * (bx.h / 2 + sep) }; }
-          at = { x: base.x + dx * dx0, y: base.y + dy * dy0 };
-          myAnchor = onGrid ? 'center' : PLACE_ANCHOR[pk];
-          const plain = !transformed && bx && !(C.approx && C.approx.has(of)) && /^[^().,:$\\]+$/.test(of);
-          // (a distance of the node's own: written as the point, so the export keeps it)
-          if (plain && !pos && !ownDist && !nopts.some((o: any) => o.k === 'anchor')) pos = { k: pk, v: v.trim(), of };
-          // of a point (B.south, a |- b, a coordinate): placed from that point, written back at where it lands
-          else if (transformed || !resolved || (C.approx && C.approx.has(of)) || (resolved.node && (C.kinds || {})[resolved.node] !== 'coordinate' && !C.geo?.[resolved.node])) { placeIss.push(`placed ${pk} of (${of}) with the positioning library`); pos = null; }
-          else pos = null;
-        }
-        if (fitBox) { at = fitBox.c; myAnchor = 'center'; }
-        // an anchor=… after the placement wins over the anchor the placement set (right=of a, anchor=base)
-        if (myAnchor && !fitBox) {
-          const ks = nopts.map((o: any) => o.k), ai = ks.lastIndexOf('anchor');
-          const pi = Math.max(...ks.map((k: string, n: number) => (PLACE_ANCHOR[k] || /^(above|below|left|right|above left|above right|below left|below right) of$/.test(k)) ? n : -1));
-          if (ai > pi && nopts[ai].v) myAnchor = String(nopts[ai].v).trim();
-        }
-        if (!myAnchor) {
-          // the last of anchor=… and above / below left / … (which set the anchor, and with a value shift by it)
-          const last = [...nopts].reverse().find((o: any) => o.k === 'anchor' || PLACE_ANCHOR[o.k]);
-          if (last?.k === 'anchor') myAnchor = String(last.v || '').trim();
-          else if (last) {
-            myAnchor = PLACE_ANCHOR[last.k];
-            if (last.v != null && !/\bof\b/.test(last.v)) {
-              const d = String(last.v).split(/\s+and\s+/).map((x: any) => len(x, placeUnit(C)) as number), sy = d[0], sx = d[1] ?? d[0];
-              if (Number.isFinite(sx) && Number.isFinite(sy)) at = { x: at.x + (/left/.test(last.k) ? -sx : /right/.test(last.k) ? sx : 0), y: at.y + (/above/.test(last.k) ? -sy : /below/.test(last.k) ? sy : 0) };
-              else placeIss.push(`Unresolved placement ${last.k}=${last.v}`);
-            }
-          }
-        }
+        // where the node goes: `at` is where its anchor is, `hang` the point that was moved from
+        const pl = placeNode(C, nopts, at), hang = fitBox ? fitBox.c : pl.hang, myAnchor = fitBox ? 'center' : pl.anchor;
+        at = fitBox ? fitBox.c : pl.at;
+        const spot = { at, hang, slid: pl.slid };
+        if (!pos && pl.pos) pos = pl.pos;
+        placeIss.push(...pl.issues);
         if (placeIss.length && node.name) (C.approx = C.approx || new Set()).add(node.name);
         const nodeIss = () => [...issues(), ...placeIss];
-        if (node.name) { C.names[node.name] = toAbs(C, at); (C.kinds = C.kinds || {})[node.name] = node.coordinate ? 'coordinate' : 'node'; }
+        // where a point beside the node's own place (p, before the node's own transforms) is drawn
+        const drawnPt = (p: any, xf: any[] = []) => { const d = hungXf([{ type: 'dot', cx: p.x, cy: p.y, r: 0 }], hang, C.scopes, { xf: aboutNode(xf, spot), shape: true })[0]; return { x: d.cx, y: d.cy }; };
+        const ptXf = node.coordinate ? readXf(C, nopts).xf : [];
+        if (node.name) { C.names[node.name] = drawnPt(at, ptXf); (C.kinds = C.kinds || {})[node.name] = node.coordinate ? 'coordinate' : 'node'; }
         const names = node.name ? [node.name] : undefined;
         if (node.coordinate) {
           styUsed = null;
-          const abs = applyXf([{ type: 'dot', cx: at.x, cy: at.y, r: 0 }], C.scopes || []).map((d: any) => ({ x: d.cx, y: d.cy }))[0];
+          const abs = drawnPt(at, ptXf);
           if (node.name) C.boxes[node.name] = { w: 0, h: 0, pt: true };
           if (node.name && C.geo) delete C.geo[node.name];
           if (preview) continue;
           // \coordinate (A) at (x,y); is a named point the canvas shows and moves; lines through it keep the name
-          const placed = nopts.every((o: any) => /^(above|below|left|right|above left|above right|below left|below right)( of)?$/.test(o.k) && o.v != null) && nopts.length;
+          // (moved by its own shift, or by a distance from another: where that puts it)
+          const placed = nopts.length && nopts.every((o: any) => (/^(above|below|left|right|above left|above right|below left|below right)( of)?$/.test(o.k) || XF_KEYS.has(o.k)) && o.v != null);
           const plainPt = node.name && (hasAt || placed) && !placeIss.length && (!nopts.length || placed) && !toks.some((t2) => t2.t === 'op' || t2.t === 'brace' || t2.t === 'opts');
           if (plainPt) done(bs, k, [{ type: 'coord', x: abs.x, y: abs.y, tikzName: node.name }], issues(), { names });
           else done(bs, k, [], ['a named point: kept so the code that uses its name still works'], { raw: true, at: abs, names });
           continue;
         }
-        const text = lineBreaks(node.text);
+        const text = lineBreaks(node.text, nopts);
         const sizeAsked = nopts.some((o: any) => /^minimum (size|width|height)$/.test(o.k));
         // an empty node that only carries a label or pin: an undrawn box (inner sep round nothing) holding it
         const labelOnly = !text && nopts.some((o: any) => o.k === 'label' || o.k === 'pin');
         if ((labelOnly || fitBox) && !shapeName) shapeName = 'rectangle';
         if (shapeName && NODE_SHAPES[shapeName] && (hasBorder || sizeAsked || explicitShape || labelOnly || fitBox)) {
-          const made0 = boxNode(C, text, nopts, at, myAnchor, shapeName, fitBox);
+          const xf = readXf(C, nopts), ownXf = aboutNode(xf.xf, spot);
+          const made0 = boxNode(C, text, nopts, at, myAnchor, shapeName, fitBox, turns(xf.xf) || shapedBy(C, turns));
           const made = made0.shape;
           if (node.name) made.nodeName = node.name;
-          const xf = readXf(C, nopts);
           // a node's own rotate and scale turn it about its own position (the point its anchor is at)
-          // (a shift moves the labels with the node: only a turn or a scale leaves them where TikZ would not put them)
-          const turns = (list: any[]) => (list || []).some((t: any) => t.dx === undefined || Object.keys(t).some((k) => k !== 'dx' && k !== 'dy'));
-          if (made0.labels.length && (turns(xf.xf) || (C.scopes || []).some((L: any) => turns(L.xf)))) made0.bad.push('labels on a transformed node');
-          const absolute = applyXf([made, ...made0.labels], [...(C.scopes || []), { xf: xf.xf.map((t: any) => (t.rot !== undefined || t.scale !== undefined) ? { ...t, px: at.x, py: at.y } : t), shape: true }]);
+          const absolute = hungXf([made, ...made0.labels], hang, C.scopes, { xf: ownXf, shape: true }, made0.beside?.(ownXf));
           // (a matrix cell's box: the border without outer sep)
           if (C.cellBoxes) { const a = absolute[0], c = a.type === 'rect' ? { x: a.x + a.w / 2, y: a.y + a.h / 2 } : { x: a.cx, y: a.cy }; C.cellBoxes.push({ s: a, c, hw: made0.w / 2, hh: made0.h / 2 }); }
           if (node.name) {
@@ -3286,10 +3946,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
         }
         const blk = nodeBlock(C, node, at, o.slice(bs, k), s.slice(bs, k));
         if (blk) {
-          blk.shape._importNodeAt = { ...at };
           const own = readXf(C, nopts);
-          const xf = own.xf.map((x: any) => x.scale !== undefined ? { ...x, px: at.x, py: at.y } : x);
-          styUsed = null; done(bs, k, applyXf([blk.shape], [...(C.scopes || []), { xf, shape: true }]), [...nodeIss(), ...blk.issues], { names }); continue;
+          const xf = aboutNode(own.xf, spot);
+          styUsed = null; done(bs, k, hungXf([blk.shape], hang, C.scopes, { xf, shape: true }), [...nodeIss(), ...blk.issues], { names }); continue;
         }
         // a node holding a picture of its own (an axis in a \begin{tikzpicture} in the node) no block reads: code
         if (/\\begin\{tikzpicture\}|\\tikz\b|\\begin\{axis\}/.test(node.text || '')) {
@@ -3298,20 +3957,27 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
           continue;
         }
         if (node.text.trim()) {
-          let tbox: any = null;
+          let tbox: any = null, labelIss: string[] | null = null;
           const make = () => {
             const no = [...everyNode(C, 'rectangle'), ...parseOpts(node.opts)], own = readXf(C, no), t = textShape(C, node.text, no, at, undefined, myAnchor);
             if (!tbox) tbox = t._box;
             delete t._box;
-            // a node's own rotate turns it about its own position
-            (t as any)._importNodeAt = { ...at };
-            const xf = own.xf.map((x) => ((x.rot !== undefined || x.scale !== undefined) && !x.px && !x.py ? { ...x, px: t.x, py: t.y } : x));
-            return applyXf([t], [...(C.scopes || []), { xf, shape: true }]);
+            // a label the model does not hold (in its own font or colour, at an angle, several): text beside the node
+            const xf = aboutNode(own.xf, spot), turned = turns(own.xf) || shapedBy(C, turns), pin = no.some((o: any) => o.k === 'pin');
+            let beside: any[] = [];
+            const dec = nodeDecorations(no, C, t).issues;
+            labelIss = turned && pin ? [...dec, 'a pin on a turned or scaled node'] : dec;
+            if (!pin && no.some((o: any) => o.k === 'label') && (turned || dec.some((w: string) => /label/.test(w)))) {
+              const L = labelShapes(C, no, turnedBorder({ kind: 'rect', c: { x: t.x, y: t.y }, U: { x: tbox.hw, y: 0 }, V: { x: 0, y: tbox.hh } }, xf), null);
+              if (L) { beside = L; labelIss = dec.filter((w: string) => !/label/.test(w)); for (const k of ['nodeLabel', 'nodeLabelPosition', 'nodeLabelDistance']) delete (t as any)[k]; }
+            }
+            // (a node's own rotate and scale turn and size it about the point it is placed at, by its anchor)
+            return hungXf([t], hang, C.scopes, { xf, shape: true }, beside);
           };
           const made = make();
           styUsed = null;
           if (C.cellBoxes && tbox && made[0]) C.cellBoxes.push({ s: made[0], c: { x: made[0].x, y: made[0].y }, hw: tbox.hw - tbox.os, hh: tbox.hh - tbox.os });
-          const bad = preview ? [] : [...unknownKeys(C, nopts, TEXT_KEYS), ...nodeDecorations(nopts).issues];
+          const bad = preview ? [] : [...unknownKeys(C, nopts, TEXT_KEYS), ...(labelIss || nodeDecorations(nopts, C).issues)];
           if (Number.isFinite(len(lastOpt(nopts, 'text width')?.v, 'pt'))) bad.push('text width');
           const tal = lastOpt(nopts, 'align')?.v?.trim();
           if (tal && !/^(center|left|right|flush center|flush left|flush right)$/.test(tal)) bad.push('align=' + tal);
@@ -3324,21 +3990,24 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
               // (a matrix cell's name, m-1-1, is its own: the matrix's statement holds the others)
               if (C.cellBoxes) t.nodeName = node.name;
               const b = TD.bbox(t); C.boxes[node.name] = { w: b.w, h: b.h };
-              if (tbox) (C.geo ||= {})[node.name] = { kind: 'rect', c: { x: t.x, y: t.y }, U: { x: tbox.hw, y: 0 }, V: { x: 0, y: tbox.hh } };
+              if (tbox) (C.geo ||= {})[node.name] = textGeo(t, tbox);
               C.names[node.name] = { x: t.x, y: t.y };
             }
-            if (pos && t) { const r = C.names[pos.of]; t.pos = { ...pos, off: [t.x - r.x, t.y - r.y] }; }
+            const r = pos && t && C.names[pos.of];
+            if (r) t.pos = { ...pos, off: [t.x - r.x, t.y - r.y] };
           }
           done(bs, k, made, [...nodeIss(), ...(bad.length ? [`options the text does not hold: ${bad.join(', ')}${su.size ? ` (styles used: ${[...su].join(', ')})` : ''}`] : [])], { names });
           // a node kept as code has a size the canvas only estimates: nothing is placed beside it exactly
           if (!preview && node.name && C.stmts.length && C.stmts[C.stmts.length - 1].raw) { delete C.boxes[node.name]; if (C.geo) delete C.geo[node.name]; }
         } else if (!preview) {
           const ex = nopts.filter((o: any) => !['name', 'inner sep', 'outer sep', 'rectangle', 'shape', 'minimum size'].includes(o.k) && !(PLACE_ANCHOR[o.k] || OLD_OF.includes(o.k) || o.k === 'anchor' || o.k === 'node distance' || o.k === 'on grid'));
-          const abs = applyXf([{ type: 'dot', cx: at.x, cy: at.y, r: 0 }], C.scopes || []).map((d: any) => ({ x: d.cx, y: d.cy }))[0];
+          const abs = drawnPt(at);
           if (node.name && !ex.length && !placeIss.length && !toks.some((t2) => t2.t === 'op' || t2.t === 'brace')) {
             // an empty node: a named point whose border (inner sep round nothing) lines stop at
             const sep = len(lastOpt(nopts, 'inner sep')?.v ?? '3.333pt', 'pt') as number;
-            const os = outerSep(nopts, 0.4 / K);
+            const os = outerSep(nopts, 0.4 / K), side = (re: RegExp, n: number) => (re.test(myAnchor || '') ? n : 0), r = sep + os;
+            // (its anchor is what is at the place: anchor=west puts its middle to the right of it)
+            Object.assign(abs, drawnPt({ x: at.x + side(/west/, r) - side(/east/, r), y: at.y + side(/north/, r) - side(/south/, r) }));
             (C.geo ||= {})[node.name] = { kind: 'rect', c: abs, U: { x: sep + os, y: 0 }, V: { x: 0, y: sep + os } };
             C.names[node.name] = { ...abs };
             if (C.cellBoxes) C.cellBoxes.push({ s: null, c: abs, hw: sep, hh: sep });
@@ -3430,10 +4099,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (/^(documentclass|usepackage|title|author|date)$/.test(name)) continue;
       done(bs, end, [], [`\\${name} is kept as code`], { raw: true });
     }
+    if (nodeScopes) C.scopes = nodeScopes;
+    C.step = step0;
     return shapes;
   }
   // options of a picture or scope that set how every path in it looks (very thick, dashed, DarkBlue, line width=…)
-  const baseOpt = (C: any, o: any) => (o.v === null ? W_KEYS.includes(o.k) || color(C, o.k) !== undefined || (o.k.includes('-') && !!arrowSpec(o.k)) : ['line width', 'color', 'shorten >', 'shorten <', 'line cap', 'cap', 'line join'].includes(o.k));
+  const baseOpt = (C: any, o: any) => (TO_KEYS.has(o.k) && !/^loop/.test(o.k)) || o.k === 'rounded corners' || o.k === 'sharp corners' || (o.v === null ? W_KEYS.includes(o.k) || color(C, o.k) !== undefined || (o.k.includes('-') && !!arrowSpec(o.k)) : ['line width', 'color', 'shorten >', 'shorten <', 'line cap', 'cap', 'line join'].includes(o.k));
   function pictureOpts(C: any, o: any) {
     C.base = [...(C.base || []), ...parseOpts(o).filter((x: any) => baseOpt(C, x))];
     for (const { k, v } of parseOpts(o)) {
@@ -3447,10 +4118,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   }
   const PIC_ONLY = new Set(['remember picture', 'overlay', 'baseline', 'trim left', 'trim right']);
   // picture keys only nodes read: every node takes them
-  const NODE_ONLY = /^(inner sep|inner xsep|inner ysep|outer sep|outer xsep|outer ysep|minimum size|minimum width|minimum height|align|text width|text centered|text height|text depth)$/;
+  const NODE_ONLY = /^(inner sep|inner xsep|inner ysep|outer sep|outer xsep|outer ysep|minimum size|minimum width|minimum height|align|text width|text centered|text height|text depth|text|text opacity)$/;
   // picture keys for one feature: [the key, what a statement using that feature has in it]
   const PIC_FEATURE: [RegExp, RegExp][] = [
-    [/^(label distance|every label|every pin|pin distance|pin edge|label position)$/, /\b(label|pin)\b|"/],
+    [/^(every pin edge|pin edge|pin position|every pin quotes)$/, /\bpin\b|"/],
+    [/^(label position|every label quotes)$/, /\blabel\b|"/],
+    [/^every fit$/, /\bfit\b/], [/^every circle$/, /\bcircle\b/], [/^every rectangle$/, /\brectangle\b/], [/^every (text node part)$/, /\bnode\b/],
     [/^(angle radius|angle eccentricity|every angle|pic text|pic text options)$/, /\bpic\b/],
     [/^(every edge|every edge quotes|every loop)$/, /\bedge\b|\bloop\b/],
     [/^(start chain|every on chain|every join|continue chain|on chain)$/, /\bon chain\b|\bjoin\b|\\chainin/],
@@ -3518,13 +4191,15 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     STY = C.styles;
     [s, o] = scopesShorthand(String(s), String(o));
     // (C.pointKinds: points known before the picture is read, a circuit's anchors)
-    Object.assign(C, unitVectors()); C.picAuto = []; C.scopes = []; C.stmts = []; C.struct = []; C.kinds = { ...(C.pointKinds || {}) }; C.approx = null; C.kept = null; C.unresolved = new Set(); C.picIssue = null; C.base = []; C.nodeDist = undefined; C.nodeDistH = undefined; C.chains = {}; C.chainCur = null; C.chainPending = null; C.leadCoord = null; C.labelDist = undefined; C.boxes = {}; C.geo = {}; C.tkz = null; C.tkzClips = []; gtTip = null;
+    gtPlain = plainGt(C);
+    Object.assign(C, unitVectors()); C.picAuto = []; C.scopes = []; C.stmts = []; C.struct = []; C.step = ''; C.pauses = { n: 1 }; C.kinds = { ...(C.pointKinds || {}) }; C.approx = null; C.kept = null; C.unresolved = new Set(); C.picIssue = null; C.base = []; C.nodeDist = undefined; C.nodeDistH = undefined; C.chains = {}; C.chainCur = null; C.chainPending = null; C.leadCoord = null; C.boxes = {}; C.geo = {}; C.tkz = null; C.tkzClips = []; gtTip = null;
     const optM = open && /^\\begin\{tikzpicture\}\s*\[([\s\S]*)\]\s*$/.exec(blankComments(open));
     const optStr0 = optM ? optM[1] : '';
     C.picOptStr = optStr0; // (a \graph in the picture is a Graph block with them)
     C.picBody = s; // (a path's name path= is held only when nothing in the picture uses that name)
     // (the plain keys a \tikzset before the picture set come first: held like the picture's own, or reported)
-    const setOpts = C.styles?.get(SETTING + '\u0000opts') || '';
+    // (and those of the style every picture takes)
+    const setOpts = outsideOpts(C);
     const optStr = [setOpts, optStr0].filter(Boolean).join(', ');
     if (optStr) pictureOpts(C, optStr);
     C.qtSets = [...(C.qtPre || []), ...(optStr0 ? [optStr0] : [])];
@@ -3537,21 +4212,17 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const own = (x: any) => {
       const k = keyOf(x), v = splitTop(x, '=').slice(1).join('=').trim().replace(/^\{([\s\S]*)\}$/, '$1');
       const sm = /^(.+?)\/\.(style|append style)$/.exec(k);
-      if (sm && C.styles) { const nm = sm[1].trim(), old = C.styles.get(nm); addStyle(C, nm, sm[2] === 'append style' && old ? `${old},${v}` : v); return C.styles.has(nm); }
+      if (sm && C.styles) { const nm = sm[1].trim(), old = C.styles.get(nm) ?? STYLE0[nm]; addStyle(C, nm, sm[2] === 'append style' && old ? `${old},${v}` : v); return C.styles.has(nm); }
       // nodes={…} and the keys only nodes read (inner sep, minimum size, align, …): what every node takes
-      if ((k === 'nodes' && v) || (NODE_ONLY.test(k) && v)) {
-        const add = k === 'nodes' ? v : x, old = C.styles?.get('every node');
-        addStyle(C, 'every node', old ? `${old},${add}` : add);
-        return C.styles.has('every node');
-      }
+      if (C.styles && ((k === 'nodes' && v) || (NODE_ONLY.test(k) && v))) return addNodeKeys(C, k === 'nodes' ? v : x);
       if (k === 'start chain') return startChain(C, x.includes('=') ? v : '', false);
       if (SETTINGS.test(k) && C.styles) { C.styles.set(SETTING + k, x.includes('=') ? v : 'true'); return true; }
+      if (k === 'declare function' && C.styles && TD.pgfplotsImport) { TD.pgfplotsImport.declareFunctions(C.styles, v); return false; }
       // auto, swap: the side every label on a path takes (autoSide)
       if (k === 'auto' || k === 'swap') { (C.picAuto ||= []).push({ k, v: x.includes('=') ? v : null }); return true; }
       // node distance=5mm and 3mm: vertical, then horizontal (the old `right of=` syntax takes the first for both)
       if (k === 'node distance') {
-        const [a, b] = v.split(/\s+and\s+/).map((q: any) => len(q));
-        if (isFinite(a!) && (b == null || isFinite(b))) { C.nodeDist = a; C.nodeDistH = b ?? undefined; return true; }
+        if (placeDist(C, v, 'right', true)) { C.nodeDist = v; return true; }
       }
       return false;
     };
@@ -3569,9 +4240,14 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     C.picFeat = [];
     const odd = odd0.filter((k) => {
       const f = PIC_FEATURE.find(([kr]) => kr.test(k.replace(/\/\.(append )?style$/, '').trim()));
-      if (f) C.picFeat.push({ k, re: f[1] });
+      // (a declared function is worked out where it is called, and each statement's own code has it in its scope)
+      if (f && k !== 'declare function') C.picFeat.push({ k, re: f[1] });
       return !f;
     });
+    for (const key of C.styles?.keys() || []) if (key.startsWith(LOST_STYLE)) {
+      const k = key.slice(LOST_STYLE.length), f = PIC_FEATURE.find(([kr]) => kr.test(k));
+      if (f) C.picFeat.push({ k, re: f[1] }); else if (k !== 'every scope' || /\\begin\s*\{scope\}/.test(s)) odd.push(k);
+    }
     C.picOdd = odd;
     if (odd.length) C.picIssue = 'picture options the shapes do not hold: ' + odd.join(', ');
     C.picXf = pictureXf.unresolved.length > 0;
@@ -3579,7 +4255,10 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     // (not the \tikzset's keys: the preamble written with the picture sets them, and declare function twice is an error)
     const norm = (x: string) => x.replace(/\s+/g, ' ').trim();
     const setItems = new Set(splitTop(setOpts, ',').map(norm).filter(Boolean)), ownItems = new Set(splitTop(optStr0, ',').map(norm));
-    const ctxRest = rest.filter((x) => !setItems.has(x) || ownItems.has(x));
+    // (but a scale, a turn or unit vectors of every picture: the picture written starts from none, `reset cm`, as its
+    // shapes are where the canvas has them, and the statements kept as written take it with them)
+    const everyXf = new Set(splitTop(C.styles?.get('every picture') || '', ',').map(norm).filter((x) => XF_KEYS.has(keyOf(x)) || /^[xyz]$/.test(keyOf(x))));
+    const ctxRest = rest.filter((x) => !setItems.has(x) || ownItems.has(x) || everyXf.has(x));
     // (an item in braces, {y=(0,1mm)}, loses them in pgfkeys only straight after the comma: written after ", " it
     // would keep them and be one key's name, and without them its own comma would split it)
     const picCtx = ctxRest.length ? [ctxRest.map((x, n) => (n ? (x[0] === '{' ? ',' : ', ') : '') + x).join('')] : [];
@@ -3612,7 +4291,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       let q = cut; while (q < st.start && /[ \t]/.test(o[q])) q++;
       if (o[q] === '\n') cut = q + 1;
       const src = o.slice(prevEnd, end), ctx = [...picCtx, ...st.ctx];
-      st.shapes.forEach((sh: any, i: any) => byShape.set(sh, { p, k, i, n: st.shapes.length, ...(i ? {} : { src, cut: cut - prevEnd, ...(ctx.length ? { ctx } : {}), ...(st.names ? { nm: st.names } : {}) }) }));
+      st.shapes.forEach((sh: any, i: any) => byShape.set(sh, { p, k, i, n: st.shapes.length, ...(sh.steps ? { on: sh.steps } : {}), ...(i ? {} : { src, cut: cut - prevEnd, ...(ctx.length ? { ctx } : {}), ...(st.out ? { out: st.out } : {}), ...(st.names ? { nm: st.names } : {}) }) }));
       const own = st.shapes[0];
       if (!st.raw && st.shapes.length === 1 && own?.type === 'text' && /^\\node\b/.test(s.slice(st.start))) {
         const tokens = tokenizePath(C, o.slice(st.start, st.end));
@@ -3624,6 +4303,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       }
       if (st.raw && own) {
         own.code = TD.rawTikz.dedent(o.slice(cut, end));
+        // (a <2-> of its own is its steps now; a loop's, different from pass to pass, stay in its code)
+        if (own.steps && own.steps !== st.out) own.code = plainSteps(own.code);
         own.ctx = ctx;
         if ([...C.styles.keys()].some((k: string) => k.startsWith(PIC_CODE))) own.definitions = Object.fromEntries(C.styles);
         const used = Object.keys(C.names).filter((nm) => own.code.includes('(' + nm));
@@ -3645,7 +4326,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     flat.forEach((orig: any) => {
       const x = copyOf.get(orig), t = byShape.get(orig);
       if (!x || !t) return;
-      if (t.k === 0 && t.i === 0) { t.open = open || null; t.N = N; if (drop.length) t.drop = drop; if (safe.length) t.po = safe.join(', '); }
+      if (t.k === 0 && t.i === 0) { t.open = open || null; t.N = N; if (drop.length) t.drop = drop; const po = [...safe, ...(everyXf.size ? ['reset cm'] : [])]; if (po.length) t.po = po.join(', '); }
       if (t.k === N - 1 && t.i === t.n - 1) t.tail = tail;
       x.tex = t;
       if (x.type === 'tikz' && t.i === 0) { x.code = orig.code; x.ctx = orig.ctx; if (orig.names) x.names = orig.names; if (orig.macros) x.macros = orig.macros; if (orig.definitions) x.definitions = orig.definitions; }
@@ -3679,8 +4360,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (n.type === 'text' && n.tex?.nm?.[0] != null && !byTextName.has(n.tex.nm[0])) byTextName.set(n.tex.nm[0], n);
     }
     const nodeByName = (nm: string) => byNodeName.get(nm) || byTextName.get(nm);
-    for (const edge of shapes) for (const [mark, key, kx, ky] of [['_b1', 'link1', 'x1', 'y1'], ['_b2', 'link2', 'x2', 'y2']]) {
-      const nm = edge[mark];
+    for (const edge of shapes) for (const [mark, key, kx, ky, offKey] of [['_b1', 'link1', 'x1', 'y1', '_off1'], ['_b2', 'link2', 'x2', 'y2', '_off2']]) {
+      const nm = edge[mark], off = edge[offKey];
+      delete edge[offKey];
       if (!nm) continue;
       delete edge[mark];
       const target: any = ['line', 'curve', 'spring'].includes(edge.type) && nodeByName(nm);
@@ -3689,9 +4371,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const ux = f[1][0] - f[0][0], uy = f[1][1] - f[0][1], vx = f[3][0] - f[0][0], vy = f[3][1] - f[0][1], det = ux * vy - uy * vx;
       if (!det) continue;
       const dx = edge[kx] - f[0][0], dy = edge[ky] - f[0][1];
-      edge[key] = { id: target.id, u: (dx * vy - dy * vx) / det, v: (ux * dy - uy * dx) / det, border: true };
+      edge[key] = { id: target.id, u: (dx * vy - dy * vx) / det, v: (ux * dy - uy * dx) / det, ...(off ? {} : { border: true }) };
     }
-    for (const x of shapes) if (x.prev) for (const q of x.prev) { delete q._b1; delete q._b2; }
+    for (const x of shapes) if (x.prev) for (const q of x.prev) { delete q._b1; delete q._b2; delete q._off1; delete q._off2; }
     // the signature, and one that a move does not change (rounded, with the first shape's corner): a statement
     // whose shapes only moved together is written as it was, in a shift scope
     for (const x of shapes) if (x._fromShape) { delete x._fromShape; x.tex.sig = 'new'; }
@@ -3823,8 +4505,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // and the engine's own are back afterwards
   TD.importLatex = function (src: any, opt: Record<string, any> = {}) {
     const prev = TD.math?.macroText ?? '';
+    cmSigns = false;
     try { return importLatexIn(src, opt); }
-    finally { if (TD.math?.useMacros && (TD.math.macroText ?? '') !== prev) TD.math.useMacros(prev); }
+    finally { cmSigns = false; if (TD.math?.useMacros && (TD.math.macroText ?? '') !== prev) TD.math.useMacros(prev); }
   };
   const importLatexIn = function (src: any, opt: Record<string, any> = {}) {
     const C: any = makeCtx();
@@ -3847,6 +4530,8 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const preEnd = docM ? docM.index! : s.indexOf('\\begin{tikzpicture}');
     if (preEnd >= 0) {
       const ps = s.slice(0, preEnd), po = o.slice(0, preEnd);
+      C.preamble = /\\(documentclass|usepackage|usetikzlibrary)\b/.test(ps);
+      cmSigns = /\\documentclass/.test(ps) && !FONT_PKG.test(ps);
       for (const m of ps.matchAll(/\\usetikzlibrary\{([^}]*)\}/g)) C.libs = [...new Set([...(C.libs || []), ...m[1].split(',').map((x: any) => x.trim()).filter(Boolean)])];
       for (const m of ps.matchAll(/\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/g)) for (const p of m[2].split(',').map((x: any) => x.trim())) if (DRAW_PKGS.has(p) && p !== 'tikz') {
         // forest's libraries given as its options (their defaults apply to every tree): forest[linguistics] …
@@ -3963,11 +4648,12 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       if (before && docM) blocks.push(...textBlocks(before));
       last = f.end;
       if (f.cz) {
-        const sp = !circuitBlock(f.cz, true, czDoc) && circuitSplit(C, bodyS.slice(f.at, f.end), f.cz, czDoc);
+        const sp = !circuitBlock(C, f.cz, true, czDoc) && circuitSplit(C, bodyS.slice(f.at, f.end), f.cz, czDoc);
         if (sp) { blocks.push({ type: 'diagram', shapes: withDefs(sp, preDefs, C) }); continue; }
-        // (wires and text alone, with plain TikZ it can't read, are a picture's: TikZ drawn in a circuitikz environment)
-        const q = circuitBlock(f.cz, false, czDoc), kept = String(q?.raw || '').split('\n').filter((l: string) => l.trim() && !/^\s*%/.test(l.trim()) && !czDrawsNothing(l));
-        if (q && !q.items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text') && kept.length && !kept.some((l: string) => /\bto\s*\[/.test(l))) q.items = [];
+        // (wires and text alone, with code it can't read, are a picture's: each statement kept as code shows its preview
+        // there, where the block would keep it unseen)
+        const q = circuitBlock(C, f.cz, false, czDoc), kept = String(q?.raw || '').split('\n').filter((l: string) => l.trim() && !/^\s*%/.test(l.trim()) && !czDrawsNothing(l));
+        if (q && !q.items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text') && kept.length) q.items = [];
         if (q && q.items.length) { blocks.push({ type: 'diagram', shapes: withDefs([q], preDefs, C) }); continue; }
         // (the environment's \begin and \end out of both copies: the code as written would otherwise keep the \begin
         // in its first statement and lose the \end)
@@ -4010,7 +4696,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const lab = rescaled(TD.chemlab && TD.chemlab.fromPicture(pic1), sc);
       if (lab) { blocks.push({ type: 'diagram', shapes: withDefs([lab], preDefs, C) }); continue; }
       // a picture drawn wholly with circuitikz parts: a Circuit block
-      const czq = rescaled(circuitBlock(pic1, true, czDoc) || automataBlock(pic1) || graphBlock(pic1) || networkBlock(pic1), sc);
+      const whole = circuitBlock(C, pic1, true, czDoc) || automataBlock(C, pic1), gr = whole ? null : graphBlock(C, pic1), czq = rescaled(whole || gr?.q || networkBlock(C, pic1), sc);
+      // (a \graph the Graph block draws only roughly, with a style or an edge it doesn't know: its nodes and edges as
+      // shapes, when every one of them is held exactly)
+      if (gr?.rough) {
+        const sh = importPicture(C, bodyS.slice(f.inner, f.inner + f.len), bodyO.slice(f.inner, f.inner + f.len), bodyO.slice(f.open, f.inner));
+        if (sh.length && sh.every((x: any) => x.type !== 'tikz' || x.kind === 'defs')) { blocks.push({ type: 'diagram', shapes: withDefs(sh, preDefs, C) }); continue; }
+      }
       if (czq) { blocks.push({ type: 'diagram', shapes: withDefs([czq], preDefs, C) }); continue; }
       // circuitikz parts among other TikZ: a Circuit block and the rest as shapes
       const sp = !peeled && (C.pkgs || []).includes('circuitikz') && circuitSplit(C, bodyS.slice(f.at, f.end), picO, czDoc);
@@ -4018,7 +4710,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const shapes = importPicture(C, bodyS.slice(f.inner, f.inner + f.len), bodyO.slice(f.inner, f.inner + f.len), bodyO.slice(f.open, f.inner));
       blocks.push({ type: 'diagram', shapes: withDefs(shapes, preDefs, C) });
     }
-    const bareCz = !found.length && (circuitBlock(bodyO, true, czDoc) || (/^\s*\\(node|path|draw|tikzset)\b/.test(bodyS) && automataBlock(bodyO)));
+    const bareCz = !found.length && (circuitBlock(C, bodyO, true, czDoc) || (/^\s*\\(node|path|draw|tikzset)\b/.test(bodyS) && automataBlock(C, bodyO)));
     if (bareCz) blocks.push({ type: 'diagram', shapes: withDefs([bareCz], preDefs, C) });
     else if (!found.length) {
       if (/\\(?:(?:draw|fill|filldraw|node|shade|path|coordinate|foreach|tikzset)\b|begin\{(?:axis|semilog[xy]axis|loglogaxis)\})/.test(bodyS)) {
@@ -4100,7 +4792,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   function rescaled(q: any, sc: any) {
     if (!q || !sc) return q;
     // the export writes the centre and the block's shift to 0.01cm each: one that close is the block's own centre, so it doesn't creep
-    const b = TD.bboxOf(TD.TYPES[q.type].samples({ ...q, objectScale: 1 }), 0), cx = b.x + b.w / 2, cy = b.y + b.h / 2, tol = 0.0101 * TD.PX_PER_CM;
+    const { x: cx, y: cy } = TD.scaleCentre(q), tol = 0.0101 * TD.PX_PER_CM;
     const at = Math.abs(cx - sc.px) <= tol && Math.abs(cy - sc.py) <= tol ? { px: cx, py: cy } : { px: sc.px, py: sc.py };
     return applyXf([q], [{ xf: [{ scale: sc.k, ...at }], shape: true }])[0];
   }
@@ -4125,11 +4817,28 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     }
     return { at: null as number[] | null, opts: env, body };
   }
+  // A circuit's point the Circuit block's own reader can't work out (sums, pgfmath, a point with options), in cm: read as
+  // a picture's, with the names the circuit has so far; null when it isn't one.
+  const czPoint = (C: any) => (text: string, names: Map<string, number[]>): number[] | null => {
+    const P = { ...C, warnings: [], names: { ...(C.names || {}) }, kinds: { ...(C.kinds || {}) }, geo: {}, boxes: {} };
+    if (!P.vx) Object.assign(P, unitVectors());
+    for (const [nm, q] of names) { P.names[nm] = { x: q[0] * PX, y: -q[1] * PX }; P.kinds[nm] = 'coordinate'; }
+    const sty = STY, mac = MAC;
+    STY = C.styles; MAC = C.macros || MAC;
+    try { const q = coord(P, text); return q && Number.isFinite(q.x) && Number.isFinite(q.y) && !P.warnings.length ? [q.x / PX, -q.y / PX] : null; }
+    catch { return null; } finally { STY = sty; MAC = mac; }
+  };
+  /** The functions the environment's own options declare, for the points of its circuit. */
+  const czFunctions = (C: any, opts: string[]) => { for (const x of opts) { const m = /^\s*declare function\s*=\s*([\s\S]+)$/.exec(x); if (m && C.styles && TD.pgfplotsImport && !String(C.styles.get('pgfplots::functions') || '').includes(unbraceAll(m[1]))) TD.pgfplotsImport.declareFunctions(C.styles, unbraceAll(m[1])); } };
+  const unbraceAll = (v: string) => { v = v.trim(); while (v[0] === '{' && matchClose(v, 0, '{', '}') === v.length - 1) v = v.slice(1, -1).trim(); return v; };
   // Circuitikz code as a Circuit block. `whole`: only when every statement is a circuitikz part or wire (with at
   // least one part) and nothing is left over but settings, so a plain TikZ picture stays a picture. Otherwise (a
   // circuitikz environment) what can't be read is kept as code in the block.
-  function circuitBlock(code: string, whole: boolean, czDoc?: { pre: string; si: boolean }) {
+  const czWires = (code: string) => /\bto\s*\[[^\]]*(?<![\w ])\s*short\s*[,\]]/.test(code);
+  function circuitBlock(C: any, code: string, whole: boolean, czDoc?: { pre: string; si: boolean }) {
     if (!TD.cz || !TD.TYPES.cz) return null;
+    // (TikZ's own circuits library has a resistor and a battery too, drawn its own way)
+    if (/\bcircuit (?:ee|logic|declare)\b/.test(blankComments(code))) return null;
     // the environment's own scale: kept as the object's scale with transform shape; any other change of
     // coordinates the block can't draw, so the picture is read some other way
     let envScale = 1, coordsOnly = false;
@@ -4155,10 +4864,11 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       });
       code = (rest.length ? `\\tikzset{${rest.join(', ')}}\n` : '') + u.body;
     }
-    const { items, raw } = TD.cz.parse(code, { pre: czDoc?.pre });
+    const { items, raw } = TD.cz.parse(code, { pre: czDoc?.pre, point: czPoint(C) });
     if (!items.length) return null;
-    // a picture is a circuit only with a circuitikz part in it: wires and text alone are plain TikZ
-    if (whole && (!items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text') || String(raw).split('\n').some((l: string) => l.trim() && !czDrawsNothing(l)))) return null;
+    // a picture is a circuit only with a circuitikz part in it, or a wire only circuitikz draws (to[short, o-o]): lines and
+    // text alone are plain TikZ
+    if (whole && (!(czWires(code) || items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text')) || String(raw).split('\n').some((l: string) => l.trim() && !czDrawsNothing(l)))) return null;
     if (czDoc?.si) czSiLabels(items, TD.cz.splitTop);
     const q = { ...TD.TYPES.cz.create({ x: 0, y: 0 }, {}), items, raw, x: 0, y: 0, id: uid8() };
     if (u && u.at) { q.x = u.at[0] * TD.PX_PER_CM; q.y = -u.at[1] * TD.PX_PER_CM; }
@@ -4189,8 +4899,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const end = s.lastIndexOf(`\\end{${bm[1]}}`);
     const own = ownScale(list);
     if (end < e || !own || own.k !== 1) return null;
-    const P = TD.cz.parse(o, { pre: czDoc.pre });
-    if (!P.items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text')) return null;
+    czFunctions(C, list);
+    const P = TD.cz.parse(o, { pre: czDoc.pre, point: czPoint(C) });
+    if (!P.items.length || !(czWires(o) || P.items.some((it: any) => !TD.cz.isWire(it) && it.part !== 'text'))) return null;
     if (czDoc.si) czSiLabels(P.items, TD.cz.splitTop);
     // what the block read is left out of what the picture reads (as spaces), but for the pieces of a path it kept
     const blank = (t: string) => [...P.spans].reverse().reduce((r: string, [a, b, k]: any[]) => {
@@ -4228,10 +4939,27 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     return { k, shape, opts: k === 1 ? opts : opts.filter((o, i) => i !== scaleAt && !/^transform shape\b/.test(o.trim())) };
   }
   // A picture of automata states (\node[state] …) and the transitions between them, and nothing else: an Automaton block
-  function automataBlock(pic: string) {
+  // a picture for a block that keeps its code (automata, graph, network), with what the document says outside it among
+  // its options; rough when that is more than its options can say (a style of its own for a state, every node …), which
+  // the shapes can
+  function withOutside(C: any, u: { at: number[] | null, opts: string[], body: string }, reads: RegExp) {
+    const said = u.opts.join(', ') + '\n' + blankComments(u.body), lib = new Map(Object.values(LIB_STYLES).flat()), more: string[] = [];
+    let rough = false;
+    for (const [k, v] of C.styles || []) {
+      if (typeof k !== 'string' || !String(v).trim() || k === 'every picture') continue;
+      if (k[0] === '\u0000') { if (k.startsWith(SETTING) && k !== SETTING + '\u0000opts') more.push(`${k.slice(SETTING.length)}=${v}`); else if (k === NODE_KEYS0) rough = true; continue; }
+      if (lib.get(k) === v) continue;
+      if (reads.test(k)) { more.push(`${k}/.style={${v}}`); continue; }
+      const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
+      if (/^every /.test(k) || new RegExp(`[\\[,{]\\s*${esc}\\s*(?:[\\],}=]|$)`).test(said)) rough = true;
+    }
+    const set = splitTop(outsideOpts(C), ',').map((x: string) => x.trim()).filter(Boolean);
+    return { ...u, opts: [...set, ...more, ...u.opts], rough };
+  }
+  function automataBlock(C: any, pic: string) {
     if (!TD.fsm || !TD.TYPES.automata || !/\bstate\b/.test(pic)) return null;
-    const u = /^\s*\\begin\{tikzpicture\}/.test(pic) ? unscope(pic) : { at: null, opts: [], body: pic };
-    if (!u) return null;
+    const u0 = /^\s*\\begin\{tikzpicture\}/.test(pic) ? unscope(pic) : { at: null, opts: [], body: pic }, u = u0 && withOutside(C, u0, /^every state$/);
+    if (!u || u.rough) return null;
     const own = ownScale(u.opts);
     if (!own || (own.k !== 1 && !own.shape)) return null; // positions scaled, nodes not: drawn as separate objects
     u.opts = own.opts;
@@ -4239,7 +4967,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const lines = u.body.replace(/^\s*\n/, '').replace(/\s+$/, '').split('\n'), ind = least(lines.filter((l) => l.trim()).map((l) => (/^[ \t]*/.exec(l))![0].length));
     const src = `\\begin{tikzpicture}${u.opts.length ? `[${u.opts.join(', ')}]` : ''}\n${lines.map((l) => (l.trim() ? '  ' + l.slice(isFinite(ind) ? ind : 0) : '')).join('\n')}\n\\end{tikzpicture}`;
     const M = TD.fsm.parse(src);
-    if (!M.states.length || M.warnings.length || [...M.pre, ...M.post].some((x: string) => !/^\\tikzset\b/.test(x))) return null;
+    if (!M.states.length || M.warnings.length || TD.fsm.unread(src).length || [...M.pre, ...M.post].some((x: string) => !/^\\tikzset\b/.test(x))) return null;
     if (!M.states.every((st: any) => st.o.some((o: string) => /^state\b/.test(o)))) return null;
     const q: any = { ...TD.TYPES.automata.create({ x: 0, y: 0 }), src, id: uid8() };
     // the picture's origin stays at the canvas origin (or where its shift puts it), as for pictures imported as shapes
@@ -4248,10 +4976,11 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     if (own.k !== 1) { const at = u.at || [0, 0]; rescaled(q, { k: own.k, px: at[0] * TD.PX_PER_CM, py: -at[1] * TD.PX_PER_CM }); }
     return q;
   }
-  // a picture that is one TikZ \graph: a Graph block
-  function graphBlock(pic: string) {
+  // a picture that is one TikZ \graph: a Graph block. rough when the block leaves out part of what the picture or its
+  // document says
+  function graphBlock(C: any, pic: string): { q: any, rough: boolean } | null {
     if (!TD.graph || !TD.TYPES.graph || !/\\graph\b/.test(pic) || !/^\s*\\begin\{tikzpicture\}/.test(pic)) return null;
-    const u = unscope(pic);
+    const u0 = unscope(pic), u = u0 && withOutside(C, u0, /^$/);
     if (!u) return null;
     const own = ownScale(u.opts);
     if (!own || (own.k !== 1 && !own.shape)) return null; // positions scaled, nodes not: drawn as separate objects
@@ -4265,13 +4994,13 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     q.x = at[0] * TD.PX_PER_CM + b.x; q.y = -at[1] * TD.PX_PER_CM + b.y;
     // the picture's scale is about its origin
     if (own.k !== 1) rescaled(q, { k: own.k, px: at[0] * TD.PX_PER_CM, py: -at[1] * TD.PX_PER_CM });
-    return q;
+    return { q, rough: u.rough || TD.graph.unread(src).length > 0 };
   }
   // a picture of tikz-network commands (\Vertex, \Edge, \Vertices …) and nothing else: a Network block. Data files
   // its \Vertices and \Edges name aren't read here: the block asks for them (its editor's Data files)
-  function networkBlock(pic: string) {
+  function networkBlock(C: any, pic: string) {
     if (!TD.network || !TD.TYPES.network || !/\\(?:Vertex|Vertices)\b/.test(pic) || !/^\s*\\begin\{tikzpicture\}/.test(pic)) return null;
-    const u = unscope(pic);
+    const u0 = unscope(pic), u = u0 && withOutside(C, u0, /^$/);
     if (!u) return null;
     const own = ownScale(u.opts);
     if (!own || (own.k !== 1 && !own.shape)) return null; // positions scaled, nodes not: drawn as separate objects
@@ -4332,10 +5061,10 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
   // it could not draw left out. `named`: name → { x, y, w, h, kind } boxes (canvas px) the code may use. The reader's
   // state is kept for the import that may be under way (a block laid out while a picture is read).
   function drawWith(code: string, named: Record<string, any>, preamble?: string) {
-    const keep = { STY, MAC, styUsed, styOff, styleBudget, gtTip };
+    const keep = { STY, MAC, styUsed, styOff, styleBudget, gtTip, gtPlain };
     const C: any = makeCtx();
     try {
-      STY = C.styles; styUsed = null; styOff = false; gtTip = null;
+      STY = C.styles; styUsed = null; styOff = false; gtTip = null; gtPlain = plainGt(C);
       Object.assign(C, { scopes: [], stmts: [], struct: [], kinds: {}, approx: null, kept: null, unresolved: new Set(), picIssue: null, base: [], chains: {}, boxes: {}, geo: {}, picFeat: [], tkz: null, tkzClips: [] });
       for (const [nm, g] of Object.entries<any>(named || {})) {
         C.names[nm] = { x: g.x, y: g.y };
@@ -4350,7 +5079,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
       const issues = [...new Set([...C.warnings, ...read.filter((x: any) => x.type === 'tikz' && x.kind !== 'defs').flatMap((x: any) => x.issues || [])])];
       return { shapes, issues };
     } catch (e: any) { return { shapes: [], issues: [String(e?.message || e)] }; }
-    finally { ({ STY, MAC, styUsed, styOff, styleBudget, gtTip } = keep); }
+    finally { ({ STY, MAC, styUsed, styOff, styleBudget, gtTip, gtPlain } = keep); }
   }
   TD.importInternals = { parseOpts, arrowSpec, len, tokenizePath, preview, blankComments, drawWith };
   // a TikZ colour (red, blue!20, red!30!black) → '#rrggbb', or null / undefined (none / unknown)

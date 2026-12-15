@@ -1,0 +1,6 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{matrix}
+\begin{tikzpicture}
+\matrix[matrix of math nodes, column sep = {1.5cm,between origins}, row sep = 1cm]{ &|(1)|1\\ |(a)|aaaaa &&|(b)|bbbbbbbbbbbb\\ &|(c)|ccc&&|(d)|ddddd\\ |(e)| e&&|(f)|f\\ &|(o)|o\\}; \draw (1) -- (a) -- (c) -- (e) -- (o) -- (f) -- (d) -- (b) -- (1);
+\end{tikzpicture}

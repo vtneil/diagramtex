@@ -2,7 +2,7 @@ import { runtime as TD } from '../runtime';
 import { parseMacros } from '../core/doc-macros';
 import { layoutCache, srcKey } from './layout-cache';
 import { num3 } from '../core/format';
-import { groupEnd as close, skipSpace as skip } from '../core/tex-scan';
+import { groupEnd as close, skipSpace as skip, tightLead } from '../core/tex-scan';
 // Timing diagrams written with the tikz-timing package. The source is the object: a tikztimingtable whose
 // rows are "name & characters \\" and whose \extracode holds annotations (arrows between edges, marker
 // lines, grids). It is drawn here at the package's own sizes, measured against pdflatex: one period is
@@ -1257,7 +1257,7 @@ TD.TYPES.timing = {
     if (/\bpattern\s*=/.test(s.src)) X.libs.add('patterns');
     const b = layout(s).bb;
     const col = s.color && TD.parseColor(s.color).hex !== '#000000' ? X.col(s.color) : null;
-    return `\\node${col ? ` [color=${col}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node${col ? ` [color=${col}]` : ''} at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 

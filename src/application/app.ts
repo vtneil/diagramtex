@@ -52,6 +52,7 @@ import BinDialog, { type BinDialogModel } from '../ui/BinDialog.svelte';
 import RecoveryDialog, { type RecoveryDialogModel } from '../ui/RecoveryDialog.svelte';
 import TikzExport, { type TikzExportModel } from '../ui/TikzExport.svelte';
 import TikzFigure, { type TikzFigureModel } from '../ui/TikzFigure.svelte';
+import { onStep, stepCount, tidySteps } from '../domain/steps';
 import { FIGURE_DEFAULTS, figureTex, sizedPicture, labelFor as figureLabelFor, type FigureOpts } from '../domain/tikz-figure';
 import ToolPanel, { type ToolPanelModel, type ToolSection, type ToolSymbol, type ToolTileSpec } from '../ui/ToolPanel.svelte';
 import ExportPanel, { type ExportPanelModel, type ExportRow, type ExportAction } from '../ui/ExportPanel.svelte';
@@ -175,6 +176,46 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   });
 
   const state: EditorState = createEditorState(makeDoc);
+  // The steps of a Beamer slide the drawing builds up over (s.steps, src/domain/steps.ts): all at once (state.step
+  // null), or the one the view toolbar shows, where a shape on other steps is as good as hidden. Page mode and the
+  // Document view have none. A way of looking, not part of the file: each file and diagram opens on every step.
+  const stepsHere = () => (state.mode === 'diagram' || state.mode === 'board' ? stepCount(shapes()) : 1);
+  const offStep = (s: any) => state.step != null && !onStep(s.steps, state.step);
+  const unseen = (s: any) => !!s.hidden || offStep(s);
+  function showStep(n: number | null) {
+    const count = stepsHere();
+    state.step = n == null || count < 2 ? null : Math.max(1, Math.min(count, n));
+    pruneSel(); render(); renderProps();
+  }
+  function syncStepBar() {
+    const count = stepsHere();
+    if (state.step != null && (count < 2 || state.step > count)) state.step = count < 2 ? null : count;
+    $('#stepBar').hidden = $('#stepSep').hidden = count < 2;
+    $('#stepVal').textContent = state.step == null ? uiText('step.all', 'All') : uiText('step.of', '{n} of {count}', { n: state.step, count });
+    $('#stepPrev').disabled = state.step === 1; $('#stepNext').disabled = state.step === count;
+  }
+  /** The selection shows on these steps ('' for every step), as one undo step. */
+  function setSteps(spec: string) {
+    const list = selected();
+    if (!list.length) return;
+    begin();
+    for (const s of list) if (spec) s.steps = spec; else delete s.steps;
+    commit(); render(); renderProps();
+    if (spec && state.step != null && !onStep(spec, state.step)) showHint(uiText('hint.steps.off', 'Shows on steps {steps}', { steps: spec }), 1800, 'info');
+  }
+  async function askSteps() {
+    if (!state.sel.size) { showHint(uiText('hint.steps.select', 'Select what to show step by step'), 1800, 'warn'); return; }
+    let value = [...new Set(selected().map((s: any) => s.steps || ''))].length === 1 ? (selected()[0] as any).steps || '' : '';
+    for (;;) {
+      const v = await TD.prompt(uiText('step.title', 'Slide Steps'), value, { ok: uiText('ui.save', 'Save'), placeholder: uiText('step.every', 'Every step'),
+        message: uiText('step.help', 'For a Beamer slide · 2-: from step 2 on · 3: on step 3 only · 1-2, 4: on those') });
+      if (v == null) return;
+      const spec = tidySteps(v);
+      if (spec != null) { setSteps(spec); return; }
+      showHint(uiText('hint.steps.bad', 'Write steps as 2-, 3 or 1-2, 4'), 2400, 'error');
+      value = String(v);
+    }
+  }
   let drag: any = null;       // active pointer interaction
   let polyDraft: any = null;  // id of polyline being drawn
   let lineDraft: any = null;  // a line started with a click (no drag): it follows the pointer until the second click
@@ -252,24 +293,41 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (m.added.length) state.doc.page.macros = m.text;
     if (m.kept.length) showHint(uiText('hint.macros.kept', 'Kept this file’s own {names}', { names: m.kept.join(', ') }), 4000, 'info');
   }
-  async function editMacros() {
-    const describe = (v: string) => {
-      const p = parseMacros(v), n = p.statements.length;
-      const why: Record<string, string> = {
-        optional: uiText('macros.why.optional', 'optional argument always takes its default'),
-        delimited: uiText('macros.why.delimited', 'delimited arguments: not read by formulas'),
-        at: uiText('macros.why.at', 'names with @: not read by formulas, still exported'),
-        unreadable: uiText('macros.why.unreadable', 'this definition couldn’t be read'),
-      };
-      const esc = escapeHtml;
-      const head = n === 1 ? uiText('macros.count.one', '1 macro') : uiText('macros.count.many', '{n} macros', { n });
-      return `<p>${esc(head)}</p>` + p.problems.map((q) => `<p><code>${esc(q.name)}</code>: ${esc(why[q.reason])}</p>`).join('');
+  // what a macro dialog says under its field: how many are read, and what can't be used
+  const describeMacros = (v: string) => {
+    const p = parseMacros(v), n = p.statements.length;
+    const why: Record<string, string> = {
+      optional: uiText('macros.why.optional', 'optional argument always takes its default'),
+      delimited: uiText('macros.why.delimited', 'delimited arguments: not read by formulas'),
+      at: uiText('macros.why.at', 'names with @: not read by formulas, still exported'),
+      unreadable: uiText('macros.why.unreadable', 'this definition couldn’t be read'),
     };
-    const v = await TD.prompt(uiText('macros.title', 'Macros'), TD.docMacros(), {
-      multiline: true, ok: uiText('ui.save', 'Save'), placeholder: '\\newcommand{\\R}{\\mathbb{R}}', preview: describe, notes: true,
-      message: uiText('macros.help', 'This file’s commands (\\newcommand, \\DeclareMathOperator, \\def) · Used in formulas and every export'),
-    });
+    const esc = escapeHtml;
+    const head = n === 1 ? uiText('macros.count.one', '1 macro') : uiText('macros.count.many', '{n} macros', { n });
+    return `<p>${esc(head)}</p>` + p.problems.map((q) => `<p><code>${esc(q.name)}</code>: ${esc(why[q.reason])}</p>`).join('');
+  };
+  const askMacros = (title: string, value: string, message: string, fill?: { label: string; with: (v: string) => string }) => TD.prompt(title, value, {
+    multiline: true, ok: uiText('ui.save', 'Save'), placeholder: '\\newcommand{\\R}{\\mathbb{R}}', preview: describeMacros, notes: true, message, fill,
+  });
+  // The user's own macros, kept on this device and apart from every file. A file gets a copy when asked to (Add My
+  // Macros), so a shared file and its exports still hold everything they use.
+  const LS_MACROS = 'diagramtex.macros';
+  const myMacros = () => String(store.get<string>(LS_MACROS, '') || '').trim();
+  async function editMacros() {
+    const v = await askMacros(uiText('macros.title', 'Macros'), TD.docMacros(), uiText('macros.help', 'This file’s commands (\\newcommand, \\DeclareMathOperator, \\def) · Used in formulas and every export'),
+      myMacros() ? { label: uiText('macros.addMine', 'Add My Macros'), with: (t) => mergeMacros(t, myMacros()).text } : undefined);
     if (v != null) setMacros(String(v));
+  }
+  async function editMyMacros() {
+    const v = await askMacros(uiText('macros.mine', 'My Macros'), myMacros(), uiText('macros.mine.help', 'Yours on this device, for any file · A file uses them once they are added to it'),
+      TD.docMacros().trim() ? { label: uiText('macros.addFile', 'Add This File’s'), with: (t) => mergeMacros(t, TD.docMacros()).text } : undefined);
+    if (v != null) store.set(LS_MACROS, String(v).trim());
+  }
+  /** Copies the user's own macros into the file, as one undo step; a command it defines already keeps its definition. */
+  function addMyMacros() {
+    const m = mergeMacros(TD.docMacros(), myMacros());
+    if (m.added.length) setMacros(m.text);
+    showHint(m.added.length ? uiText('hint.macros.added', 'Added {names}', { names: m.added.join(', ') }) : m.kept.length ? uiText('hint.macros.kept', 'Kept this file’s own {names}', { names: m.kept.join(', ') }) : uiText('hint.macros.have', 'This file already has them'), 3000, m.added.length ? 'ok' : 'info');
   }
   const styleOwners = () => (state.doc.kind === 'page' ? [state.doc.sheet] : state.doc.blocks.filter((b: any) => b.type === 'diagram'));
   function syncNamed() { syncStyles(styleOwners(), namedStyles()); }
@@ -676,7 +734,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     syncNamed();
     const fit = !(d.view && d.view.zoom > 0);
     if (!fit) state.view = d.view;
-    state.sel.clear(); takeHistory();
+    state.sel.clear(); state.step = null; takeHistory();
     autosave.markSynced();
     $('#docName').value = state.doc.name;
     renderDocList();
@@ -694,7 +752,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     finishEdit(); finishPoly(); commit();
     keepHistory();
     state.doc.active = i;
-    state.sel.clear(); takeHistory();
+    state.sel.clear(); state.step = null; takeHistory();
     render(); renderProps(); updateTopbar(); scheduleSave();
     if (state.mode === 'document' && scrollTo) TD.docview?.scrollToDiagram(i);
   }
@@ -720,7 +778,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const documentScroll = new Map<string, { top: number; left: number }>();
   let documentViewId: string | null = null;
   function applyMode(m: any, fit: any) {
-    magnifier.hide(); smartLines = [];
+    magnifier.hide(); smartLines = []; state.step = null;
     const docView = $('#docview');
     if (state.mode === 'document' && documentViewId) documentScroll.set(documentViewId, { top: docView.scrollTop, left: docView.scrollLeft });
     state.mode = m;
@@ -1584,6 +1642,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       field('nodeName', uiText('native.name', 'Node name'), s.tex?.nm?.[0] || ''),
       ...(s.type !== 'text' ? [field('nodeText', uiText('native.text', 'Node text'))] : []),
       field('nodeLabel', uiText('native.label', 'Node label')), place('nodeLabelPosition', uiText('native.labelPosition', 'Label position')),
+      field('nodeLabelDistance', uiText('native.labelDistance', 'Label distance'), 6, true),
       field('nodePin', uiText('native.pin', 'Pin')), place('nodePinPosition', uiText('native.pinPosition', 'Pin position')),
       field('nodePinDistance', uiText('native.pinDistance', 'Pin distance'), 24, true),
     ], 'sec native-node')];
@@ -1605,9 +1664,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (invalid) { t.title = uiText('native.invalidName', 'Use a unique name: a letter first, then letters, digits, _ or -'); return true; }
       t.removeAttribute('title');
     }
-    if (key === 'nodePinDistance' && (!t.value.trim() || !Number.isFinite(+t.value) || +t.value < 0)) return true;
+    const far = key === 'nodePinDistance' || key === 'nodeLabelDistance';
+    if (far && (!t.value.trim() || !Number.isFinite(+t.value) || +t.value < 0)) return true;
     begin();
-    if (key) { const value = key === 'nodePinDistance' ? +t.value : key === 'nodeName' ? t.value.trim() : t.value; if (value === '') delete s[key]; else s[key] = value; }
+    if (key) { const value = far ? +t.value : key === 'nodeName' ? t.value.trim() : t.value; if (value === '') delete s[key]; else s[key] = value; }
     else if (t.dataset.nativeLink) { const link = t.dataset.nativeLink; if (!t.value) delete s[link]; else { const [u,v] = TD.nodeFeatures.anchorUV(link === 'link1' ? 'east' : 'west'); s[link] = { id:t.value,u,v }; } }
     else if (t.value !== 'custom' && s[t.dataset.nativeAnchor]) { const [u,v] = TD.nodeFeatures.anchorUV(t.value,byId(s[t.dataset.nativeAnchor].id)?.type); Object.assign(s[t.dataset.nativeAnchor],{u,v}); }
     render();
@@ -1685,7 +1745,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const thr = 8 / state.view.zoom;
     let best = null, bd = thr;
     for (const s of shapes()) {
-      if (s.hidden || (exclude && exclude.has(s.id))) continue;
+      if (unseen(s) || (exclude && exclude.has(s.id))) continue;
       for (const a of TYPES[s.type].anchors(s)) {
         const d = dist(a, p);
         if (d < bd) { bd = d; best = a; }
@@ -1695,7 +1755,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (best) return { x: best.x, y: best.y, anchor: true };
     const excluded = [...(exclude || [])].join(',');
     if (!pointSnapCache || pointSnapCache.owner !== home() || pointSnapCache.list !== shapes() || pointSnapCache.excluded !== excluded) {
-      const others = shapes().filter(s => !s.hidden && !exclude?.has(s.id)).map(snapBox);
+      const others = shapes().filter(s => !unseen(s) && !exclude?.has(s.id)).map(snapBox);
       pointSnapCache = { owner:home(), list:shapes(), excluded, others, index:createSnapIndex(others) };
     }
     const match = snapTranslation({ x: p.x, y: p.y, w: 0, h: 0 }, 0, 0, pointSnapCache.others, activeGuides(), thr, false, pointSnapCache.index);
@@ -1750,7 +1810,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const tol = 6 / state.view.zoom, L = shapes();
     for (let i = L.length - 1; i >= 0; i--) {
       const t = L[i];
-      if (t.hidden || t.id === self) continue;
+      if (unseen(t) || t.id === self) continue;
       const C = linkFrame(t);
       if (!C) continue;
       if (q && q.anchor && TYPES[t.type].anchors(t).some((a: any) => dist(a, q) < 1e-6)) { const uv = toUV(C, q); if (uv) return { id: t.id, ...uv }; }
@@ -1809,11 +1869,15 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (!s.pos) continue;
       const r = (named.get(s.pos.of) || []).find((q: any) => q !== s);
       if (!r) continue;
-      const pr = s._pr;
-      s._pr = { x: r.x, y: r.y };
-      const ox = s.x - r.x - s.pos.off[0], oy = s.y - r.y - s.pos.off[1];
+      // (a shape whose middle isn't its node's: how it lay when first seen here; resized, it lets go, as its border moved)
+      const pr = s._pr, ref = TD.placeRef(r), bb = ref ? null : TD.bbox(r), at = ref || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+      const size = r.type === 'text' || r.type === 'coord' ? '' : [r.w, r.h, r.rx, r.ry, r.angle, r.width].join();
+      const off = ref ? s.pos.off : pr ? pr.off : [s.x - at.x, s.y - at.y];
+      s._pr = { ...at, size, off };
+      const ox = s.x - at.x - off[0], oy = s.y - at.y - off[1], moved = !!pr && (Math.abs(pr.x - at.x) > 1e-9 || Math.abs(pr.y - at.y) > 1e-9);
+      if (pr && pr.size !== size) { delete s.pos; continue; }
       if (Math.abs(ox) < 1e-6 && Math.abs(oy) < 1e-6) continue;
-      if (pr && (Math.abs(pr.x - r.x) > 1e-9 || Math.abs(pr.y - r.y) > 1e-9)) TD.translate(s, -ox, -oy);
+      if (moved) TD.translate(s, -ox, -oy);
       else delete s.pos;
     }
   }
@@ -2031,6 +2095,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       }
     }
     syncLinks();
+    syncStepBar();
     if (drag && drag.fast) fastLinks(drag);
     applyView(false);
     // The drawing does not depend on the view (hit outlines take their width from --hitw), so a shape's
@@ -2118,7 +2183,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const CULL = 400;
   let paintedBox: any = null;
   function paint() {
-    const all = shapes().filter((s: any) => !s.hidden), ctx = { zoom: 1, hit: 14, scene: all };
+    const all = shapes().filter((s: any) => !unseen(s)), ctx = { zoom: 1, hit: 14, scene: all };
     let list, defs: any, box = null;
     if (all.length > CULL) {
       const r = stageSize(), v = state.view, w = r.w / v.zoom, h = r.h / v.zoom;
@@ -2242,7 +2307,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       out.push(`<circle class="snap-ind" cx="${snapHint.x}" cy="${snapHint.y}" r="${r}"/>`);
     }
     if (layerHover) {
-      const hs = layerHover.map(byId).filter((q: any) => q && !q.hidden);
+      const hs = layerHover.map(byId).filter((q: any) => q && !unseen(q));
       if (hs.length) { const b = unionBox(hs); out.push(`<rect class="layer-hover" x="${b.x - 4 / z}" y="${b.y - 4 / z}" width="${b.w + 8 / z}" height="${b.h + 8 / z}"/>`); }
     }
     overlay.innerHTML = out.join('');
@@ -2311,7 +2376,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     document.querySelectorAll('#tools button[data-tool]').forEach((b) => b.classList.toggle('active', (b as HTMLElement).dataset.tool === t));
     document.querySelectorAll('#tools button[data-fly]').forEach((b) => b.classList.toggle('active', flyOf(t) === (b as HTMLElement).dataset.fly));
   }
-  const canBucketFill = (s: any) => !s.hidden && !s.locked && s.type !== 'ball' && s.type !== 'dot' && TD.canCombine(s);
+  const canBucketFill = (s: any) => !unseen(s) && !s.locked && s.type !== 'ball' && s.type !== 'dot' && TD.canCombine(s);
   // the bucket's own colour (remembered with the preferences): not Default style's fill, which every new shape takes
   let bucketFill: any = '#cfe2f3';
   function fillShapes(list: any[], clear = false) {
@@ -3061,7 +3126,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     }
     // a double-click inside a box drawn without a fill (only its outline is hit): label it, as on its outline
     if (dbl && state.tool === 'select') {
-      const box = [...shapes()].reverse().find((s: any) => BOXED.has(s.type) && (s.type !== 'poly' || s.closed) && !s.hidden && !s.locked && TD.containsClosedShape(s, p));
+      const box = [...shapes()].reverse().find((s: any) => BOXED.has(s.type) && (s.type !== 'poly' || s.closed) && !unseen(s) && !s.locked && TD.containsClosedShape(s, p));
       if (box) { state.sel = new Set([box.id]); labelInside(box); return; }
     }
     if (!e.shiftKey) state.sel.clear();
@@ -3129,7 +3194,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
             // other shapes' anchors in a grid of thr-sized cells, made once per drag (and again after a zoom)
             if (!drag.snapIdx || drag.snapIdx.thr !== thr) {
               const cells = new Map();
-              for (const sh of shapes()) if (!sh.hidden && !state.sel.has(sh.id)) for (const t of TYPES[sh.type].anchors(sh)) {
+              for (const sh of shapes()) if (!unseen(sh) && !state.sel.has(sh.id)) for (const t of TYPES[sh.type].anchors(sh)) {
                 const k = Math.floor(t.x / thr) + ',' + Math.floor(t.y / thr);
                 (cells.get(k) || cells.set(k, []).get(k)).push(t);
               }
@@ -3156,7 +3221,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
             const g = TD.GRID, rx = drag.ref.x + dx, ry = drag.ref.y + dy;
             const snapped = snapGrid() ? snapCanvasGrid({ x: rx, y: ry }, g, gridStyle(), state.gridAxes) : {x:rx,y:ry};
             if (!snapObjects()) { dx=snapped.x-drag.ref.x; dy=snapped.y-drag.ref.y; snapHint=null; } else {
-              if (!drag.smart) drag.smart = { box: unionBox([...drag.orig.values()]), others: shapes().filter(s => !s.hidden && !state.sel.has(s.id) && !CONNECT.has(s.type)).map(s => TD.nodeFeatures?.bodyBox(s) || TD.bbox(s)) };
+              if (!drag.smart) drag.smart = { box: unionBox([...drag.orig.values()]), others: shapes().filter(s => !unseen(s) && !state.sel.has(s.id) && !CONNECT.has(s.type)).map(s => TD.nodeFeatures?.bodyBox(s) || TD.bbox(s)) };
               if (!drag.smart.index) drag.smart.index = createSnapIndex(drag.smart.others);
               const match = snapTranslation(drag.smart.box, dx, dy, drag.smart.others, activeGuides(), thr, !e.shiftKey, drag.smart.index);
               dx = match.snappedX ? match.dx : snapped.x - drag.ref.x;
@@ -3745,10 +3810,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const symParams = (s: any) => (s.type === 'sym' && TD.SYMS[s.kind] && TD.SYMS[s.kind].params) || null;
   const hasTips = (s: any) => TD.LINEISH.has(s.type) && !(s.type === 'poly' && s.closed);
   const hasKey = (s: any, k: any) => (!TIP_KEYS.includes(k) || hasTips(s)) && ((s.type === 'line' && (k === 'route' || (k === 'dir' && TD.routeOf(s) !== 'straight'))) || s[k] !== undefined || (k === 'shaft' && CLOSED_SHAFT.has(s.type)) || (TD.LINEISH.has(s.type) && (k in TD.LINE_EXTRA || (k === 'bpTip' && s.type === 'poly'))) || (s.type === 'text' && (k === 'boxed' || k === 'align' || k === 'valign')) || (TD.SHADOW_KEYS.includes(k) && TD.canShadow(s)) || (s.type === 'image' && k in TD.IMAGE_FRAME) || (k === 'angle' && (TD.ROT_TYPES.has(s.type) || s.type === 'arc')) ||
-    (s.type === 'sym' && (SYM_XF.has(k) || !!(symParams(s) && k in symParams(s)))) || (TD.LINEISH.has(s.type) && k in TICK_KEYS && keyVal(s, 'shaft') === 'ticks'));
+    (s.type === 'sym' && (SYM_XF.has(k) || !!(symParams(s) && k in symParams(s)))) || (TD.LINEISH.has(s.type) && k in TICK_KEYS && keyVal(s, 'shaft') === 'ticks') || (k === 'radius' && s.type === 'poly' && !s.smooth && s.pts.length > 2));
   // text with no alignment set: centred lines, or left in a wrapping box
   // what a shape without the key shows: a shadow's and an image frame's defaults (src/domain/shadow.ts, symbols.ts)
-  const keyVal = (s: any, k: any) => keyVal0(s, k) ?? (k === 'shadowOffset' ? TD.SHADOW.offset : k === 'shadowOpacity' ? TD.SHADOW.opacity : k === 'shadow' ? false : s.type === 'image' && k in TD.IMAGE_FRAME ? TD.IMAGE_FRAME[k] : undefined);
+  const keyVal = (s: any, k: any) => keyVal0(s, k) ?? (k === 'shadowOffset' ? TD.SHADOW.offset : k === 'shadowOpacity' ? TD.SHADOW.opacity : k === 'shadow' ? false : s.type === 'image' && k in TD.IMAGE_FRAME ? TD.IMAGE_FRAME[k] : k === 'radius' && s.type === 'poly' ? 0 : undefined);
   const keyVal0 = (s: any, k: any) => (s.type === 'line' && k === 'route' ? TD.routeOf(s) : s.type === 'line' && k === 'dir' ? TD.routeDir(s) : undefined) ?? s[k] ?? (k === 'hatchWidth' && symParams(s)?.hatchWidth != null ? s.width ?? 1 : undefined) ?? (k === 'align' && s.type === 'text' ? (s.tw > 0 ? 'left' : 'center') : k === 'valign' && s.type === 'text' ? (TD.isParaText(s) ? 'top' : 'middle') : undefined) ?? TD.LINE_EXTRA[k] ?? (k === 'bpTip' ? 'none' : SYM_XF.has(k) ? 0 : symParams(s) && k in symParams(s) ? symParams(s)[k] : k in TICK_KEYS && TD.LINEISH.has(s.type) ? TICK_KEYS[k] : undefined);
   function dashPreview(v: any, w: any) {
     const da = TD.dashArray(v, w);
@@ -3870,6 +3935,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     ] }], 'sec'));
     after.push(...nativeNodeSections(sel));
     after.push(...componentSections(sel));
+    if (stepsHere() > 1) {
+      const same = new Set(sel.map((s: any) => s.steps || '')).size === 1;
+      after.push({ class: 'sec', rows: [row(uiText('step.row', 'Slide steps'), { kind: 'input', value: same ? (sel[0] as any).steps || '' : '', attrs: { type: 'text', 'data-steps': '', autocomplete: 'off', spellcheck: 'false',
+        placeholder: same ? uiText('step.every', 'Every step') : uiText('prop.mixed', 'Mixed'), title: uiText('step.row.title', '2-: from step 2 on · 3: on step 3 only · 1-2, 4: on those') } })] });
+    }
     const buttons = [
       ...(canGroup() ? [{ text: caption(captions["ui.group"]), attrs: { 'data-act': 'group', title: 'Ctrl+G' } }] : []),
       ...(sel.length > 1 && !sel.some(q => q.cpart) ? [{ text: uiText('comp.make', 'Make Component'), attrs: { 'data-act': 'comp:make', title: uiText('comp.make.title', 'Make a reusable part with linked copies') } }] : []),
@@ -4047,7 +4117,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // Numeric sizes preview on each keystroke, with a single committed edit on change.
   propsEl.addEventListener('input', (e: any) => {
     const t = e.target;
-    if (t.dataset.objectScale != null) return;
+    if (t.dataset.objectScale != null || t.dataset.steps != null) return;
     if (applyNativeField(t, false)) return;
     const pn = panelOf(t);
     // the panel follows each keystroke: other fields show what this one changed (the Svelte view preserves the active field)
@@ -4064,12 +4134,19 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (v === '+') void newNamedStyle(); else if (v !== '*') applyNamed(v);
       renderProps(); return;
     }
+    if (t.dataset.steps != null) {
+      const spec = tidySteps(t.value);
+      if (spec == null) { showHint(uiText('hint.steps.bad', 'Write steps as 2-, 3 or 1-2, 4'), 2400, 'error'); renderProps(); return; }
+      setSteps(spec); return;
+    }
     if (t.dataset.objectScale != null) {
       const value = Number(t.value);
       if (!Number.isFinite(value) || value <= 0) { renderProps(); return; }
       begin();
       for (const s of selected()) if (canScale(s)) {
+        const pivot = TD.TYPES[s.type].pivot && TD.bbox(s); // (a plot is scaled about its box: what is drawn round it stays centred too)
         if (value === 1) delete s.objectScale; else s.objectScale = value;
+        if (pivot) { const b = TD.bbox(s); TD.translate(s, pivot.x + pivot.w / 2 - b.x - b.w / 2, pivot.y + pivot.h / 2 - b.y - b.h / 2); }
       }
       render(); commit(); renderProps(); return;
     }
@@ -4387,6 +4464,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     // on the canvas, cells from a spreadsheet (or a Markdown table) become a Table block, and so does a dropped .csv, .tsv or .xlsx
     if (state.mode !== 'document') {
       const sheet = files.find(TABLE_FILE);
+      // a data file dropped on a 2D plot is plotted there
+      const on = sheet && !pics.length && at ? plotUnder(at) : null;
+      if (sheet && on) return plotFile(on.id, sheet, place);
       if (sheet && !pics.length) {
         try { const r = await TD.table.importFile(sheet); if (stillAt(place)) placeTable(r.table, at, uiText('hint.insertedTable', 'Inserted {name} as a table', { name: sheet.name })); } catch (err: any) { showHint(uiText('hint.couldntRead', "Couldn't read {name}: {error}", { name: sheet.name, error: err.message || err }), 2600, 'error'); }
         return;
@@ -4400,6 +4480,31 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (t) return takeText(text, at, docAt, place);
     if (texts.length) { try { return takeText(await texts[0].text(), at, docAt, place); } catch (err: any) { showHint(uiText('hint.couldntReadFile', "Couldn't read {name}", { name: texts[0].name }), 2000, 'error'); return; } }
     if (files.length) showHint(uiText('hint.cantUse', "Can’t use {name}: drop a PNG, JPEG, SVG, GIF, WebP or .tex", { name: files[0].name }), 2600, 'error');
+  }
+  /** the 2D plot under a point, the topmost one */
+  function plotUnder(at: { x: number; y: number }) {
+    return [...shapes()].reverse().find((s: any) => { if (s.type !== 'plot' || s.dim === 3 || unseen(s) || s.locked) return false; const b = TD.bbox(s); return at.x >= b.x && at.x <= b.x + b.w && at.y >= b.y && at.y <= b.y + b.h; }) || null;
+  }
+  /** a data file's columns as series of that plot; its panel then says what each column is for */
+  async function plotFile(id: string, file: File, place = placeOf()) {
+    let sheet = null;
+    try { sheet = TD.plotData.readSheet(file.name, await TD.table.readCells(file)); }
+    catch (err: any) { showHint(uiText('hint.couldntOpenFile', "Couldn't open {name}: {error}", { name: file.name, error: err.message }), 2600, 'error'); return; }
+    const s = stillAt(place) && shapes().find((q: any) => q.id === id);
+    if (!s) return;
+    if (!sheet) { showHint(uiText('hint.noNumbers', 'No numbers to plot in {name}', { name: file.name }), 2600, 'error'); return; }
+    begin();
+    const n = TD.plotData.putSheet(s, sheet);
+    state.sel = new Set([s.id]);
+    commit(); render(); renderProps();
+    showHint(n === 1 ? uiText('hint.plottedOne', 'Plotted one series from {name}', { name: file.name }) : uiText('hint.plotted', 'Plotted {n} series from {name}', { n, name: file.name }), 2400, 'ok');
+  }
+  function choosePlotFile(id: string) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.csv,.tsv,.tab,.txt,.dat,.xlsx,.xlsm,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) void plotFile(id, f); };
+    inp.click();
   }
   const TABLE_FILE = (f: File) => /\.(csv|tsv|tab|xlsx|xlsm)$/i.test(f.name);
   /** cells copied from a spreadsheet or the Table workspace (HTML with tab-separated text), or a Markdown table: a table model */
@@ -4607,6 +4712,31 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   function unionBox(list: any) {
     return TD.bboxOf(list.flatMap((s: any) => { const b = TD.bbox(s); return [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y + b.h }]; }), 0);
   }
+  // ---- panels: plots side by side and under each other in one group, which is written as one groupplot
+  // (src/domain/panels.ts). One more is a copy of the plot, a gap away from the last in its row or column.
+  /** The selected plot, or the group of plots selected as a whole; null otherwise. */
+  const panelPlots = () => {
+    const sel = selected(), flat = (s: any) => s.type === 'plot' && s.dim !== 3;
+    return sel.length && sel.every(flat) && (sel.length === 1 || (sel[0].g && sel.every((s: any) => s.g === sel[0].g))) ? sel : null;
+  };
+  function addPanel(way: 'right' | 'below') {
+    const sel = panelPlots();
+    if (!sel) { showHint(uiText('panel.select', 'Select a plot first'), 1600, 'warn'); return; }
+    begin();
+    const g = sel[0].g || (sel[0].g = uid()), set = shapes().filter((s: any) => s.g === g && s.type === 'plot');
+    // (a whole group: the end of its first row, or of its first column)
+    const of = sel.length === 1 ? sel[0] : TD.plotPanels.grid(set)?.cells[0] ?? sel[0], q = clone(of);
+    // the first gap leaves room for what a plot draws outside its frame (labels, numbers, a title), 1 cm at least
+    const B = TD.bbox(of), room = way === 'right' ? B.w - of.w : B.h - of.h, at = TD.plotPanels.next(set, of, way, Math.max(40, Math.ceil((room + 8) / 10) * 10));
+    for (const k of ['tex', 'tkStyle', 'name', 'ex', 'pos']) delete q[k];
+    Object.assign(q, { id: uid(), g }, at);
+    const all = shapes(); let last = 0;
+    all.forEach((s: any, i: number) => { if (s.g === g) last = i; });
+    all.splice(last + 1, 0, q);
+    state.sel = new Set([q.id]);
+    commit(); render(); renderProps();
+    showHint(uiText('panel.added', 'Panel added: the plots of a group export as one groupplot'), 2400, 'ok');
+  }
   const canGroup = () => { const sel = selected(); return sel.length > 1 && !(sel[0].g && sel.every((s: any) => s.g === sel[0].g)); };
   const canUngroup = () => selected().some((s: any) => s.g);
   function groupSel() {
@@ -4728,7 +4858,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const layersEl = $('#layers'), layersWin = $('#layersWin');
   const openGroups = new Set();
   let layersKey = '', layersRaf = 0, layerHover: any = null, layerAnchor: any = null, layerDrag: any = null, layerPressKey: any = null;
-  const pickable = (s: any) => s && !s.hidden && !s.locked;
+  const pickable = (s: any) => s && !unseen(s) && !s.locked;
   function pruneSel() { for (const id of [...state.sel]) if (!pickable(byId(id))) state.sel.delete(id); }
   function autoName(s: any) {
     // a library symbol is named by what it says, else by which symbol it is (all of them are of type Shape)
@@ -4777,11 +4907,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const buttons = (f: any) => ({ eye: { icon: (f.hid ? 'hide' : 'show') as IconName, title: f.hid ? eyeT : eyeF }, lock: { icon: (f.lk ? 'lock' : 'unlock') as IconName, title: f.lk ? lockT : lockF } });
     if (r.g) {
       const f = flags(r.m), open = openGroups.has(r.g);
-      return { key: 'g:' + r.g, g: r.g, name: groupName(r.g), ...f, ...buttons(f), open, count: r.m.length, thumb: iconSvg('folder'), icon: true,
+      return { key: 'g:' + r.g, g: r.g, name: groupName(r.g), ...f, ...buttons(f), open, count: r.m.length, steps: r.m.every((q: any) => q.steps === r.m[0].steps) ? r.m[0].steps || undefined : undefined, thumb: iconSvg('folder'), icon: true,
         fold: { icon: 'disclosure' as IconName, title: open ? uiText('layers.fold', 'Fold') : uiText('layers.unfold', 'Unfold'), label: open ? uiText('layers.foldGroup', 'Fold group') : uiText('layers.unfoldGroup', 'Unfold group') } };
     }
     const s = r.s, f = flags([s]);
-    return { key: s.id, id: s.id, name: layerName(s), ...f, ...buttons(f), inGroup: !!r.in, thumb: s.type === 'text' ? iconSvg('toolText') : thumb(s), icon: s.type === 'text' };
+    return { key: s.id, id: s.id, name: layerName(s), ...f, ...buttons(f), inGroup: !!r.in, steps: s.steps || undefined, thumb: s.type === 'text' ? iconSvg('toolText') : thumb(s), icon: s.type === 'text' };
   }
   function scheduleLayers() {
     if (layersRaf) return;
@@ -4821,6 +4951,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   const keyIds = (k: any) => (k.startsWith('g:') ? shapes().filter((q: any) => q.g === k.slice(2)).map((q: any) => q.id) : [k]);
   function selectRow(row: any, e: any) {
     const ids = rowIds(row);
+    if (ids.some((id: any) => { const q = byId(id); return q && offStep(q) && !q.hidden && !q.locked; })) showStep(null); // on another step: every step shows
     if (!ids.some((id: any) => pickable(byId(id)))) { showHint(ids.every((id: any) => (byId(id))!.hidden) ? uiText('hint.hiddenSelect', 'Hidden: show it to select it') : uiText('hint.lockedSelect', 'Locked: unlock it to select it'), 1400, 'warn'); return; }
     const rows = [...layersEl.querySelectorAll('.ly-row')], a = rowByKey(layerAnchor);
     if (e.shiftKey && a) {
@@ -5149,7 +5280,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     }
   }
   // ---- The figure panel (src/ui/TikzFigure.svelte, src/domain/tikz-figure.ts): a TikZ picture's LaTeX, plain or set in
-  // a figure, sized, with an A4 page showing where LaTeX puts it. Export as TikZ Code (the right-click menu) shows it in
+  // a figure, sized, with the page it is for showing where LaTeX puts it. Export as TikZ Code (the right-click menu) shows it in
   // a dialog of its own; the LaTeX dialog shows it for a classic diagram's TikZ picture (genTikz). Both keep the options
   // for next time in this browser, but not the caption, and the label starts from the file's name.
   const TIKZX_KEY = 'td.tikzExport';
@@ -5310,6 +5441,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         item(captions["ui.delete"], 'del', { ic: 'delete', key: 'Del' }), hr,
         canGroup() && item(captions["ui.group"], 'group', { ic: 'group', key: 'Ctrl+G' }),
         canUngroup() && item(captions["ui.ungroup"], 'ungroup', { ic: 'ungroup', key: 'Ctrl+Shift+G' }),
+        panelPlots() && item(uiText('panel.add', 'Add Panel'), '', { ic: 'duplicate', sub: [item(uiText('panel.right', 'To the Right'), 'panel:right'), item(uiText('panel.below', 'Below'), 'panel:below')] }),
         n > 1 && item(uiText('comp.make', 'Make Component'), 'comp:make', { ic: 'group' }),
         n > 1 && item(uiText('combine.title', 'Combine'), '', { ic: 'group', dis: !combinable(), sub: COMBINE.map(([k]) => item(combineName(k), 'cb:' + k)) }),
         item(uiText('ctx.arrange', 'Arrange'), '', { ic: 'arrange', sub: [
@@ -5321,7 +5453,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         item(captions["ui.align"], '', { ic: 'alignLefts', dis: nu < 2, sub: [
           item(captions["ui.left"], 'l:left'), item(captions["ui.center"], 'l:center'), item(captions["ui.right"], 'l:right'), hr,
           item(captions["ui.top"], 'l:top'), item(uiText('ctx.middle', 'Middle'), 'l:middle'), item(captions["ui.bottom"], 'l:bottom')] }),
-        item(uiText('ctx.distribute', 'Distribute'), '', { ic: 'distribute', dis: nu < 3, sub: [item(uiText('ctx.horizontally', 'Horizontally'), 'd:h'), item(uiText('ctx.vertically', 'Vertically'), 'd:v')] }));
+        item(uiText('ctx.distribute', 'Distribute'), '', { ic: 'distribute', dis: nu < 3, sub: [item(uiText('ctx.horizontally', 'Horizontally'), 'd:h'), item(uiText('ctx.vertically', 'Vertically'), 'd:v')] }),
+        state.mode !== 'page' && item(uiText('step.title', 'Slide Steps'), '', { ic: 'duplicate', sub: [item(uiText('step.everyStep', 'Every Step'), 'step:'),
+          ...Array.from({ length: Math.min(stepsHere(), 6) }, (_, k) => item(uiText('step.from', 'From Step {n}', { n: k + 2 }), `step:${k + 2}-`)), hr, item(uiText('step.other', 'Other Steps…'), 'step:ask')] }));
     } else {
       h.push(item(captions["ui.paste"], 'paste', { ic: 'paste', key: 'Ctrl+V', dis: !clip() }),
         item(uiText('ctx.selectAll', 'Select All'), 'all', { ic: 'selectAll', key: 'Ctrl+A', dis: !shapes().length }), hr,
@@ -5711,6 +5845,8 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (a === 'fit') zoomFit();
     if (a === 'fitw') zoomFitWidth();
     if (a === 'grid') toggleGrid();
+    if (a === 'panel') addPanel(arg as 'right' | 'below');
+    if (a === 'step') { if (arg === 'ask') void askSteps(); else setSteps(arg); }
   }
 
   function nudge(dx: any, dy: any) {
@@ -6276,8 +6412,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     if (preview && !TD.math.previewing) return TD.math.preview(() => shapesSvg(list, pad, standalone, true));
     list = list.filter((s: any) => !s.hidden); // a hidden layer is not exported
     if (!list.length) return '';
-    const ctx = { zoom: 1, hit: 0, export: true, scene: list };
     const b = TD.bboxOf(list.flatMap((s: any) => { const q = TD.bbox(s); return [{ x: q.x, y: q.y }, { x: q.x + q.w, y: q.y + q.h }]; }), pad);
+    // the step of a slide being shown: what is on it, in the frame of the whole drawing, so the steps' pictures line up
+    if (state.step != null) list = list.filter((s: any) => !(offStep(s) && byId(s.id) === s));
+    const ctx = { zoom: 1, hit: 0, export: true, scene: list };
     if (preview) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(b.x)} ${r2(b.y)} ${r2(b.w)} ${r2(b.h)}" width="${r2(b.w)}" height="${r2(b.h)}">` +
       fillDefsAround(() => list.map((s: any) => TYPES[s.type].svg(s, ctx)).join('')) + '</svg>';
     const host = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -6688,6 +6826,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         onpreset: (v) => { p.mode = v === 'current' ? 'current' : 'all'; renderExpPop(); } },
       ...(badPages ? [{ kind: 'error', text: uiText('exp.pages.bad', 'Pages run from 1 to {n} · type them as 1–3, 5', { n }) } as ExportRow] : [])];
     };
+    const stepRow = (): ExportRow[] => {
+      const n = stepsHere();
+      return n < 2 ? [] : [{ kind: 'select', id: 'expStep', label: uiText('exp.step', 'Step'), value: state.step == null ? '' : String(state.step),
+        options: [{ value: '', label: uiText('exp.step.all', 'All at once') }, ...Array.from({ length: n }, (_, k) => ({ value: String(k + 1), label: uiText('step.of', '{n} of {count}', { n: k + 1, count: n }) }))],
+        onchange: (v) => { showStep(v ? +v : null); renderExpPop(); } }];
+    };
     const texGo = (): ExportAction => ({ ...go(TD.files.dirOf(state.docId) ? uiText('exp.save', 'Save {fmt}', { fmt: 'PDF' }) : uiText('exp.download', 'Download {fmt}', { fmt: 'PDF' })), disabled: badPages });
     const formats = expFmts().map(([value, label]) => ({ value, label }));
     let model: ExportPanelModel;
@@ -6702,7 +6846,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
         actions: [expRender !== 'shown' ? texGo() : go(uiText('exp.savePdf', 'Save PDF…'))] };
     } else if (o.fmt === 'pdf' && expRender !== 'shown') {
       model = { head: state.mode === 'page' ? uiText('exp.h.page', 'Export page') : state.mode === 'board' ? uiText('exp.h.board', 'Export whiteboard') : uiText('exp.h.diagram', 'Export diagram'),
-        formats, format: o.fmt, onformat: setFmt, rows: [...pagesRows(), ...renderRow(), ...texRows()], actions: [texGo()] };
+        formats, format: o.fmt, onformat: setFmt, rows: [...pagesRows(), ...stepRow(), ...renderRow(), ...texRows()], actions: [texGo()] };
     } else {
       const flat = o.fmt === 'pdf' && o.flat, dpi = flat ? o.flatDpi : o.dpi;
       const srcs = exportSources(pages), sc = expScale(dpi);
@@ -6711,7 +6855,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       const raster = o.fmt === 'png' || flat;
       const head = state.mode === 'page' ? (srcs.length > 1 ? uiText('exp.h.pages', 'Export pages') : uiText('exp.h.page', 'Export page')) : state.mode === 'board' ? uiText('exp.h.board', 'Export whiteboard') : uiText('exp.h.diagram', 'Export diagram');
       const B = '\u0000';
-      const rows: ExportRow[] = [...pagesRows()];
+      const rows: ExportRow[] = [...pagesRows(), ...stepRow()];
       if (o.fmt === 'pdf') rows.push(...renderRow());
       if (o.fmt === 'pdf') rows.push({ kind: 'switch', id: 'expFlat', label: uiText('exp.flatten', 'Flatten'), title: uiText('exp.flatten.title', 'Pages as images at the set DPI'), checked: flat,
         onchange: (on) => { expOpts.flat = on; saveExpOpts(); setTimeout(renderExpPop, 220); } }); // after the knob slides
@@ -7017,12 +7161,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     $('#tikzSelWrap').style.display = state.sel.size && scope !== 'doc' ? '' : 'none';
     const selOnly = $('#tikzSelOnly').checked && state.sel.size && scope !== 'doc';
     const list = selOnly ? selected() : shapes();
+    const stepped = scope !== 'doc' && scope !== 'page' && TD.hasSteps(list);
+    $('#tikzStepsWrap').hidden = !stepped;
     let raw;
     TD.srcMark = true;
     try {
       ({ result: raw, files: tikzFiles } = TD.texImages.collect(() => scope === 'page' ? TD.pageToLatex(state.doc, { only: selOnly ? list : null, engine })
         : scope === 'doc' ? TD.docToLatex(state.doc, { engine })
-        : TD.toTikz(list, { standalone: scope === 'standalone', engine })));
+        : TD.toTikz(list, { standalone: scope === 'standalone', engine, steps: stepped && $('#tikzSteps').checked ? 'beamer' : 'none' })));
     } finally { TD.srcMark = false; }
     // the pictures the code names: a .zip carries them with the .tex
     const n = tikzFiles.size, svgs = [...tikzFiles.keys()].some((k) => /\.svg$/i.test(k));
@@ -7111,7 +7257,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   $('#modal').addEventListener('pointerdown', (e: any) => { if (e.target.id === 'modal') closeModal(); });
   $('#tikzScope').onchange = genTikz;
   $('#tikzEngine').onchange = () => { genTikz(); void offerCompile(); };
+  $('#stepPrev').onclick = () => showStep(state.step == null ? stepsHere() : state.step - 1);
+  $('#stepNext').onclick = () => showStep(state.step == null ? 1 : state.step + 1);
+  $('#stepVal').onclick = () => showStep(null);
   $('#tikzSelOnly').onchange = genTikz;
+  $('#tikzSteps').onchange = genTikz;
   $('#tikzCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(tikzText); } catch (e: any) { const t = document.createElement('textarea'); t.value = tikzText; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); }
     $('#tikzCopy').textContent = uiText("ui.copied", 'Copied');
@@ -7158,12 +7308,17 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     // what is compiled: the dialog's LaTeX; a bare picture inside the standalone document it would be in
     const scope = state.mode === 'page' ? 'page' : $('#tikzScope').value;
     let src = tikzText, shift = 0;
+    const picAt = (t: string) => t.split('\n').findIndex((l) => l.trimStart().startsWith('\\begin{tikzpicture}')); // (indented in a figure)
     if (scope === 'pic') {
       const list = $('#tikzSelOnly').checked && state.sel.size ? selected() : shapes();
-      src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine })).result;
+      src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine, steps: $('#tikzSteps').checked ? 'pages' : 'none' })).result;
       if (figOn) src = sizedPicture(src, figOpts); // at the size the code shown gives it (a float has no place in a standalone page)
-      const at = (t: string) => t.split('\n').findIndex((l) => l.trimStart().startsWith('\\begin{tikzpicture}')); // (indented in a figure)
-      shift = at(src) - at(tikzText);
+      shift = picAt(src) - picAt(tikzText);
+    } else if (scope === 'standalone' && /\{beamer\}/.test(tikzText)) {
+      // a slide: the in-browser LaTeX has no Beamer, so each step is a page of its own
+      const list = $('#tikzSelOnly').checked && state.sel.size ? selected() : shapes();
+      src = TD.texImages.collect(() => TD.toTikz(list, { standalone: true, engine, steps: 'pages' })).result;
+      shift = picAt(src) - picAt(tikzText);
     }
     try {
       const entries = await texFiles(tikzFiles, TD.texImages.svgFallback, true); // SVGs as PDFs: nothing calls Inkscape
@@ -7216,7 +7371,9 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   }
   /** The file's LaTeX for an engine: the document, the page (`pages` of it, else all), or the diagram as a standalone document. */
   const fileLatex = (engine: TexEngine, pages?: number[] | null) => TD.texImages.collect(() => state.mode === 'page' ? TD.pageToLatex(state.doc, { engine, pages })
-    : state.mode === 'document' ? TD.docToLatex(state.doc, { engine }) : TD.toTikz(shapes(), { standalone: true, engine }));
+    : state.mode === 'document' ? TD.docToLatex(state.doc, { engine })
+    // (the step shown, the rest keeping their room, or all at once)
+    : TD.toTikz(shapes(), { standalone: true, engine, steps: 'none', ...(state.step != null ? { only: shapes().filter((s: any) => !unseen(s)).map((s: any) => s.id) } : {}) }));
   /** The file compiled with an engine: its PDF, or null once what stopped it has been said. */
   async function compileFile(engine: TexEngine, pages?: number[] | null): Promise<Uint8Array | null> {
     finishEdit(); finishPoly(); commit();
@@ -7771,10 +7928,11 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     svgWithFonts, // a standalone SVG with the maths fonts embedded (Table's SVG download)
     // for the command search (src/ui/services/palette.svelte.ts)
     cmd: {
+      plotFile, choosePlotFile,
       runCmd, setMode, setQuick, inQuick, leaveEmbed, placeOnCanvas, openMenu, ctxAct, fileMode: () => state.mode, setTable, inTable, inTool, setTool, undo, redo, toggleGrid, togglePageBoundary, pageBoundary: () => state.doc.page?.boundary !== false, zoomFit, zoomFitWidth, zoomTo,
       toggleSnap: cycleSnapMode, setGridAxes, unsavedToDisk, showSaveState, diskChanged, diskWritten, saveFile, lookAtDisk, writeLinked,
       addPage: () => insertPage(currentPage() + 1), goToPage, currentPage, pageCount: () => pageGeom().n,
-      docAction, shareLink, newFolder, openBin, openRecovery, binCount: () => bin().length, openDoc, files: () => index(), leafOf, folderOf, kb, isMac, editMacros,
+      docAction, shareLink, newFolder, openBin, openRecovery, binCount: () => bin().length, openDoc, files: () => index(), leafOf, folderOf, kb, isMac, addPanel, hasPanelPlot: () => !!panelPlots(), editMacros, editMyMacros, addMyMacros, hasMyMacros: () => !!myMacros(), askSteps, setSteps, showStep, stepCount: stepsHere,
       canUndo: () => state.undo.length > 0 || canUndoFile(), canRedo: () => state.redo.length > 0 || canRedoFile(),
     },
   };

@@ -1,0 +1,14 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm]
+\graph[branch down=8mm, grow right=2cm, simple]{ {a,b,c} -- {d,e} -- [complete bipartite] {f,g}; a -> b; b -!- e };
+\end{scope}
+\begin{scope}[yshift=-5cm]
+\graph[grow right sep, branch down=7mm]{ / -> "in"[draw] -> { x/$x$[draw], y/"long"[draw], / } -> z[as=out, fill=gray!20] };
+\end{scope}
+\begin{scope}[yshift=-8cm]
+\graph[fresh nodes, grow down=1cm, branch right=1cm, nodes={draw, minimum size=5mm}]{ a -> {b -> c, b -> a, c} };
+\end{scope}
+\end{tikzpicture}

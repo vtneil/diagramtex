@@ -1,0 +1,21 @@
+% expect: native match>=0.97
+\usepackage{tikz}
+\usetikzlibrary{graphs,graphs.standard,quotes,calc,positioning,arrows.meta,shapes}
+\begin{tikzpicture}
+\begin{scope}[yshift=0cm, hv path/.style={to path={-| (\tikztotarget) \tikztonodes}}, vh path/.style={to path={|- (\tikztotarget) \tikztonodes}}, skip loop/.style={to path={-- ++(0,#1) -| (\tikztotarget) \tikztonodes}}]
+\node[draw] (a) at (0,0) {start}; \node[draw,circle] (b) at (3,1.6) {b}; \node[draw] (c) at (5,-1) {end};
+\draw[->] (a) to[hv path] (b); \draw[->,hv path] (b) to (c); \path[->] (a) edge[vh path] (c);
+\end{scope}
+\begin{scope}[yshift=-6cm, hv path/.style={to path={-| (\tikztotarget) \tikztonodes}}, vh path/.style={to path={|- (\tikztotarget) \tikztonodes}}, skip loop/.style={to path={-- ++(0,#1) -| (\tikztotarget) \tikztonodes}}]
+\node[draw] (a) at (0,0) {start}; \node[draw,circle] (b) at (3,1.6) {b}; \node[draw] (c) at (5,-1) {end};
+\draw[->] (a) to[skip loop=-1.5cm] (c); \path[->,thick] (a) edge[skip loop=2.5cm, dashed] (b) edge[red] (b);
+\end{scope}
+\begin{scope}[yshift=-12cm, hv path/.style={to path={-| (\tikztotarget) \tikztonodes}}, vh path/.style={to path={|- (\tikztotarget) \tikztonodes}}, skip loop/.style={to path={-- ++(0,#1) -| (\tikztotarget) \tikztonodes}}]
+\node[draw] (a) at (0,0) {start}; \node[draw,circle] (b) at (3,1.6) {b}; \node[draw] (c) at (5,-1) {end};
+\draw[->] (a) to[hv path] node[above] {one} (b); \path[->] (b) edge[hv path] node[right,near end] {two} (c); \draw (a) to[vh path] node[auto,near end] {three} (c);
+\end{scope}
+\begin{scope}[yshift=-18cm, hv path/.style={to path={-| (\tikztotarget) \tikztonodes}}, vh path/.style={to path={|- (\tikztotarget) \tikztonodes}}, skip loop/.style={to path={-- ++(0,#1) -| (\tikztotarget) \tikztonodes}}]
+\node[draw] (a) at (0,0) {start}; \node[draw,circle] (b) at (3,1.6) {b}; \node[draw] (c) at (5,-1) {end};
+\draw[->] (a) to[to path={-- ($(\tikztostart)!0.6!(\tikztotarget)$)}] (b); \draw[->] (a) to[to path={(\tikztostart.south) -- ++(0,-1) -| (\tikztotarget) \tikztonodes}] node[below,pos=.25] {x} (c);
+\end{scope}
+\end{tikzpicture}

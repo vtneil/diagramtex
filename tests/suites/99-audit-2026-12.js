@@ -319,7 +319,7 @@
         const r = g.getBoundingClientRect(); for (const t of ['pointerdown', 'pointerup']) g.dispatchEvent(new PointerEvent(t, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0, pointerId: 1, bubbles: true, cancelable: true }));
         await wait(); key(window, k); await wait();
         $('[data-cz="done"]', root).click(); await wait(60);
-        T.ok(/mirror/.test(out.items.find((q) => q.id === 'r' || q.part === 'R').opts), `${k} mirrors it`);
+        T.ok(/mirror|invert/.test(out.items.find((q) => q.id === 'r' || q.part === 'R').opts), `${k} mirrors it`); // (circuitikz's invert: along the part)
         T.eq(out.items.filter((q) => q.part === 'short').map((q) => [q.a, q.b]), items.slice(1).map((q) => [q.a, q.b]), `${k}, along ${x},${y}: both wires where they were`);
       } finally { svg.setPointerCapture = cap; if (!root.hidden) { $('[data-cz="cancel"]', root).click(); await wait(60); } }
     }

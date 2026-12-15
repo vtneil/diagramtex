@@ -82,7 +82,7 @@ export const check = (key: string, value: boolean | undefined): Control => ({ ki
 export const select = (key: string, options: (string | Message)[][], value: string): Control => ({ kind: 'select' as const, attrs: { 'data-p': key }, options, value });
 export const section = (title: string | Message, rows: FormRow[], className = 'sec ser'): FormSection => ({ title, rows, class: className });
 export const help = (...text: Inline[]): FormRow => ({ kind: 'help' as const, text, style: 'margin-top:6px' });
-export const errors = (message?: string): FormRow[] => message ? [{ kind: 'error' as const, text: message }] : [];
+export const errors = (message?: string | Message): FormRow[] => message ? [{ kind: 'error' as const, text: message }] : [];
 export const view = (shape: { view?: number[] }, defaults = [115, 20]): FormRow => row(msg('form.view', 'View (az, el)'),
   number('view0', shape.view?.[0] ?? defaults[0], { step: '5' }),
   number('view1', shape.view?.[1] ?? defaults[1], { step: '5', min: '-89', max: '89' }));

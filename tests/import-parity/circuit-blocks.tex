@@ -1,0 +1,10 @@
+% expect: native match>=0.97
+\usepackage{circuitikz}
+\begin{tikzpicture}
+\draw (0,0) to[bandpass] (3,0) to[adc] (3,3) to[amp, t=$A$] (0,3) to[twoport, t=$T$] (0,0);
+\draw (5,0) to[lowpass] (5,3) to[sdcac] (8,3) to[rmeter, t=V] (8,0) to[vco] (5,0);
+\node[american not port] at (10.5,0) {};
+\node[schmitt] at (10.5,3) {};
+\node[european or port] at (14,0) {};
+\node[npn, rotate=90] at (14,3) {$Q$};
+\end{tikzpicture}

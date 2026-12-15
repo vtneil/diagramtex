@@ -1,0 +1,24 @@
+% expect: native match>=0.95
+\documentclass[border=4pt]{standalone}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group name=runs, group size=2 by 2, horizontal sep=1.6cm, vertical sep=1cm, xticklabels at=edge bottom, xlabels at=edge bottom},
+  width=6cm, height=4.5cm, xlabel={Epoch}, xmin=0, xmax=10, grid=major]
+\nextgroupplot[title={Training}, ylabel={Loss}, legend pos=north east]
+\addplot[blue, thick, domain=0.2:10, samples=50] {exp(-x/3)};
+\addplot[red, dashed, domain=0.2:10, samples=50] {0.2+0.8*exp(-x/2)};
+\legend{Ours, Baseline}
+\nextgroupplot[title={Validation}]
+\addplot[blue, mark=*] coordinates {(1,0.9) (3,0.6) (5,0.5) (8,0.45)};
+\nextgroupplot[ylabel={Accuracy}, ymode=log]
+\addplot[green!50!black, mark=square*] coordinates {(1,0.1) (4,1) (7,10) (9,40)};
+\nextgroupplot[ytick={0,50,100}]
+\addplot[ybar, fill=orange!60, bar width=6pt] coordinates {(2,40) (5,75) (8,95)};
+\end{groupplot}
+\draw[gray, ->] (runs c1r1.east) -- (runs c2r1.west);
+\end{tikzpicture}
+\end{document}

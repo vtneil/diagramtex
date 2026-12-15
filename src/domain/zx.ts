@@ -1,6 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { layoutCache, srcKey } from './layout-cache';
-import { groupEnd as close, skipSpace as skipWs } from '../core/tex-scan';
+import { groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // ZX-calculus diagrams written with the zx-calculus package. The source is the object: it is drawn
 // here as vectors, following the package's own sizes and wire shapes, and exported unchanged inside
 // \begin{ZX}. The visual editor (js/zxeditor.ts) rewrites the code cell by cell.
@@ -325,7 +325,7 @@ function contentBox(t: any) {
   if (/^\\zxMeter\s*(\[\s*1?\s*\])?\s*\{\s*\}$/.test(t)) return { meter: true, w: 11.781 * PT, h: 10.781 * PT, lift: 0 };
   if (!t) return { w: 0, h: 0, lift: 0 };
   const m = `$${t}$`, b = TD.textBox(m, NORMAL), hd = (TD.texLineHD && TD.texLineHD(m, 10)) || { ht: 0.75 * 10, dp: 0.25 * 10 };
-  return { t: m, b, w: (b.w - 2), h: (hd.ht + hd.dp) * PT, lift: ((hd.dp - hd.ht) / 2 + 0.347 * 10) * PT };
+  return { t: m, b, w: (b.w - 2), h: (hd.ht + hd.dp) * PT, lift: TD.texLift(m, NORMAL, hd.ht * PT, hd.dp * PT) };
 }
 // add label={pos:text}: a label at 6pt (baselines 6pt apart), inner sep 1.8pt, above unless a side is given; a box's
 // label is in maths (the box is set in the matrix's math mode), a \zxGateMulti's in text, its lines centred (its box is
@@ -336,7 +336,7 @@ function boxLabel(v: any, multi: any) {
   const ls = t.split('\n'), shown = ls.map((l: any) => (multi ? l : `$${l}$`)).join('\n'), b = TD.textBox(shown, TINY);
   const f = (TD.texLineHD && TD.texLineHD(ls[0], 6)) || { ht: 0.694 * 6, dp: 0 }, l = (TD.texLineHD && TD.texLineHD(ls[ls.length - 1], 6)) || { ht: 0, dp: 0 };
   const ht = f.ht + 6 * (ls.length - 1), dp = l.dp;
-  return { t: shown, b, pos: m ? m[1] : 'above', w: (b.w - 2) + 3.6 * PT, h: (ht + dp + 3.6) * PT, lift: ((dp - f.ht) / 2 + 0.347 * 6) * PT, multi };
+  return { t: shown, b, pos: m ? m[1] : 'above', w: (b.w - 2) + 3.6 * PT, h: (ht + dp + 3.6) * PT, lift: ls.length > 1 ? ((dp - f.ht) / 2 + 0.285 * 6) * PT : TD.texLift(shown, TINY, f.ht * PT, dp * PT), multi };
 }
 // a node's size and look
 function measure(n: any, warn: any, D: any = {}): any {
@@ -400,7 +400,7 @@ function measure(n: any, warn: any, D: any = {}): any {
     const hd = (m && TD.texLineHD && TD.texLineHD(m, 8)) || { ht: m ? 0.683 * 8 : 0, dp: 0 };
     const lh = (hd.ht + hd.dp + 4) * PT, half = Math.max(4.2 * PT, (b.w - 2) / 2 + 2.2 * PT), far = 3 * PT + lh, near = 3.2 * PT;
     return { shape: 'zxmatrix', w: 8 * PT, h: 6 * PT, cw: 2 * half, up: n.minus ? near : far, dn: n.minus ? far : near, star: n.star, fill: fillOpt || '#c8c8c8',
-      label: m ? { t: m, b, y: (n.minus ? 1 : -1) * (3 * PT + lh / 2), lift: ((hd.dp - hd.ht) / 2 + 0.347 * 8) * PT } : null };
+      label: m ? { t: m, b, y: (n.minus ? 1 : -1) * (3 * PT + lh / 2), lift: TD.texLift(m, LABEL, hd.ht * PT, hd.dp * PT) } : null };
   }
   // \zxInput, \zxOutput: maths at 10pt, inner sep 2pt, ending (starting) at the cell, drawn after the matrix
   if (n.k === 'In' || n.k === 'Out') return { shape: 'coord', w: 0, h: 0, io: { c: contentBox(n.t), side: n.k === 'In' ? -1 : 1 } };
@@ -812,7 +812,7 @@ TD.TYPES.zx = {
   tikz(s: any, X: any) {
     X.pkgs.add('zx-calculus');
     const b = layout(s).bb;
-    return `\\node at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${fullCode(s.src)}%\n\\endpgfinterruptpicture};`;
+    return `\\node at ${X.c(s.x + b.w / 2, s.y + b.h / 2)} {\\pgfinterruptpicture%\n${tightLead(fullCode(s.src))}%\n\\endpgfinterruptpicture};`;
   },
 };
 
