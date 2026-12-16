@@ -1,6 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { layoutCache, srcKey } from './layout-cache';
-import { groupEnd as close, splitTop as split, skipSpace as skip, tightLead } from '../core/tex-scan';
+import { stripTexComments as stripComments, groupEnd as close, splitTop as split, skipSpace as skip, tightLead } from '../core/tex-scan';
 // Karnaugh maps written with the karnaugh-map package (v2.0). The source is the object: a karnaugh-map
 // environment of \minterms, \maxterms, \indeterminants, \terms, \autoterms and \manualterms that fill the
 // cells, and \implicant, \implicantedge and \implicantcorner that mark the groups. It is drawn here at the
@@ -33,7 +33,6 @@ const varsOf = (x: any, y: any, z: any) => Math.log2(x * y * z);
 const GRAY = [0, 1, 3, 2];
 
 // ---------------------------------------------------------------- reading the code
-const stripComments = (s: any) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 // a \foreach list of numbers: "0,2,5" or "0,2,...,10" or "1,...,5"
 function numbers(s: any) {
   const parts = split(s).map((x) => x.trim()).filter(Boolean), out = [];

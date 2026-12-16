@@ -489,7 +489,13 @@ import { compatNum } from './pgfplots-annot';
       for (let i = last - 1; i >= 0; i--) if (A[i].k === `enlarge ${a} limits`) A.splice(i, 1);
       else if (A[i].k === 'enlargelimits') { const other = a === 'x' ? 'y' : 'x'; A.splice(i, 1, { k: `enlarge ${other} limits`, v: A[i].v }); }
     }
+    let axisErrors = false;
     for (const o of A) {
+      if (o.k.endsWith('/.cd')) {
+        axisErrors = o.k === 'error bars/.cd';
+        if (axisErrors || o.k === '/pgfplots/.cd') continue;
+      }
+      if (axisErrors && !o.k.startsWith('/')) { onAxis.push({ ...o, k: 'error bars/' + o.k }); continue; }
       if (o.k === 'axis line style' && /^\s*draw\s*=\s*none\s*$/.test(String(o.v))) continue; // (read below)
       if (/^error bars\//.test(o.k) || PLOT_ON_AXIS.has(o.k) || (o.v == null && (isColor(o.k) || dashName(o.k)))) { onAxis.push(o); continue; }
       if (AXIS_QUIET.has(o.k) || (o.k === 'yticklabel pos' && /^(left|right)$/.test(o.v || ''))) continue;
@@ -738,10 +744,7 @@ import { compatNum } from './pgfplots-annot';
       seriesAt.push(series.length);
       const key = p.src?.type === 'key', idx = ci; if (!p.forget && !key) ci++;
       // option list: cycle entry (no options, or \addplot+), every axis plot, own options, every axis plot post
-      const list: Opt[] = key ? [] : [...onAxis];
-      if (key) list.push(...p.opts);
-      else if (p.plus) list.push(...parseOpts(cycle[idx % cycle.length], styles));
-      if (!key) list.push(...everyPre, ...p.opts, ...everyPost);
+      const sources: Opt[][] = key ? [p.opts] : [onAxis, p.plus ? parseOpts(cycle[idx % cycle.length], styles) : [], everyPre, p.opts, everyPost];
       const st: Record<string, any> = { color: '#000000', fill: null, width: axisLW ?? 0.4 / K, dash: 'solid', mark: 'none', smooth: false, only: false, bar: !!barKey, across: xbarAxis, domain: DOM(domainAxis), samples: samplesAxis, ydomain: DOM(ydomAxis), opacity: 1, fillOpacity: null, variable: 'x', drawNone: false, markSolid: false, err: {} as Record<string, any>, kept: [] as string[] };
       // what is kept as written goes on the plot's option list again (ser.opts)
       const keep = (k: string, v: string | null) => { if (v == null || balanced(v)) st.kept.push(v == null ? k : `${k}={${expandStyles(v)}}`); else issue(`plot option not held: ${k}=${v}`); };
@@ -757,10 +760,11 @@ import { compatNum } from './pgfplots-annot';
           else keep('mark options', `${m.k}${m.v == null ? '' : `=${m.v}`}`);
         }
       };
-      let dir = ''; // after error bars/.cd the keys are the error bars'
-      for (const o of list) {
+      // A directory change belongs only to the option list containing it.
+      for (const source of sources) for (let j = 0, dir = ''; j < source.length; j++) {
+        const o = source[j];
         const v = o.v; let k = o.k;
-        if (/\/\.cd$/.test(k)) { dir = k.slice(0, -4); if (dir && dir !== 'error bars') issue(`plot option not held: ${k}`); continue; }
+        if (/\/\.cd$/.test(k)) { dir = k.slice(0, -4); if (dir && dir !== 'error bars' && dir !== '/pgfplots') issue(`plot option not held: ${k}`); continue; }
         if (dir === 'error bars' || k.startsWith('error bars/')) { errorKey(st.err, k.replace(/^error bars\//, ''), v, keep); continue; }
         if (v == null && isColor(k)) { st.color = color(k); continue; }
         if (v == null && k in WIDTHS) { st.width = WIDTHS[k] / K; continue; }
@@ -804,7 +808,7 @@ import { compatNum } from './pgfplots-annot';
           case 'nodes near coords': if (v == null || v === '') st.values = true; else if (v !== 'false') { keep(k, v); issue(`nodes near coords=${v} not held`); } break;
           case 'nodes near coords align': case 'every node near coord/.append style': case 'every node near coord/.style': case 'legend image post style': keep(k, v); break;
           case 'name path': case 'name path global': st.namePath = unbrace(String(v ?? '')).trim(); break;
-          case 'style': for (const q of parseOpts(unbrace(v || ''), styles)) list.push(q); break;
+          case 'style': sources.push(parseOpts(unbrace(v || ''), styles)); break;
           case 'forget plot': case 'filter discard warning': case 'z buffer': case 'unbounded coords': case 'thin': break;
           case 'surf': st.surf = 'surface'; break;
           case 'mesh': st.surf = 'mesh'; break;
@@ -940,6 +944,7 @@ import { compatNum } from './pgfplots-annot';
         if (E.by === 'explicit') { const n = E.cols; if (n) ser[a + 'err'] = { by: n === 2 ? 'data2' : 'data', ...(E.dir !== 'both' ? { dir: E.dir } : {}) }; }
         else if (E.by) ser[a + 'err'] = { by: E.by, v: fmt(E.v), ...(E.dir !== 'both' ? { dir: E.dir } : {}) };
       }
+      if (st.err.color) ser.errColor = st.err.color;
       if ((ser.xerr || ser.yerr) && st.dash !== 'solid' && !st.err.solid) ser.errDash = true;
       if (!p.three) {
         if (st.bar) {
@@ -1233,7 +1238,17 @@ import { compatNum } from './pgfplots-annot';
         return;
       }
       if (/^[z] /.test(k)) { issue(`error bars: ${k} not held`); return; }
-      if (k === 'error bar style' && /^\s*solid\s*$/.test(unbrace(v || ''))) { E.solid = true; return; }
+      if (k === 'error bar style' && v) {
+        const extra: string[] = [];
+        for (const item of parseOpts(unbrace(v))) {
+          const ink = item.v == null ? item.k : item.k === 'draw' || item.k === 'color' ? item.v : '';
+          if (item.k === 'solid') E.solid = true;
+          else if (ink && isColor(ink)) E.color = color(ink);
+          else extra.push(held(item));
+        }
+        if (extra.length) keep('error bars/' + k, extra.join(', '));
+        return;
+      }
       keep(`error bars/${k}`, v);
     }
     function tableList(optText: string, text: string, err: Record<string, any> = {}): number[][] | null {
@@ -1316,10 +1331,12 @@ import { compatNum } from './pgfplots-annot';
     const desc = (k: string, a: string) => { const d = G[`${a} descriptions at`]; return G[k] ?? d ?? 'all'; };
     const size = /^\s*(\d+)\s+by\s+(\d+)\s*$/.exec(G['group size'] || '1 by 1');
     const whole = (k: string, v: number) => (/^\s*\d+\s*$/.test(G[k] ?? '') ? +G[k] : v);
-    const cols = whole('columns', size ? +size[1] : 1), rows = whole('rows', size ? +size[2] : 1), each = G['every plot/.style'] ?? G['every plot/.append style'] ?? '';
+    const cols = Math.max(1, whole('columns', size ? +size[1] : 1)), rows = Math.max(1, whole('rows', size ? +size[2] : 1)), each = G['every plot/.style'] ?? G['every plot/.append style'] ?? '';
     if (!size) issue(`group size=${G['group size']} not read`);
-    const hsep = G['horizontal sep'] != null ? lenPx(G['horizontal sep']) : PX, vsep = G['vertical sep'] != null ? lenPx(G['vertical sep']) : PX;
+    let hsep = G['horizontal sep'] != null ? lenPx(G['horizontal sep']) : PX, vsep = G['vertical sep'] != null ? lenPx(G['vertical sep']) : PX;
     if (!isFinite(hsep) || !isFinite(vsep)) issue('horizontal sep or vertical sep not read');
+    if (!isFinite(hsep)) hsep = PX;
+    if (!isFinite(vsep)) vsep = PX;
     const name = (G['group name'] ?? 'group').trim();
     for (const k of Object.keys(G)) if (!['group size', 'horizontal sep', 'vertical sep', 'group name', 'xlabels at', 'ylabels at', 'xticklabels at', 'yticklabels at', 'x descriptions at', 'y descriptions at', 'every plot/.style', 'every plot/.append style', 'columns', 'rows'].includes(k)) issue(`group style ${k} not held`);
     const at = { x: desc('xlabels at', 'x'), xt: desc('xticklabels at', 'x'), y: desc('ylabels at', 'y'), yt: desc('yticklabels at', 'y') };

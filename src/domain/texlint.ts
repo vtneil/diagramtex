@@ -1,3 +1,4 @@
+import { stripTexComments } from '../core/tex-scan';
 import { runtime as TD } from '../runtime';
 import { REWRITTEN } from './math-rewrite';
 import { PACKAGE_COMMANDS } from './package-commands';
@@ -137,6 +138,9 @@ import { PACKAGE_COMMANDS } from './package-commands';
     if (whole) {
       libs = new Set(libs || []); pkgs = new Set(pkgs || []);
       for (const m of pre.matchAll(/\\usetikzlibrary\s*\{([^}]*)\}/g)) for (const l of m[1].split(',')) if (l.trim()) libs.add(l.trim());
+      for (const m of pre.matchAll(/\\usepgfplotslibrary\s*\{([^}]*)\}/g)) for (const l of m[1].split(',')) if (l.trim()) {
+        libs.add(l.trim()); libs.add('pgfplots.' + l.trim());
+      }
       for (const m of pre.matchAll(/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}/g)) for (const p of m[1].split(',')) if (p.trim()) pkgs.add(p.trim());
       const cls = /\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^}]*)\}/.exec(pre);
       if (cls && cls[2].trim() === 'standalone' && /\btikz\b/.test(cls[1] || '')) pkgs.add('tikz');
@@ -212,7 +216,7 @@ import { PACKAGE_COMMANDS } from './package-commands';
       const known = TD._texKnown || (TD._texKnown = new Set(TD.TEX_COMMANDS.filter((r: any) => r[1] >= 0 || r[2] >= 0).map((r: any) => r[0])));
       const defined = new Set([...s.matchAll(/\\(?:newcommand|renewcommand|providecommand|DeclareMathOperator|def|let)\s*\*?\s*\{?\\([a-zA-Z@]+)/g)].map((m) => m[1]));
       const told = new Set();
-      for (const m of body.matchAll(/\$([^$]+)\$/g)) for (const c of m[1].matchAll(/\\([a-zA-Z]+)/g)) {
+      for (const m of body.replace(/\\[\\$]/g, '  ').matchAll(/\$([^$]+)\$/g)) for (const c of m[1].matchAll(/\\([a-zA-Z]+)/g)) {
         const n = c[1];
         // the engines' own; stand-ins, siunitx and mhchem drawn for them (src/domain/mathengine.ts, math-rewrite.ts)
         if (known.has(n) || defined.has(n) || told.has(n) || REWRITTEN.has(n) || n === 'ce' || n === 'pu' || TD.math?.drawsAs?.(n)) continue;
@@ -314,7 +318,6 @@ import { PACKAGE_COMMANDS } from './package-commands';
   /** \usepackage{p}, with the options the app loads it with */
   lint.packageLine = (p: string) => `\\usepackage${PKG_OPTIONS[p] ? `[${PKG_OPTIONS[p]}]` : ''}{${p}}`;
   // commands a file's own macros define (not \renewcommand, which needs the package's): then the package isn't loaded
-  const stripTexComments = (t: string) => t.replace(/(^|[^\\])%.*$/gm, '$1');
   const ownCommands = (macros: string) => new Set([...stripTexComments(String(macros || '')).matchAll(/\\(?:newcommand|providecommand|DeclareRobustCommand|(?:New|Declare|Provide)(?:Expandable)?DocumentCommand|DeclareMathOperator|DeclarePairedDelimiter|DeclareMathAlphabet|DeclareMathSymbol|DeclareSIUnit\s*(?:\[[^\]]*\])?|[gex]?def|let)\s*\*?\s*\{?\s*\\([A-Za-z]+)/g)].map((m) => m[1]));
   lint.ownCommands = ownCommands;
   /**

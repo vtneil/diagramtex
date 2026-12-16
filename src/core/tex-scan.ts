@@ -111,3 +111,10 @@ export function tightLead(code: string): string {
   }
   return code; // (no \begin{…}: left as it is)
 }
+
+/** A percent sign starts a comment after an even number of backslashes.
+ * Keep row breaks and escaped percent signs. Some parsers also need the original offsets. */
+export function stripTexComments(text: string, pad = false): string {
+  const comments = /((?:^|[^\\])(?:\\\\)*)(%.*)$/gm;
+  return pad ? text.replace(comments, (_, prefix, comment) => prefix + ' '.repeat(comment.length)) : text.replace(comments, '$1');
+}

@@ -4,7 +4,7 @@ import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 import { CLASSIC_TIPS, classicTip } from './tips';
 import { num3 } from '../core/format';
-import { groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
+import { stripTexComments as stripComments, groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
 // UML class diagrams written for pgf-umlcd. The source is the object: a tikzpicture of class, interface,
 // abstractclass, staticclass and object environments (\attribute, \operation, \inherit, \implement,
 // \instanceOf), \association, \unidirectionalAssociation, \aggregation and \composition between them, \umlnote
@@ -47,7 +47,6 @@ const RELS: Record<string, number> = { association: 6, unidirectionalAssociation
 // ---------------------------------------------------------------- reading the code
 const opts = (s: any) => split(String(s || '')).map((x) => x.trim()).filter(Boolean);
 const kv = (it: string) => { const m = /^([^=]+?)\s*(?:=\s*([\s\S]*))?$/.exec(it.trim()); return m ? { k: m[1].trim(), v: m[2] == null ? null : m[2].trim() } : { k: it.trim(), v: null as string | null }; };
-const stripComments = (s: string) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 function nextSemi(s: string, i: number) {
   for (let k = i; k < s.length; k++) {
     const c = s[k];

@@ -1,5 +1,5 @@
 import { runtime as TD } from '../runtime';
-import { tightLead } from '../core/tex-scan';
+import { stripTexComments as stripComments, tightLead } from '../core/tex-scan';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 // Bloch sphere block: the code of a blochsphere environment is the object. It is read here and drawn
@@ -52,7 +52,6 @@ function split(s: any, sep = ',') {
 }
 // key=value options as [[key, value]], in order
 const keyvals = (s: any) => split(s || '').map((x) => { const i = x.indexOf('='); return i < 0 ? [x.trim(), null] : [x.slice(0, i).trim(), unbrace(x.slice(i + 1))]; });
-const stripComments = (t: any) => t.replace(/(^|[^\\])%.*$/gm, '$1');
 
 function unwrap(src: any) {
   const t = stripComments(String(src || ''));

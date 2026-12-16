@@ -37,7 +37,7 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     iseven: (a) => +(Math.trunc(a) % 2 === 0), isodd: (a) => +(Math.abs(Math.trunc(a) % 2) === 1),
     equal: (a, b) => +(a === b), greater: (a, b) => +(a > b), less: (a, b) => +(a < b), notequal: (a, b) => +(a !== b),
     and: (a, b) => +(!!a && !!b), or: (a, b) => +(!!a || !!b), not: (a) => +!a, ifthenelse: (c, a, b) => (c ? a : b),
-    factorial: (a) => { let r = 1; for (let i = 2; i <= a; i++) r *= i; return r; },
+    factorial: (a) => { if (a < 0 || Number.isNaN(a)) return NaN; if (a >= 171) return Infinity; let r = 1; for (let i = 2; i <= a; i++) r *= i; return r; },
   };
   const PGF_CONST: Record<string, number> = { pi: Math.PI, e: Math.E, true: 1, false: 0 };
   // What `declare function` gives the picture (its styles hold the text: pgfplots-import.ts, declareFunctions): a
@@ -774,9 +774,16 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     const fs = fontStr.match(/\\fontsize\{([\d.]+)(pt)?\}/);
     if (fs) o.size = Math.round((parseFloat(fs[1]) / K) * 100) / 100;
     for (const command of fontStr.matchAll(/\\([A-Za-z]+)/g)) if (TD.SIZES.some(([n]: any) => n === command[1])) o.size = command[1];
-    if (/\\bfseries|\\textbf/.test(fontStr)) o.bold = true;
-    if (/\\itshape|\\textit/.test(fontStr)) o.italic = true;
-    for (const fnt of TD.FONTS) if (fnt[3] && fontStr.includes(fnt[3])) o.font = fnt[0];
+    for (const [cmd] of fontStr.matchAll(/\\fontfamily\{[^}]*\}\\selectfont|\\[A-Za-z]+/g)) {
+      if (cmd === '\\normalfont') { o.font = 'default'; o.bold = o.italic = false; }
+      else if (/^\\(bf|bfseries|textbf|mdseries)$/.test(cmd)) o.bold = cmd !== '\\mdseries';
+      else if (/^\\(it|itshape|slshape|textit|upshape)$/.test(cmd)) o.italic = cmd !== '\\upshape';
+      else {
+        const family = /^\\(rm|tt|sf)$/.test(cmd) ? cmd + 'family' : cmd;
+        const f = TD.FONTS.find((entry: any) => entry[3] === family);
+        if (f) o.font = f[0];
+      }
+    }
     return o;
   }
 
@@ -1034,7 +1041,9 @@ import { czDocOf, czDrawsNothing, czFontSize, czSiLabels } from './czimport';
     for (const raw of items) {
       const it = raw.trim();
       if (it[0] !== '"') { if (it) rest.push(it); continue; }
-      const e = it.indexOf('"', 1);
+      let e = 1;
+      while (e < it.length && it[e] !== '"') e += it[e] === '\\' ? 2 : 1;
+      if (e >= it.length) { rest.push(it); continue; }
       let after = it.slice(e + 1).trim(), swap = false;
       if (after[0] === "'") { swap = true; after = after.slice(1).trim(); }
       if (after[0] === '{' && after[after.length - 1] === '}') after = after.slice(1, -1).trim();
@@ -2394,11 +2403,16 @@ const toKeys = opts.filter((o: any) => TO_KEYS.has(o.k));
     }
     if (s.type === 'arc' && (sx < 0 || sy < 0)) {
       const ry = s.ry ?? s.r, n = Math.max(8, Math.ceil(Math.abs(s.a2 - s.a1) / 4)), pts = [];
-      for (let k = 0; k <= n; k++) { const a = (s.a1 + (s.a2 - s.a1) * k / n) * Math.PI / 180; pts.push(point(s.cx + s.r * Math.cos(a), s.cy - ry * Math.sin(a))); }
+      const rot = (s.angle || 0) * Math.PI / 180, co = Math.cos(rot), sn = Math.sin(rot);
+      for (let k = 0; k <= n; k++) {
+        const a = (s.a1 + (s.a2 - s.a1) * k / n) * Math.PI / 180;
+        const x = s.r * Math.cos(a), y = ry * Math.sin(a);
+        pts.push(point(s.cx + co * x - sn * y, s.cy - sn * x - co * y));
+      }
       const keep = { ...s };
       for (const key of Object.keys(s)) delete s[key];
       Object.assign(s, { ...keep, type: 'poly', pts, closed: false });
-      for (const key of ['cx', 'cy', 'r', 'ry', 'a1', 'a2']) delete s[key];
+      for (const key of ['cx', 'cy', 'r', 'ry', 'a1', 'a2', 'angle']) delete s[key];
       return;
     }
     const type = TD.TYPES[s.type];
@@ -2862,14 +2876,10 @@ const toKeys = opts.filter((o: any) => TO_KEYS.has(o.k));
       // (each value in braces, as one argument, unless it is a number, which goes in coordinates and lengths as it is, or
       // has $ in it: $\x$ with \x=$i$ is $$i$$ in TeX, ${$i$}$ an error)
       // (and a plain name as it is where it names a node, (\nodename) or (\from.east): ({A}) names nothing)
-      f.vars.forEach((nm: any, q: any) => {
-        const val = (parts[q] ?? parts[parts.length - 1]).trim();
-        if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val);
-        body = replace(body, nm, val.includes('$') || /^[-\d.]+$/.test(val) ? val : `{${val}}`); P.macros.set(nm.slice(1), val);
-      });
-      if (count) { body = replace(body,count[1],String(n+from)); P.macros.set(count[1].slice(1),String(n+from)); }
-      // (a value the loop works out, or keeps from the pass before, goes into the body like its own)
-      const put = (nm: string, val: string) => { if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val); body = replace(body, nm, /^[-\w.]+$/.test(val) || val.includes('$') ? val : `{${val}}`); P.macros.set(nm.slice(1), val); };
+      const bindings = new Map<string, string>();
+      const put = (nm: string, val: string) => { bindings.set(nm, val); P.macros.set(nm.slice(1), val); };
+      f.vars.forEach((nm: string, q: number) => put(nm, (parts[q] ?? parts[parts.length - 1]).trim()));
+      if (count) put(count[1], String(n + from));
       for (const [nm, val] of before) put(nm, val);
       const saved = MAC; MAC=P.macros;
       try {
@@ -2880,6 +2890,12 @@ const toKeys = opts.filter((o: any) => TO_KEYS.has(o.k));
           const value = nm ? pgfNum(expandMac(ex),NaN) : NaN;
           if (!nm || !Number.isFinite(value)) { C.warnings.push('Unsupported foreach evaluate assignment: no preview'); return; }
           put(nm, TD.graph.loopValue(value, expandMac(ex)));
+        }
+        // Substitute only the final value, including evaluate assignments to the loop variable itself.
+        for (const [nm, val] of bindings) {
+          if (/^[\w -]+$/.test(val)) body = body.replace(new RegExp('\\(\\s*' + nm.replace(/[\\@]/g, '\\$&') + '(?![A-Za-z@])', 'g'), '(' + val);
+          const bare = f.vars.includes(nm) ? /^[-\d.]+$/ : /^[-\w.]+$/;
+          body = replace(body, nm, val.includes('$') || bare.test(val) ? val : '{' + val + '}');
         }
         before.clear();
         for (const m of kept) { const v = P.macros.get(m![1].slice(1)); if (v != null) before.set(m![2], v); }

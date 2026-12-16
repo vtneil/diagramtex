@@ -143,7 +143,7 @@ The catalog (below) shows every variant.
 | `Slider` | A slider and its readout. The readout can be typed into, and a double click resets the slider to `defaultValue`. |
 | `ColourButton` | A colour's swatch and its name. |
 | `Swatches` | A grid of colour chips. |
-| `ColourPicker` | The colour picker's body: a saturation and value square, hue and alpha strips, Hex and RGBA fields, and presets. It draws a `ColourPickerModel` and reports to `ColourPickerActions`. Most apps call `openColourPicker()` instead. |
+| `ColourPicker` | The colour picker's body: a saturation and value square, hue and alpha strips, Hex and RGBA fields, and presets. Hex accepts six or eight digits with an optional leading `#`. It draws a `ColourPickerModel` and reports to `ColourPickerActions`. Most apps call `openColourPicker()` instead. |
 
 ### Menus and floating layers
 
@@ -156,7 +156,7 @@ The catalog (below) shows every variant.
 | `TextPopup`, `openTextPopup(host, opts)` | An in-place text editor over an item: one line, a paragraph or code, with maths. |
 | `openColourPicker(anchor, opts)` | The colour picker in a popover. It answers `#rrggbb`, or `#rrggbbaa` for a see-through colour, or `null` for No Colour (with `nullable`). `oninput` hears each step of a drag and `onchange` the value it settles on. Its swatches are `presets` (`DEFAULT_SWATCHES` by default); with `onpresets` the user can change them. `palettes` (`{ name, colours }[]`) adds a dropdown over the swatches to show other sets. |
 | `CommandPalette`, `openCommandPalette({ commands })` | A command palette (⌘K). Each command has a `label`, a `run()` and optionally a `group`, `detail`, `keywords`, `icon` or `svg`, `key` and `danger`. With nothing typed it lists every command under its group's heading. Typing ranks matches by where the words fall: start of the name, start of a word, anywhere, then in the details. `scoreCommand()` is that ranking, for an app with its own controller. Bind the shortcut yourself (example below). |
-| `confirmDialog`, `promptDialog`, `alertDialog`, `chooseDialog`, `askDialog`, `openDialog` | Dialogs in place of the browser's `confirm`, `prompt` and `alert`. Each returns a promise. `danger: true` turns the action red and starts the focus on Cancel. `fill: { label, with }` gives a prompt a button that changes what its field holds. |
+| `confirmDialog`, `promptDialog`, `alertDialog`, `chooseDialog`, `askDialog`, `openDialog` | Clicking dialog text keeps keyboard focus inside. Dialogs in place of the browser's `confirm`, `prompt` and `alert`. Each returns a promise. `danger: true` turns the action red and starts the focus on Cancel. `fill: { label, with }` gives a prompt a button that changes what its field holds. |
 | `hintToast(host)` | Toasts that stack like a deck: `show(message, ms, kind)`, where `kind` is `info`, `ok`, `warn`, `error` or `plain`. `task(key, message)` gives a toast that can `update`, then end with `done` or `fail`. |
 | `openModal`, `closeModal`, `mountFrame` | Modal windows and the editor frame's plumbing. |
 

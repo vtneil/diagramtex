@@ -223,14 +223,15 @@ function build(svg: SVGSVGElement, w: number, h: number): Built {
     const domain = [st[0].off, st[st.length - 1].off];
     let fn: string;
     if (domain[1] - domain[0] < 1e-6) fn = `<< /FunctionType 2 /Domain [0 1] /C0 [${ns(...st[st.length - 1].c)}] /C1 [${ns(...st[st.length - 1].c)}] /N 1 >>`;
-    else fn = fns.length === 1 ? fns[0].replace('/Domain [0 1]', `/Domain [${ns(...domain)}]`) : `<< /FunctionType 3 /Domain [${ns(...domain)}] /Functions [${fns.join(' ')}] /Bounds [${ns(...bounds)}] /Encode [${st.slice(1).map(() => '0 1').join(' ')}] >>`;
+    else fn = fns.length === 1 ? fns[0] : `<< /FunctionType 3 /Domain [${ns(...domain)}] /Functions [${fns.join(' ')}] /Bounds [${ns(...bounds)}] /Encode [${st.slice(1).map(() => '0 1').join(' ')}] >>`;
+    const param = fns.length === 1 || domain[1] - domain[0] < 1e-6 ? [0, 1] : domain;
     // pad: extend past both ends; the function's domain is mapped onto the gradient's whole length
     let sh: string;
     if (g.kind === 'linearGradient') {
       const x1 = num('x1', 0), y1 = num('y1', 0), x2 = num('x2', bb ? 1 : vw), y2 = num('y2', 0);
       // coordinates at the first and last stop, so the function's domain lines up
       const p = (t: number) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
-      sh = `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${ns(...p(domain[0]), ...p(domain[1]))}] /Domain [${ns(...domain)}] /Function ${fn} /Extend [true true] >>`;
+      sh = `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${ns(...p(domain[0]), ...p(domain[1]))}] /Domain [${ns(...param)}] /Function ${fn} /Extend [true true] >>`;
       if (domain[1] - domain[0] < 1e-6) sh = `<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [${ns(x1, y1, x2, y2)}] /Function ${fn} /Extend [true true] >>`;
     } else {
       const cx = num('cx', bb ? 0.5 : vw / 2), cy = num('cy', bb ? 0.5 : vh / 2), r = num('r', bb ? 0.5 : Math.hypot(vw, vh) / Math.SQRT2 / 2);
@@ -238,7 +239,7 @@ function build(svg: SVGSVGElement, w: number, h: number): Built {
       // radial: the circles at the first and last stop
       const c = (t: number) => [fx + (cx - fx) * t, fy + (cy - fy) * t, fr + (r - fr) * t];
       const d0 = domain[1] - domain[0] < 1e-6 ? [0, 1] : domain;
-      sh = `<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [${ns(...c(d0[0]), ...c(d0[1]))}] /Domain [${ns(...d0)}] /Function ${fn} /Extend [true true] >>`;
+      sh = `<< /ShadingType 3 /ColorSpace /DeviceRGB /Coords [${ns(...c(d0[0]), ...c(d0[1]))}] /Domain [${ns(...param)}] /Function ${fn} /Extend [true true] >>`;
     }
     shadings.push(sh);
     return { sh: `/Sh${shadings.length - 1}`, m: space, alpha };

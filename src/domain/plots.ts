@@ -572,6 +572,7 @@ function layBars(s: any, across: boolean) {
     for (const k of ['xerr', 'yerr']) if (!ser[k]) delete ser[k];
     if (across) ser.across = true; else delete ser.across;
   }
+  if (s.sheetNames) s.sheetAxis = across ? 'y' : 'x';
   // (the axes' own: labels, limits, ticks, names, scale)
   for (const k of ['label', 'min', 'max', 'tick', 'ticklabels', 'ticklabelsNone', 'sym', 'log', 'minor']) {
     const x = s['x' + k], y = s['y' + k];
@@ -944,6 +945,7 @@ function render2d(s: any, ctx: any) {
   // where bars and areas stand: on 0, or on a logarithmic axis its lower end (pgfplots' own log origin is 1)
   const floorX = mx(xl ? ((look.logFloor ?? !s.pgfAuto) ? L.xmin : Math.max(L.xmin, Math.min(L.xmax, 1))) : Math.max(L.xmin, Math.min(L.xmax, 0)));
   const floor = my(yl ? ((look.logFloor ?? !s.pgfAuto) ? L.ymin : Math.max(L.ymin, Math.min(L.ymax, 1))) : Math.max(L.ymin, Math.min(L.ymax, 0)));
+  const baseAt = (v: number, across: boolean) => (across ? xl : yl) && v <= 0 ? (across ? floorX : floor) : (across ? mx : my)(v);
   s.series.forEach((ser: any, i: any) => {
     if (annot.length) { const a = annotAt(i); if (unclipped) free += a; else body += a; }
     const r = L.ev[i];
@@ -975,7 +977,7 @@ function render2d(s: any, ctx: any) {
         // (stacked: the series' own value, in the middle of its part; none for 0)
         if (r.raw && ser.kind === 'bar') {
           if (v === 0) return '';
-          const X = across ? (mx(p[0]) + mx(r.base[j])) / 2 : mx(p[0]) + shift, Y = across ? my(p[1]) - shift : (my(p[1]) + my(r.base[j])) / 2;
+          const X = across ? (mx(p[0]) + baseAt(r.base[j], true)) / 2 : mx(p[0]) + shift, Y = across ? my(p[1]) - shift : (my(p[1]) + baseAt(r.base[j], false)) / 2;
           return node(text, X + dx, Y + dy, { anchor: look.near.anchor || 'center', rotate, st, color: c }, ctx).svg;
         }
         const out = v < 0 ? -1 : 1, normal: [number, number] = side ? [out, 0] : [0, -out];
@@ -999,7 +1001,7 @@ function render2d(s: any, ctx: any) {
       r.pts.forEach((p: any, k: number) => {
         if (!on(p)) return;
         if (r.raw && r.raw[k][way] === 0) return; // (stacked ignores zero)
-        const xc = mx(p[0]) + (across ? 0 : shift), yv = my(p[1]) - (across ? shift : 0), f0 = r.base ? (across ? mx : my)(r.base[k]) : across ? floorX : floor;
+        const xc = mx(p[0]) + (across ? 0 : shift), yv = my(p[1]) - (across ? shift : 0), f0 = r.base ? baseAt(r.base[k], across) : across ? floorX : floor;
         const box = across ? `<rect x="${r2(Math.min(xc, f0))}" y="${r2(yv - bw / 2)}" width="${r2(Math.abs(f0 - xc))}" height="${r2(bw)}"` : `<rect x="${r2(xc - bw / 2)}" y="${r2(Math.min(yv, f0))}" width="${r2(bw)}" height="${r2(Math.abs(f0 - yv))}"`, hatch = hatchFill(ser.hatch, '#000000');
         if (hatch) g += `${bf === 'none' ? '' : `${box} fill="${bf}"${(ser.fillOpacity ?? 1) < 1 ? ` fill-opacity="${ser.fillOpacity}"` : ''}/>`}${box} fill="${TD.css(hatch)}"/>`;
         g += `${box} fill="${hatch ? 'none' : bf}"${(ser.fillOpacity ?? 1) < 1 ? ` fill-opacity="${ser.fillOpacity}"` : ''} ${ser.drawNone ? 'stroke="none"' : `stroke="${col}" stroke-width="${ser.fill ? r2(w) : AXIS_W}"`}/>`;
@@ -1028,7 +1030,7 @@ function render2d(s: any, ctx: any) {
       const line = ser.steps === 'stem' ? good.map((p: any) => `M${r2(mx(p[0]))},${r2(floor)}V${r2(my(p[1]))}`).join('') : run ? linePath(run) : linePath(r.pgf || r.domain || ser.restrict ? r.pts.map((p: any) => (on(p) && Math.abs(p[1]) <= 1e6 && Math.abs(p[0]) <= 1e6 ? px(p) : null)) : good.map(px), !!ser.smooth, ser.tension ?? 0.5);
       if (ser.kind === 'area' && good.length && (ser.fill !== 'none' || ser.hatch)) {
         const y0 = r2(floor), a = run ? linePath(run) : linePath(good.map(px), !!ser.smooth, ser.tension ?? 0.5);
-        const under = r.base && !r.first ? r.pts.map((p: any, k: number) => (on(p) ? [mx(stackWay(s) ? p[0] : r.base[k]), my(stackWay(s) ? r.base[k] : p[1])] : null)).filter(Boolean).reverse() : null;
+        const under = r.base && !r.first ? r.pts.map((p: any, k: number) => (on(p) ? [stackWay(s) ? mx(p[0]) : baseAt(r.base[k], true), stackWay(s) ? baseAt(r.base[k], false) : my(p[1])] : null)).filter(Boolean).reverse() : null;
         const shape = under ? `${a}L${under.map((q: any) => `${r2(q[0])},${r2(q[1])}`).join('L')}Z` : `${a}L${r2(mx(good[good.length - 1][0]))},${y0}L${r2(mx(good[0][0]))},${y0}Z`, hatch = hatchFill(ser.hatch, '#000000');
         if (ser.fill !== 'none') g += `<path d="${shape}" fill="${ser.fill ? TD.css(ser.fill) : col}" fill-opacity="${ser.fillOpacity ?? (ser.fill ? 1 : 0.3)}"/>`;
         if (hatch) g += `<path d="${shape}" fill="${TD.css(hatch)}"/>`;
@@ -1391,7 +1393,7 @@ function axisCode(s0: any, X: any, panel = false): { opts: string[]; body: strin
       if (!isLog(s, a) && s[a + 'minor'] > 0) o.push(`minor ${a} tick num=${Math.round(s[a + 'minor'])}`);
     }
     // bars and areas stand on the lower end of a logarithmic axis (pgfplots' own origin there is 1)
-    if (yl && !s.pgfAuto && look.logFloor == null && s.series.some((q: any) => q.kind === 'bar' || q.kind === 'area')) o.push('log origin=infty');
+    if (!s.pgfAuto && look.logFloor == null && s.series.some((q: any) => isAcross(q) ? xl : yl && (q.kind === 'bar' || q.kind === 'area'))) o.push('log origin=infty');
     const right = s.yRight && s.axisLines !== 'middle';
     if (s.axisLines === 'left' && (right || s.boxed === 'x')) {
       o.push(`axis x line${s.plainAxis ? '*' : ''}=${s.boxed === 'x' ? 'box' : 'bottom'}`, `axis y line${s.plainAxis ? '*' : ''}=${right ? 'right' : 'left'}`);
@@ -1662,7 +1664,7 @@ const PRESETS: Record<string, any> = {
 /** Puts a data file's sheet on a plot: its series after the plot's own, or in place of the sample ones a new plot has. */
 function putSheet(s: any, sheet: Sheet) {
   for (const ser of s.series) delete ser.from; // (another file's series are the plot's own now)
-  if (s.sheetNames) { delete s.sheetNames; }
+  if (s.sheetNames) { delete s.sheetNames; delete s.sheetAxis; }
   const sample = Object.values(PRESETS).some((p) => JSON.stringify(p.series) === JSON.stringify(s.series)), x = sheet.roles.indexOf('x'), ys = sheet.heads.filter((_h, c) => sheet.roles[c] === 'y');
   if (sample) { s.series = []; if (s.axisLines === 'middle') s.axisLines = 'box'; s.xlabel = s.ylabel = ''; delete s.xsym; delete s.xtick; }
   s.sheet = sheet;

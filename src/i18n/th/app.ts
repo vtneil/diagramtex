@@ -743,6 +743,7 @@ export const thai: Record<string, string> = {
   "panel.right": "ทางขวา",
   "panel.below": "ด้านล่าง",
   "panel.select": "เลือกกราฟก่อน",
+  "panel.separate": "เพิ่มแผงกราฟแล้ว กราฟจะส่งออกแยกแกนกันจนกว่าจะจัดเป็นตาราง",
   "panel.added": "เพิ่มแผงกราฟแล้ว: กราฟในกลุ่มเดียวกันส่งออกเป็น groupplot เดียว",
   "step.title": "ขั้นของสไลด์",
   "step.every": "ทุกขั้น",

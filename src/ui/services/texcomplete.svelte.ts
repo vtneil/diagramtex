@@ -153,7 +153,8 @@ import { envLayout, unendedEnv } from '../../core/tex-envs';
   ]);
   qadd('Environment', [['begin{quantikz}', '\\begin{quantikz}\n|\n\\end{quantikz}', '\\lstick{} & \\gate{} &']]);
   for (const c of QC) {
-    c.after = c.ins.length - c.ins.indexOf('|') - 1;
+    const mark = c.ins.indexOf('|');
+    c.after = mark < 0 ? 0 : c.ins.length - mark - 1;
     c.text = c.ins.replace('|', '');
   }
   // Where the caret sits in quantikz code: 'cell', 'arg' (inside {…}) or 'opt' (inside […]).

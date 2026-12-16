@@ -129,6 +129,51 @@ T.test('quantikz: row sep and column sep, as a gap or between origins', () => {
   near(gap.rowT[1] - gap.rowT[0] - gap.rowH[0], 1 * PX, 0.5, 'the gap between rows');
 });
 
+T.test('quantikz export: a comment before a separator cannot hide later cells', () => {
+  const code = QC.fullCode(wrap('\\gate{H} % hello\n & \\meter{} \\setwiretype{c} & \\qw'));
+  T.ok(!/\n\s*\n/.test(code), 'no paragraphs inside a circuit');
+  T.tex('quantikz-export-comment', '\\documentclass{article}\\usepackage{quantikz}\\begin{document}\n' + code + '\n\\end{document}');
+  const cells = QC.grid(QC.unwrap(code).inner)[0];
+  T.eq(cells.length, 3, code);
+  T.eq(cells[1].trim(), '\\meter{}');
+});
+
+T.test('quantikz export: a classical wire starts between consecutive measurements', () => {
+  const code = QC.fullCode('\\meter{} \\setwiretype{c} & \\meter{} & \\qw');
+  T.ok(!/\n\s*\n/.test(code), 'no paragraphs inside a circuit');
+  T.tex('quantikz-export-classical', '\\documentclass{article}\\usepackage{quantikz}\\begin{document}\n' + code + '\n\\end{document}');
+  const cells = QC.grid(QC.unwrap(code).inner)[0];
+  T.eq(cells[1].trim(), '\\meter{} \\setwiretype{c}');
+  T.eq(cells[2].trim(), '\\qw');
+});
+
+T.test('quantikz export: a meter\'s \\setwiretype{c} moves to the end of the next cell, after its gate', () => {
+  // quantikz2 misreads a gate after \setwiretype in its cell: \ctrl[vertical wire=c]{1} came out as the text
+  // "[phase=vertical wire=c]", \gate[2]{U} spanned the rest of the circuit
+  const rows = (code) => QC.grid(QC.unwrap(QC.fullCode(code)).inner).map((r) => r.map((c) => c.trim()));
+  let r = rows(wrap('& \\meter{} \\setwiretype{c} & \\ctrl[vertical wire=c]{1} & \\\\\n& & \\octrl{0} &'));
+  T.eq(r[0][1], '\\meter{}', 'the meter keeps its cell');
+  T.eq(r[0][2], '\\ctrl[vertical wire=c]{1} \\setwiretype{c}', 'the wire type comes after the control');
+  const commented = QC.fullCode(wrap('& \\meter{} \\setwiretype{c} & \\gate{U} % note\n & \\\\\n& & &'));
+  T.ok(commented.includes('\\gate{U} % note\n\\setwiretype{c}'), 'after a comment, on a line of its own: ' + commented);
+  r = rows(wrap('& \\meter{} \\setwiretype{c} & & \\\\\n& & &'));
+  T.eq(r[0][2], '\\setwiretype{c}', 'an empty cell holds the wire type alone');
+});
+
+T.test('quantikz export: a \\setwiretype typed before a gate goes to the end of its cell; one in a comment stays', () => {
+  const rows = (code) => QC.grid(QC.unwrap(QC.fullCode(code)).inner).map((r) => r.map((c) => c.trim()));
+  const r = rows(wrap('& \\setwiretype{c} \\gate[2]{U} & \\setwiretype{n}\\ctrl{1} \\setwiretype{ q } & \\gate{H} \\setwiretype{c} \\\\\n& & \\targ{} &'));
+  T.eq(r[0][1], '\\gate[2]{U} \\setwiretype{c}', 'after the gate');
+  T.eq(r[0][2], '\\ctrl{1} \\setwiretype{n} \\setwiretype{q}', 'several keep their order');
+  T.eq(r[0][3], '\\gate{H} \\setwiretype{c}', 'one already last is left as written');
+  const commented = QC.fullCode(wrap('& \\gate{U} % \\setwiretype{c} \\gate{V}\n & \\\\\n& &'));
+  T.ok(commented.includes('% \\setwiretype{c} \\gate{V}'), 'a comment is left alone: ' + commented);
+  const asWritten = wrap('& \\gate{H} \\setwiretype{c} & \\meter{} \\\\\n& & &');
+  T.eq(QC.fullCode(asWritten), asWritten, 'code with nothing to move is exported as written');
+  const a = L(wrap('& \\setwiretype{c} \\gate{H} & \\\\\n& &')), b = L(wrap('& \\gate{H} \\setwiretype{c} & \\\\\n& &'));
+  T.eq(JSON.stringify(a.geo), JSON.stringify(b.geo), 'the canvas draws both orders alike');
+});
+
 T.test('quantikz editor: the Circuit spacing fields write row sep / column sep, and switching the measure keeps the look', async () => {
   const body = '& \\gate{H} & \\ctrl{1} & \\meter{} \\\\\n& & \\targ{} & \\gate{X}';
   let got = null;

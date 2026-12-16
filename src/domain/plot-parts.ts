@@ -141,6 +141,8 @@ const norm = (raw: number) => { const e = Math.floor(Math.log10(raw)), m = raw /
 export function logTicks(lo: number, hi: number, lenPt: number, space = 35): { exps: number[]; uniform: boolean } {
   if (!(hi > lo) || !isFinite(lo) || !isFinite(hi)) return { exps: [], uniform: false };
   const want = Math.max(3, Math.trunc(lenPt / space) + 1), raw = (hi - lo) / (want - 1), step = raw < 2 ? 1 : Math.floor(raw);
+  // pgfplotsticks.code.tex truncates and then subtracts one for every negative
+  // minimum, even an exact decade. Math.floor would change the preview at 0.01..0.1.
   const floorAt = (v: number) => Math.trunc(v) - (v < 0 ? 1 : 0), end = hi + 1e-4;
   let from = floorAt(lo), st = step;
   if (step !== 1 && 2 * (lo - from) - step < 0) from += 1;

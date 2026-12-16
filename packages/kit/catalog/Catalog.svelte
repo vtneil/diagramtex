@@ -259,7 +259,7 @@
 
   <section>
     <h2>ColourPicker <code>ColourPicker.svelte</code>, <code>openColourPicker()</code></h2>
-    <p>A saturation and value square, hue and alpha strips, Hex and RGBA fields and the presets, in a popover under its control. It answers <code>#rrggbb</code> (<code>#rrggbbaa</code> when see-through) as it is dragged and when it settles, or null for No Colour where the colour may be none. With <code>onpresets</code> the swatches can be changed. The Colour and Fill fields above open it too.</p>
+    <p>A saturation and value square, hue and alpha strips, Hex and RGBA fields and the presets, in a popover under its control. Paste six or eight hex digits with or without <code>#</code>. It answers <code>#rrggbb</code> (<code>#rrggbbaa</code> when see-through) as it is dragged and when it settles, or null for No Colour where the colour may be none. With <code>onpresets</code> the swatches can be changed. The Colour and Fill fields above open it too.</p>
     <div class="kit-row"><ColourButton css={pickColour ?? 'transparent'} none={!pickColour} title={pickColour ?? 'none'} label={pickColour ?? 'none'} onclick={(e) => pickColourFor(e, () => pickColour, (v) => (pickColour = v))} /></div>
   </section>
 
@@ -460,7 +460,7 @@
 
   <section>
     <h2>Dialog <code>Dialog.svelte</code>, <code>confirmDialog</code> / <code>promptDialog</code> / <code>alertDialog</code> / <code>chooseDialog</code></h2>
-    <p>The title asks the question; the buttons name the action. A destructive one is red, and the focus starts on Cancel. Enter takes the default, Esc cancels, Tab stays inside. <code>chooseDialog</code> asks how: a dropdown at the left, Cancel and the action at the right.</p>
+    <p>The title asks the question; the buttons name the action. A destructive one is red, and the focus starts on Cancel. Enter takes the default, Esc cancels, Tab stays inside even after a click on the dialog text. <code>chooseDialog</code> asks how: a dropdown at the left, Cancel and the action at the right.</p>
     <div class="kit-row">
       <Button onclick={async () => (dlgSaid = String(await confirmDialog('Replace the drawing with this code?', 'The drawing is redrawn from the code; anything it can’t draw is kept as written.', { ok: 'Replace' })))}>Confirm…</Button>
       <Button danger onclick={async () => (dlgSaid = String(await confirmDialog('Delete “Lecture notes”?', 'It goes to the Recycle Bin for 30 days.', { ok: 'Delete', danger: true })))}>Delete…</Button>

@@ -3,7 +3,7 @@ import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
 import { CLASSIC_TIPS, classicTip, isClassic } from './tips';
 import { num3 } from '../core/format';
-import { groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
+import { stripTexComments as stripComments, groupEnd as close, splitTop as split, skipSpace as skip } from '../core/tex-scan';
 // State machines written with TikZ's automata library. The source is the object: a tikzpicture of
 // \node[state] lines (initial, accepting) and \path … edge … statements that join them with labelled
 // transitions and self-loops. It is drawn here as vectors at TikZ's own sizes (states 2.5em across,
@@ -47,7 +47,6 @@ const opts = (s: any) => {
   return out.map((x) => x.trim()).filter(Boolean);
 };
 const kv = (it: any) => { const m = /^([^=]+?)\s*(?:=\s*([\s\S]*))?$/.exec(it.trim()); return m ? { k: m[1].trim(), v: m[2] == null ? null : m[2].trim() } : { k: it.trim(), v: null }; };
-const stripComments = (s: any) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 const shown = (t: any) => String(t || '').replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$').replace(/\\\[([\s\S]*?)\\\]/g, '$$$1$$');
 // a line break in a label: \\ (with an optional [length]); drawn one line under another
 const BREAK = /\s*\\\\(?:\[[^\]]*\])?\s*/g;

@@ -395,7 +395,7 @@
         <h3 id="style">Style</h3>
         <ul class="how">
           <li><b>Colour, fill, line:</b> select the object and use the panel. Fill can be a colour, a gradient or a pattern.</li>
-          <li><b>Use colours colour-blind readers can tell apart:</b> in the colour picker, choose <b>Okabe–Ito</b> or one of the <b>Tol</b> sets in place of <b>Presets</b>.</li>
+          <li><b>Use colours colour-blind readers can tell apart:</b> in the colour picker, choose <b>Okabe–Ito</b> or one of the <b>Tol</b> sets in place of <b>Presets</b>. You can paste an eight-digit colour such as <code>#c6282880</code> into Hex. The last two digits set opacity.</li>
           <li><b>Arrow tips and dashes:</b> pick from the <b>Tips</b> and <b>Dash</b> lists in the panel.</li>
           <li><b>Add a shadow:</b> turn on <b>Shadow</b>, then set its offset and alpha.</li>
           <li><b>Set the style of new shapes:</b> click empty space and change the panel.</li>
@@ -411,7 +411,7 @@
           <li><b>Step through it:</b> <b>‹</b> and <b>›</b> beside the zoom show one step at a time; press the number between them for every step.</li>
           <li><b>Put it in a slide:</b> copy the code from <b>LaTeX</b> into a Beamer frame. It uses <code>\visible</code>, so the picture stays still from step to step. <b>Compile</b> there shows each step as a slide of its own. Turn off <b>Slide steps</b> for a paper.</li>
           <li><b>Export one step as a picture:</b> pick it under <b>Step</b> in <b>Export</b>. Every step has the same frame, so they line up in other slide software.</li>
-          <li><b>Edit overlays you already have:</b> paste the picture. <code>\visible</code>, <code>\uncover</code>, <code>\only</code>, <code>\onslide</code>, <code>\pause</code>, <code>\draw&lt;2-&gt;</code> and <code>visible on=</code> become steps.</li>
+          <li><b>Edit overlays you already have:</b> paste the picture. <code>\visible</code>, <code>\uncover</code>, <code>\only</code>, <code>\onslide</code>, <code>\pause</code>, <code>\draw&lt;2-&gt;</code> and <code>visible on=</code> become steps. Outside Beamer, <code>\alt</code> keeps its first branch and <code>\temporal</code> keeps its middle branch.</li>
         </ul>
         <figure><img src="img/steps.webp" width="1520" height="950" alt="A drawing on step 2 of 3: a plot and a box joined by an arrow, the step control beside the zoom, the panel's Slide steps field, and each layer's steps in Layers" loading="lazy"></figure>
       </section>
@@ -442,7 +442,7 @@
           <li><b>Reorder series:</b> the ↑ and ↓ on a series' heading move it; later series are drawn on top and come later in the legend.</li>
           <li><b>Use a parameter:</b> type <code>a = 2, b = 0.5</code> in <b>Variables</b> and use <code>a</code> in any series.</li>
           <li><b>Set axes and legend:</b> labels, ranges, logarithmic scales, minor ticks, grid, the side the y axis is on and the legend are in the panel.</li>
-          <li><b>Set plots side by side:</b> right-click a plot, <b>Add Panel</b>, then <b>To the Right</b> or <b>Below</b>. Plots on a grid in one group export as one <code>groupplot</code>, and a <code>groupplot</code> you paste comes in as such a group.</li>
+          <li><b>Set plots side by side:</b> right-click a plot, <b>Add Panel</b>, then <b>To the Right</b> or <b>Below</b>. Plots on a grid in one group export as one <code>groupplot</code>, and a <code>groupplot</code> you paste comes in as such a group. If a new panel leaves a gap in the grid, the app warns that the plots will export as separate axes.</li>
           <li><b>Recolour every series:</b> choose a palette in <b>Series colours</b>; series you add later follow it.</li>
           <li><b>Set anything else:</b> type pgfplots options in <b>Other options</b>. The plot draws the ones it knows; the panel names those only LaTeX will show.</li>
         </ul>
@@ -500,6 +500,7 @@
           <li><b>Add a wire or step:</b> drop a gate on the dashed row or column, or right-click a cell.</li>
           <li><b>Link a control:</b> drag its blue handle to another wire.</li>
           <li><b>Classical control line:</b> select the control and set <b>Line</b>. <b>Auto</b> draws a double line from a classical wire.</li>
+          <li>With <code>\meter{} \setwiretype{c}</code>, the classical wire starts immediately after the meter, even when the next cell contains another meter.</li>
           <li><b>Span several wires:</b> drag a gate’s top or bottom bar.</li>
           <li><b>Group gates:</b> drag across cells, right-click, <b>Group Selection</b>.</li>
         </ul>
@@ -756,7 +757,8 @@
           <figure><img src="img/imported.webp" width="1520" height="950" alt="The imported picture as editable shapes: Encoder, Latent z and Decoder boxes joined by labelled arrows, a dashed red arrow and a formula, with a box selected" loading="lazy"><figcaption>…and edit it as shapes.</figcaption></figure>
         </div>
         <ul class="how">
-          <li><b>Paste anything:</b> <kbd class="mod">Ctrl</kbd><kbd>V</kbd> a picture, TikZ code, a formula or a block (<code>quantikz</code>, <code>\chemfig{…}</code>…). It lands in the middle of the view.</li>
+          <li><kbd class="mod">Ctrl</kbd><kbd>C</kbd> with nothing selected copies the visible, unlocked objects on the current step.</li>
+          <li><b>Paste anything:</b> <kbd class="mod">Ctrl</kbd><kbd>V</kbd> a picture, TikZ code, a formula or a block (<code>quantikz</code>, <code>\chemfig{…}</code>…). It lands in the middle of the view. Text containing several formulas stays together in one label.</li>
           <li><b>Import a .tex file:</b> <b>Import</b> in the top bar (or drop the file). Then <b>Insert into Diagram</b> or <b>Import as New Document</b>.</li>
           <li><b>Choose how unknown code comes in:</b> <b>As Written</b> keeps it as code; <b>Editable Shapes</b> turns it into shapes.</li>
           <li><b>See kept code as LaTeX draws it:</b> select it and press <b>Draw with pdfLaTeX</b>.</li>
@@ -772,9 +774,9 @@
           <li><b>Make a folder:</b> put a slash in the name: <code>Physics/Lab 1</code>. Drag files onto a folder.</li>
           <li><b>Sort the list:</b> the sort button beside <b>+</b>.</li>
           <li><b>Go back to an earlier state:</b> right-click the file, <b>Version History</b>. <b>Save Version…</b> keeps a named one.</li>
-          <li><b>Bring back a deleted file:</b> <kbd class="mod">Ctrl</kbd><kbd>Z</kbd>, or open the <b>Recycle Bin</b> (kept 30 days).</li>
+          <li><b>Bring back a deleted file:</b> <kbd class="mod">Ctrl</kbd><kbd>Z</kbd>, or open the <b>Recycle Bin</b> (kept 30 days). Undo restores the original name if it is available.</li>
           <li><b>Share:</b> right-click, <b>Copy Share Link</b>. The file travels in the link.</li>
-          <li><b>Back up everything:</b> right-click empty space in the list, <b>Download All Files…</b>.</li>
+          <li><b>Back up everything:</b> right-click empty space in the list, <b>Download All Files…</b>. Open the downloaded file to restore it. If a name is taken, the app adds “copy” and skips a matching copy on repeat imports.</li>
         </ul>
         <p class="note aside-end">Work autosaves in your browser. The dot beside the logo: <b>green</b> saved to its file, <b>yellow</b> not yet saved to disk, <b>blue</b> browser only, <b>red</b> not saving. Keep a <code>.diagramtex</code> copy of anything you care about.</p>
       </section>

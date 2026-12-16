@@ -285,7 +285,7 @@ export function insertRows(m: TableModel, at: number, n = 1) {
   else if (m.foot && at > nr0 - m.foot) m.foot += n; // inside the footer, or after it (the footer is the bottom rows)
   m.skip.splice(at, 0, ...Array(n).fill(''));
   const hrRow = (m.hr[at] || []).map(() => 0 as Rule);
-  m.hr.splice(at + 1, 0, ...Array.from({ length: n }, () => hrRow.slice()));
+  m.hr.splice(at === nr0 ? at : at + 1, 0, ...Array.from({ length: n }, () => hrRow.slice()));
   const vrRow = (m.vr[Math.min(Math.max(at - 1, 0), m.vr.length - 1)] || Array(nc + 1).fill(0)).slice() as Rule[];
   m.vr.splice(at, 0, ...Array.from({ length: n }, () => vrRow.slice()));
   restyle(m);
@@ -305,7 +305,7 @@ export function deleteRows(m: TableModel, r0: number, r1: number) {
     } else { x.rs = rs - cut; if (x.rs <= 1) delete x.rs; }
   }
   m.cells.splice(r0, r1 - r0 + 1);
-  m.hr.splice(r0 + 1, r1 - r0 + 1);
+  m.hr.splice(r1 === nr - 1 ? r0 : r0 + 1, r1 - r0 + 1);
   m.vr.splice(r0, r1 - r0 + 1);
   m.skip.splice(r0, r1 - r0 + 1);
   const f0 = nr - m.foot; // the footer's first row
@@ -323,7 +323,7 @@ export function insertCols(m: TableModel, at: number, n = 1) {
   for (let r = 0; r < nr; r++) {
     const x = m.cells[r][src];
     m.cells[r].splice(at, 0, ...Array.from({ length: n }, () => { const y: TCell = { t: '' }; for (const k of ['b', 'i', 'u', 'tt', 'sz', 'va', 'fg', 'bg'] as const) if (x[k] !== undefined) (y as any)[k] = x[k]; return y; }));
-    m.vr[r].splice(at + 1, 0, ...Array(n).fill(0));
+    m.vr[r].splice(at === nCols(m) ? at : at + 1, 0, ...Array(n).fill(0));
   }
   for (const row of m.hr) row.splice(at, 0, ...Array(n).fill(row[src] ?? 0));
   m.cols.splice(at, 0, ...Array.from({ length: n }, () => ({ ...newCol(), al: m.cols[src]?.al || 'l' } as TCol)));
@@ -344,7 +344,7 @@ export function deleteCols(m: TableModel, c0: number, c1: number) {
   }
   for (const row of m.cells) row.splice(c0, c1 - c0 + 1);
   for (const row of m.hr) row.splice(c0, c1 - c0 + 1);
-  for (const row of m.vr) row.splice(c0 + 1, c1 - c0 + 1);
+  for (const row of m.vr) row.splice(c1 === nc - 1 ? c0 : c0 + 1, c1 - c0 + 1);
   m.cols.splice(c0, c1 - c0 + 1);
   fixSpans(m);
   restyle(m);

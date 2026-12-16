@@ -222,7 +222,7 @@ TD.panels.plot = {
           : { expr: 'x', domain: [...(s.series[0]?.domain || ['-5', '5'])], color: colours[n % colours.length] }));
       }
       if (act === 'datafile') TD.app.cmd.choosePlotFile(s.id);
-      if (act === 'rmsheet') { delete s.sheet; delete s.sheetNames; for (const ser of s.series) delete ser.from; }
+      if (act === 'rmsheet') { delete s.sheet; delete s.sheetNames; delete s.sheetAxis; for (const ser of s.series) delete ser.from; }
       if (act === 'rmser') {
         TD.plotData.release(s, s.series[i]);
         s.series.splice(i, 1);

@@ -81,6 +81,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
     // a press on the scrim does nothing (as with a native modal); stop it reaching the page's click-outside handlers,
     // which would otherwise close what is open behind the dialog
     for (const t of ['pointerdown', 'mousedown']) root.addEventListener(t, (e) => { e.stopPropagation(); if (e.target === root) e.preventDefault(); });
+    root.tabIndex = -1;
     root.addEventListener('keydown', (e) => {
       // the dropdown's own keys (its menu opens and is worked from the document: services/selectmenu.svelte.ts),
       // except Esc with its menu shut, and Tab
@@ -99,7 +100,7 @@ export function openDialog({ title, message = '', input = null, multiline = fals
         const i = f.indexOf(document.activeElement as HTMLElement), n = f.length;
         e.preventDefault();
         if (!n) return;
-        f[(i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+        f[e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i + 1) % n].focus();
       }
     });
     requestAnimationFrame(() => {

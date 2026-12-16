@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
-import { skipSpace as skipWs } from '../core/tex-scan';
+import { stripTexComments, skipSpace as skipWs } from '../core/tex-scan';
 import { parseMacros } from '../core/doc-macros';
 // Bit fields written with the bytefield package (v2). The source is the object: a bytefield environment of
 // \bitheader, \bitbox, \bitboxes, \wordbox and \skippedwords rows broken by \\, with rightwordgroup and
@@ -82,7 +82,7 @@ function arg(s: any, i: any) {
 function keyvals(str: any) {
   const out: any[] = [];
   if (!str) return out;
-  str = String(str).replace(/(^|[^\\])%[^\n]*(\n|$)/g, '$1'); // comments ([%⏎ bitwidth=…, as the manual writes them)
+  str = String(str).replace(/((?:^|[^\\])(?:\\\\)*)%[^\n]*(\n|$)/g, '$1'); // comments ([%⏎ bitwidth=…, as the manual writes them)
   let d = 0, cur = '';
   const push = () => { const t = cur.trim(); cur = ''; if (!t) return; const e = t.indexOf('='); out.push(e < 0 ? { k: t, v: null, raw: t } : { k: t.slice(0, e).trim(), v: unbrace(t.slice(e + 1).trim()), raw: t }); };
   for (let i = 0; i < str.length; i++) {
@@ -348,7 +348,7 @@ function apply(c: any, str: any, warn: any) {
 // settings for the whole field: \bytefieldsetup before the environment, then the environment's options
 function settings(M: any, warn: any) {
   const c = DEFAULTS();
-  for (const m of M.pre.replace(/(^|[^\\])%.*$/gm, '$1').matchAll(/\\bytefieldsetup\s*\{/g)) {
+  for (const m of stripTexComments(M.pre).matchAll(/\\bytefieldsetup\s*\{/g)) {
     const e = closeAt(M.pre, m.index + m[0].length - 1);
     if (e > 0) apply(c, M.pre.slice(m.index + m[0].length, e - 1), warn);
   }
@@ -447,7 +447,7 @@ function modelColour(model: string, spec: string) {
 const COLOURDEF = /\\(definecolor|colorlet)\s*\{([^{}]*)\}\s*(?:\{([^{}]*)\}\s*)?\{([^{}]*)\}/g;
 function colourDefs(pre: string) {
   const defs: Record<string, string> = {};
-  for (const m of String(pre || '').replace(/(^|[^\\])%.*$/gm, '$1').matchAll(COLOURDEF)) {
+  for (const m of stripTexComments(String(pre || '')).matchAll(COLOURDEF)) {
     const c = m[1] === 'definecolor' && m[3] != null ? modelColour(m[3], m[4]) : colour(m[4], defs);
     if (c) defs[m[2].trim()] = c;
   }
@@ -950,7 +950,7 @@ const MACROS: Record<string, { def: string; pkgs: string[] }> = {
   colorwordbox: { def: '{\\colorwordbox}[4][lrtb]{\\rlap{\\wordbox[#1]{#3}{\\color{#2}\\rule{\\width}{\\height}}}\\wordbox[#1]{#3}{#4}}', pkgs: ['xcolor'] },
 };
 // the helpers the code uses (comments left out)
-const macrosIn = (code: string) => Object.keys(MACROS).filter((k) => new RegExp(`\\\\${k}(?![A-Za-z@])`).test(code.replace(/(^|[^\\])%.*$/gm, '$1')));
+const macrosIn = (code: string) => Object.keys(MACROS).filter((k) => new RegExp(`\\\\${k}(?![A-Za-z@])`).test(stripTexComments(code)));
 // the exported node's box in layout px: TeX's box and the room turned labels take above and to its right
 const nodeBox = (L: any) => ({ x: L.tbox.x, y: L.tbox.y - L.over.top * PT, w: L.tbox.w + L.over.right * PT, h: L.tbox.h + L.over.top * PT });
 // what the export writes after the environment for that room: a strut as high, a space as wide
@@ -1010,7 +1010,7 @@ TD.blocks.register("bytefield", {
     // the document's \definecolor and \colorlet for the colours the code names, kept before its environment (the
     // file's macros hold its commands, but not its colours)
     preamble: (pre: string, code: string) => {
-      const defs = [...String(pre || '').replace(/(^|[^\\])%.*$/gm, '$1').matchAll(COLOURDEF)].map((m) => ({ name: m[2].trim(), raw: m[0] }));
+      const defs = [...stripTexComments(String(pre || '')).matchAll(COLOURDEF)].map((m) => ({ name: m[2].trim(), raw: m[0] }));
       const names = (t: string) => new Set(defs.map((d) => d.name).filter((n) => new RegExp(`(^|[^A-Za-z@\\\\])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z@])`).test(t)));
       let want = names(code);
       // (and what those are defined from)

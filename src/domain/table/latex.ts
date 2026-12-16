@@ -239,7 +239,7 @@ export function toLatex(m: TableModel, o: LatexOptions = {}): LatexResult {
     const left = c === 0 ? m.vr[r][0] : null, right = m.vr[r][c + cs];
     const sameRules = (left == null || left === vSpec[0]) && right === vSpec[c + cs];
     if (cs === 1) {
-      if (nums[c]) { if (sameRules) return null; return `${left != null ? bar(left) : ''}c${bar(right)}`; } // text in S is braced
+      if (nums[c]) { if (sameRules) return null; return `${left != null ? bar(left) : ''}${colSpecs[c]}${bar(right)}`; } // text in S is braced
       if (sameRules && al === m.cols[c].al) return null;
       const col = m.cols[c];
       const t = colType(c, al, fillCol(c) ? undefined : col.w > 0 ? col.w : undefined, x.va || 't');

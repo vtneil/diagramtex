@@ -694,10 +694,20 @@ function code(items: any, raw: any) {
     if (it.v) o.push(`v${it.vm || ''}=${brace(it.v)}`);
     if (it.i) o.push(`i${it.im || ''}=${brace(it.i)}`);
     if (it.name) o.push(`n=${it.name}`);
-    if (it.poles && it.poles !== '-') o.push(it.poles);
+    const sections = isWire(it) ? crossingSections(it, items) : [[it.a, it.b]];
+    const poles = it.poles && it.poles !== '-' ? it.poles : '';
+    if (poles && sections.length === 1) o.push(poles);
     if (rest.length) o.push(rest.join(', '));
-    if (isWire(it) && !o.length) put(it, crossingSections(it, items).map(([a, b]: any) => `\\draw ${pt(a)} -- ${pt(b)};`));
-    else put(it, (isWire(it) ? crossingSections(it, items) : [[it.a, it.b]]).map(([a, b]: any) => `\\draw ${pt(a)} to[${[...first, nameOf(it, def, st), ...o].join(', ')}] ${pt(b)};`));
+    if (isWire(it) && !o.length && !poles && !first.length) put(it, sections.map(([a, b]: any) => `\\draw ${pt(a)} -- ${pt(b)};`));
+    else put(it, sections.map(([a, b]: any, i: number) => {
+      const opts = [...first, nameOf(it, def, st), ...(i === 0 ? o : rest)];
+      if (sections.length > 1 && poles) {
+        const [left, right] = poles.split('-');
+        if (!i && left) opts.push(left + '-');
+        if (i === sections.length - 1 && right) opts.push('-' + right);
+      }
+      return '\\draw ' + pt(a) + ' to[' + opts.join(', ') + '] ' + pt(b) + ';';
+    }));
   }
   // \ctikzset / \tikzset / \tikzstyle lines go first: they set the style of everything drawn after them; comment lines go with
   // the line under them

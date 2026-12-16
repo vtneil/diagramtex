@@ -487,7 +487,7 @@ function nodeCode(n: any) {
   if (n.text && isMultiline(n.text) && !n.o.some((it: string) => /^(align|text width)$/.test(kv(it).k))) o.push('align=center');
   for (const lab of n.labs || []) {
     if (!lab.t) continue;
-    const side = lab.side && lab.side !== 'above' ? lab.side + ':' : '';
+    const side = lab.side && lab.side !== 'above' ? lab.side + ':' : lab.t.includes(':') ? 'above:' : '';
     o.push(isMultiline(lab.t) ? `label={[align=center]${side || 'above:'}${lab.t}}` : `label=${side}${val(lab.t)}`);
   }
   // \\ after name/ stops the graphs parser, so text of several lines goes in as={…}

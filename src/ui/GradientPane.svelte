@@ -63,7 +63,7 @@
 </div>
 <div class="fp-stop-ed">
   <span>{t('color.stop', 'Stop', {}, $locale)}</span>
-  <TextField data-sthex maxlength={8} value={v.stops[sel][1].replace('#', '').toUpperCase()} aria-label={t('color.stopColour', 'Stop colour', {}, $locale)} onchange={hex} />
+  <TextField data-sthex maxlength={9} value={v.stops[sel][1].replace('#', '').toUpperCase()} aria-label={t('color.stopColour', 'Stop colour', {}, $locale)} onchange={hex} />
   <NumberField data-stpos min="0" max="100" step="5" value={Math.round(v.stops[sel][0] * 100)} aria-label={t('color.stopPlace', 'Stop position', {}, $locale)} onchange={place} /><i>%</i>
   <IconButton variant="default" size="sm" icon="close" data-stdel disabled={v.stops.length < 3} title={t('color.removeStop', 'Remove Stop', {}, $locale)} onclick={() => update((g) => { g.stops.splice(sel, 1); pick = Math.max(0, sel - 1); })} />
 </div>

@@ -101,13 +101,13 @@ export function createDocHistory() {
     }
     d.blocks = blocks;
     const p = back ? s.p0 : s.p1;
-    if (p !== undefined) d.page = JSON.parse(p);
+    if (p !== undefined) takeFields(d.page, JSON.parse((back ? s.p1 : s.p0)!), JSON.parse(p));
     // the open diagram stays open when it is still there
     const ai = ord.indexOf(actKey); // (by its key: put back from JSON, it is another object)
     d.active = ai >= 0 && blocks[ai].type === 'diagram' ? ai : Math.max(0, blocks.findIndex((b) => b.type === 'diagram'));
     base = new Map(blocks.map((b) => { const k = keyOf(b); return [k, b.type === 'diagram' ? JSON.stringify(b) : js.get(k) ?? base.get(k) ?? JSON.stringify(b)]; }));
     order = blocks.map(keyOf);
-    if (p !== undefined) page = p;
+    if (p !== undefined) page = JSON.stringify(d.page);
     if (s.edit) carets.set(s.edit.key, back ? s.edit.before ?? null : s.edit.caret ?? null);
   }
   function step(back: boolean): Step | null {

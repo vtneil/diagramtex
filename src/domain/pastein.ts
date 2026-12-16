@@ -1,3 +1,4 @@
+import { closingDollar } from '../core/tex-scan';
 import { runtime as TD } from '../runtime';
 // What text pasted or dropped from elsewhere becomes. No DOM.
 //   'tex'    TikZ or LaTeX with pictures (a tikzpicture, a document, \draw … lines): imported
@@ -43,7 +44,9 @@ import { runtime as TD } from '../runtime';
     if (PICTURE.test(t) && blockOf(t) === 'chemfig' && !PICTURE.test(outsideGroups(t).replace(/\\tikzset(?![A-Za-z])/g, ''))) return 'block';
     if (PICTURE.test(t)) return 'tex';
     if (blockOf(t)) return 'block';
-    if (/^(\$\$?)[\s\S]+\1$|^\\\[[\s\S]+\\\]$|^\\\([\s\S]+\\\)$/.test(t) || /^\\begin\{(equation|align|gather|multline)\*?\}/.test(t)) return 'math';
+    const dollars = t.startsWith('$$') ? 2 : 1;
+    if (t.startsWith('$') && t.endsWith('$'.repeat(dollars)) && t.length > 2 * dollars && closingDollar(t, dollars) === t.length - dollars) return 'math';
+    if (/^\\\[[\s\S]+\\\]$|^\\\([\s\S]+\\\)$/.test(t) || /^\\begin\{(equation|align|gather|multline)\*?\}/.test(t)) return 'math';
     if (t.includes('$')) return 'text'; // text with maths in it: kept as written
     if (/\\[a-zA-Z]/.test(t)) return TEXTCMD.test(t) || t.includes('\n') ? 'text' : 'math';
     // one short token with a sub- or superscript (x^2, a_{ij}, E=mc^2), not a file name

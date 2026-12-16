@@ -20,6 +20,6 @@
 <div class="fp-fields">
   <label><span>{t('ui.size', 'Size', {}, $locale)}</span><NumberField data-pf="size" min="2" step="1" value={r2(v.size)} onchange={field('size')} /><i>px</i></label>
   <label><span>{v.p === 'dots' ? t('ui.radius', 'Radius', {}, $locale) : t('ui.line.width', 'Line width', {}, $locale)}</span><NumberField data-pf="lw" min="0.25" step="0.25" value={r2(v.lw)} onchange={field('lw')} /><i>px</i></label>
-  <label><span>{t('ui.colour', 'Colour', {}, $locale)}</span><TextField data-phex maxlength={8} value={v.color.replace('#', '').toUpperCase()} onchange={hex} /></label>
+  <label><span>{t('ui.colour', 'Colour', {}, $locale)}</span><TextField data-phex maxlength={9} value={v.color.replace('#', '').toUpperCase()} onchange={hex} /></label>
 </div>
 <Swatches class="fp-sw" colours={presets} label={t('color.presets', 'Preset colours', {}, $locale)} onpick={(i) => update((p) => { p.color = TD.colorPresets()[i]; })} />

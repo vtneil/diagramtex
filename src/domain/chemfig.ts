@@ -1984,8 +1984,8 @@ function border(box: any, ang: any) {
 function parSafe(code: string) {
   let depth = 0, scheme = 0, changed = false;
   const out = code.split('\n').map((raw) => {
-    const line = raw.replace(/(^|[^\\])%.*$/, '$1');
-    if (!line.trim() && !/(^|[^\\])%/.test(raw) && (depth > 0 || scheme > 0)) { changed = true; return raw + '%'; }
+    const line = raw.replace(/((?:^|[^\\])(?:\\\\)*)%.*$/, '$1');
+    if (!line.trim() && !/((?:^|[^\\])(?:\\\\)*)%/.test(raw) && (depth > 0 || scheme > 0)) { changed = true; return raw + '%'; }
     scheme += (line.match(/\\schemestart\b/g) || []).length - (line.match(/\\schemestop\b/g) || []).length;
     const plain = line.replace(/\\[{}]/g, '');
     depth += (plain.match(/\{/g) || []).length - (plain.match(/\}/g) || []).length;

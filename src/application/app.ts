@@ -697,7 +697,12 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   interface KeptHistory { undo: HistoryStep[]; redo: HistoryStep[]; mark: string }
   const histories = new Map<string, KeptHistory>();
   const historyKey = (id: string) => id + ':' + (state.doc.kind === 'page' ? 'page' : state.doc.active);
-  const historyMark = () => JSON.stringify(state.doc.kind === 'page' ? state.doc.sheet : state.doc.blocks[state.doc.active]);
+  const historyMark = () => {
+    const { kind, sheet, blocks, active, page } = state.doc;
+    // Include the shared fields that canvas undo can restore (core/history.ts).
+    const setup = kind === 'classic' ? [page.macros, page.styles, page.boundary] : page;
+    return JSON.stringify([kind === 'page' ? sheet : blocks[active], setup]);
+  };
   function keepHistory() {
     if (!state.docId) return;
     const key = historyKey(state.docId);
@@ -883,14 +888,6 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     const step = fileUndo.splice(at, 1)[0], ids = binnedOf(step), items = bin().filter((x) => ids.includes(x.id));
     if (step.created && step.created === state.docId) saveNow();
     const idx: any[] = index();
-    // back in list order, each at its old place (or the end, when the list has shrunk since)
-    const order = ids.map((id) => ({ id, at: step.at[step.ids.indexOf(id)] })).sort((a, b) => a.at - b.at);
-    for (const { id, at } of order) {
-      const x: any = items.find((y) => y.id === id);
-      const name = idx.some((d) => d.name === x.name) ? copyName(x.name) : x.name;
-      if (name !== x.name) store.set(LS_DOC + id, { ...store.get<Record<string, any>>(LS_DOC + id, {}), name });
-      idx.splice(Math.min(at, idx.length), 0, { id, name, kind: x.kind, updated: x.updated || Date.now(), created: x.created || x.updated || Date.now() });
-    }
     // the empty file that stood in for the deleted one goes again
     let dropped = false;
     if (step.created && isBlankNew(step.created)) {
@@ -898,6 +895,14 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       if (k >= 0) idx.splice(k, 1);
       store.del(LS_DOC + step.created); recovery.forget(step.created); forgetHistory(step.created);
       dropped = true;
+    }
+    // back in list order, each at its old place (or the end, when the list has shrunk since)
+    const order = ids.map((id) => ({ id, at: step.at[step.ids.indexOf(id)] })).sort((a, b) => a.at - b.at);
+    for (const { id, at } of order) {
+      const x: any = items.find((y) => y.id === id);
+      const name = idx.some((d) => d.name === x.name) ? copyName(x.name) : x.name;
+      if (name !== x.name) store.set(LS_DOC + id, { ...store.get<Record<string, any>>(LS_DOC + id, {}), name });
+      idx.splice(Math.min(at, idx.length), 0, { id, name, kind: x.kind, updated: x.updated || Date.now(), created: x.created || x.updated || Date.now() });
     }
     store.set(LS_INDEX, idx);
     store.set(LS_BIN, bin().filter((x) => !ids.includes(x.id)));
@@ -4411,10 +4416,10 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // nothing is selected, ready for a .tex file.
   let codeCopied: any = null;
   function copyCode() {
-    const list = state.sel.size ? selected() : shapes();
+    const list = (state.sel.size ? selected() : shapes()).filter(pickable);
     if (!list.length || !navigator.clipboard) return;
     let code;
-    try { code = state.mode === 'page' ? TD.pageToLatex(state.doc, { only: state.sel.size ? list : null }) : TD.toTikz(list); } catch (err: any) { return; }
+    try { code = state.mode === 'page' ? TD.pageToLatex(state.doc, { only: list }) : TD.toTikz(list); } catch (err: any) { return; }
     codeCopied = code;
     // the code pastes back as these shapes, here and in the app's other windows (the whole diagram when nothing is selected)
     const t = Date.now();
@@ -4703,7 +4708,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
   // ---------- groups ----------
   function groupIds(id: any) {
     const s = byId(id);
-    return s && s.g ? shapes().filter((q: any) => q.g === s.g).map((q: any) => q.id) : [id];
+    return s && s.g ? shapes().filter((q: any) => q.g === s.g && pickable(q)).map((q: any) => q.id) : [id];
   }
   function expandGroups() {
     const gs = new Set(selected().map((s: any) => s.g).filter(Boolean));
@@ -4735,6 +4740,7 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
     all.splice(last + 1, 0, q);
     state.sel = new Set([q.id]);
     commit(); render(); renderProps();
+    if (!TD.plotPanels.grid([...set, q])) { showHint(uiText('panel.separate', 'Panel added. These plots will export as separate axes until they form a grid.'), 4000, 'warn'); return; }
     showHint(uiText('panel.added', 'Panel added: the plots of a group export as one groupplot'), 2400, 'ok');
   }
   const canGroup = () => { const sel = selected(); return sel.length > 1 && !(sel[0].g && sel.every((s: any) => s.g === sel[0].g)); };
@@ -5619,9 +5625,13 @@ import { bracketMarks, bracketHtml } from '../ui/tex-brackets';
       let p: any = null;
       try { p = parseProject(JSON.stringify(f), 'Untitled'); } catch { p = null; }
       if (!p) { bad++; continue; }
-      if (have.has(projectJson(p))) { same++; continue; }
       let name = p.name;
-      if (names.has(name)) { let k = 1; name = `${p.name} copy`; while (names.has(name)) name = `${p.name} copy ${++k}`; }
+      // A previous import may have taken the first available copy name.
+      let k = 0;
+      while (names.has(name) && !have.has(projectJson({ ...p, name }))) {
+        name = ++k === 1 ? `${p.name} copy` : `${p.name} copy ${k}`;
+      }
+      if (names.has(name)) { same++; continue; }
       names.add(name);
       const id = uid();
       store.set(LS_DOC + id, p.kind === 'page'

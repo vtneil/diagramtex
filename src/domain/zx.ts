@@ -1,6 +1,6 @@
 import { runtime as TD } from '../runtime';
 import { layoutCache, srcKey } from './layout-cache';
-import { groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
+import { stripTexComments, groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // ZX-calculus diagrams written with the zx-calculus package. The source is the object: it is drawn
 // here as vectors, following the package's own sizes and wire shapes, and exported unchanged inside
 // \begin{ZX}. The visual editor (js/zxeditor.ts) rewrites the code cell by cell.
@@ -45,7 +45,7 @@ function opts(str: any) {
   return { list, map };
 }
 function unwrap(src: any) {
-  src = String(src || '').replace(/(^|[^\\])%.*$/gm, '$1');
+  src = stripTexComments(String(src || ''));
   const m = /\\begin\{ZX\}/.exec(src);
   if (!m) return { env: '', inner: src };
   let i = skipWs(src, m.index + m[0].length), env = '';

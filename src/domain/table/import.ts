@@ -4,7 +4,7 @@ import type { TableModel, TCell, HAlign, Rule, VAlign } from './model';
 import { create, normalize, nRows, nCols, applyPreset, fixSpans, owners, PRESETS, clone, lenPt } from './model';
 import { plainWithMath } from './latex';
 import { looksNumeric, parseNum, numFromSi } from './numbers';
-import { unguardStart } from '../../core/tex-scan';
+import { stripTexComments as stripComments, unguardStart } from '../../core/tex-scan';
 import { runtime as TD } from '../../runtime';
 
 export type Format = 'csv' | 'tsv' | 'markdown' | 'html' | 'latex' | 'xlsx';
@@ -350,7 +350,6 @@ function splitTop(s: string, sep: '&' | '\\\\'): string[] {
   out.push(s.slice(last));
   return out;
 }
-const stripComments = (s: string) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 interface ColSpec { al: HAlign; w: number; fill?: boolean; num?: boolean; numOpts?: string; left: Rule; right: Rule; va?: 'm' | 'b'; bg?: string }
 /** Column types the source defines with \newcolumntype{s}[n]{…}: name → [argument count, definition] */
 type ColTypes = Record<string, [number, string]>;
@@ -991,7 +990,14 @@ export async function readCells(file: File): Promise<string[][]> {
 /** The cells of delimited text: tabs, commas or semicolons, or columns set apart by spaces (a .dat file). */
 export function cellsOf(text: string, tabs = false): string[][] {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() && !/^\s*[#%]/.test(l)), head = lines.slice(0, 20);
-  if (!tabs && !head.some((l) => /[,;\t]/.test(l)) && head.some((l) => /\S\s+\S/.test(l.trim()))) return lines.map((l) => l.trim().split(/\s+/));
+  if (!tabs && !head.some((l) => /[\t"|]/.test(l))) {
+    const split = (l: string) => l.trim().split(/\s+/);
+    if (!head.some(l => /[,;]/.test(l)) && head.some(l => split(l).length > 1)) return lines.map(split);
+    const data = head.length > 1 ? head.slice(1) : head;
+    const n = split(data[0] || '').length;
+    // A comma between digits may be decimal punctuation. A comma next to a space is a CSV separator.
+    if (n > 1 && data.every(l => split(l).length === n && !/;|,(?!\d)|(?<!\d),/.test(l))) return lines.map(split);
+  }
   return parseDelimited(lines.join('\n'), tabs ? '\t' : guessDelimiter(lines.join('\n')));
 }
 export type { VAlign };

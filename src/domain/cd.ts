@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { unbraceOnce as unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
-import { skipSpace as skipWs, tightLead } from '../core/tex-scan';
+import { stripTexComments, skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // Commutative diagrams written with tikz-cd. The source is the object: it is drawn here as vectors,
 // following the package's own sizes (cells, separations, arrow tips, labels), and exported unchanged
 // inside \begin{tikzcd}. The visual editor (js/cdeditor.ts) rewrites the code cell by cell.
@@ -29,7 +29,7 @@ TD.CD_SEPS = ['tiny', 'small', 'scriptsize', 'normal', 'large', 'huge'];
 
 // ---------------------------------------------------------------- parsing
 function unwrap(src: any) {
-  src = String(src || '').replace(/(^|[^\\])%.*$/gm, '$1');
+  src = stripTexComments(String(src || ''));
   const m = /\\begin\{tikzcd\}/.exec(src);
   if (!m) return { env: '', inner: src };
   let i = skipWs(src, m.index + m[0].length), env = '';
@@ -277,7 +277,7 @@ function styleDefs(src: any, envList: any) {
   const add = (it: any) => { const m = /^([^=]+?)\s*\/\.style\s*=\s*([\s\S]*)$/.exec(it.trim()); if (!m) return false; out[m[1].trim()] = unbrace(m[2]).replace(/\s+/g, ' '); return true; };
   const re = /\\tikz(?:cd)?set\s*\{/g;
   let m;
-  const text = String(src || '').replace(/(^|[^\\])%.*$/gm, '$1');
+  const text = stripTexComments(String(src || ''));
   while ((m = re.exec(text))) { const i = m.index + m[0].length - 1, j = Z.close(text, i); if (j < 0) break; Z.opts(text.slice(i + 1, j)).list.forEach(add); re.lastIndex = j; }
   for (const it of envList || []) add(it);
   return out;

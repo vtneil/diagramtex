@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { parseMacros } from '../core/doc-macros';
 import { layoutCache } from './layout-cache';
-import { groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
+import { stripTexComments, groupEnd as close, skipSpace as skipWs, tightLead } from '../core/tex-scan';
 // Quantum circuits written in quantikz. The source is the object: it is drawn here as vectors
 // (an approximation of quantikz2's layout, or of the old library's when its document loaded that: s.lib) and exported
 // unchanged inside \begin{quantikz}.
@@ -61,7 +61,7 @@ function opts(str: any) {
 }
 // the code between \begin{quantikz}[…] and \end{quantikz} (or all of it, when not wrapped)
 function unwrap(src: any) {
-  src = String(src || '').replace(/(^|[^\\])%.*$/gm, '$1');
+  src = stripTexComments(String(src || ''));
   const m = /\\begin\{quantikz\}/.exec(src);
   if (!m) return { env: '', inner: src };
   let i = skipWs(src, m.index + m[0].length), env = '';
@@ -91,6 +91,11 @@ function grid(inner: any, env = '') {
   let buf = '';
   for (let i = 0; i < inner.length; i++) {
     const c = inner[i];
+    if (c === '%') {
+      const end = inner.indexOf('\n', i);
+      if (end < 0) { buf += inner.slice(i); break; }
+      buf += inner.slice(i, end + 1); i = end; continue;
+    }
     if (c === '{') { const j = close(inner, i); const k = j < 0 ? inner.length - 1 : j; buf += inner.slice(i, k + 1); i = k; continue; }
     if (c === '\\') {
       if (inner[i + 1] === '\\') { // row break, with an optional [length]
@@ -139,7 +144,7 @@ function cell(text: any, warn: any, depth = 0) {
       if (wa) { flush(); items.push({ name: 'arrow', o: ['arrows'], a: [wa[1]] }); i += wa[0].length; continue; }
       const name = m[1], n = ARGS[name] ?? KEPT[name];
       // (its arguments are every #n, the unused ones named on a comment line; the comment lines are nothing)
-      const def = n === undefined ? fileMacros()['\\' + name] : undefined, mac = def?.replace(/(^|[^\\])%[^\n]*\n?/g, '$1');
+      const def = n === undefined ? fileMacros()['\\' + name] : undefined, mac = def?.replace(/((?:^|[^\\])(?:\\\\)*)%[^\n]*\n?/g, '$1');
       if (n === undefined && name !== 'arrow' && name !== 'ar' && !(mac !== undefined && QK_CMD.test(mac) && depth < 4)) { run += m[0]; i += m[0].length; continue; }
       flush();
       i += m[0].length;
@@ -176,24 +181,50 @@ function cell(text: any, warn: any, depth = 0) {
   flush();
   return items;
 }
+// Share these normalizations between preview and export to keep the two drawings consistent.
+// A cell's text with the wire types added at its end (on a line of their own when the cell ends in a comment)
+const endsInComment = (text: string) => /((?:^|[^\\])(?:\\\\)*)%[^\n]*$/.test(text);
+function withWireTypes(text: string, types: string[]) {
+  const body = text.replace(/\s+$/, ''), tail = text.slice(body.length);
+  return body + (endsInComment(body) ? '\n' : body ? ' ' : '') + types.join(' ') + (tail || ' ');
+}
 // A measurement's classical output starts at its right border. Quantikz applies
 // setwiretype to the incoming segment, so put a same-cell output change in the next cell.
-// Share this normalization between preview and export to keep the two drawings consistent.
 function measurementOutputs(rows: any) {
   let changed = false;
-  for (const row of rows) for (let c = 0; c < row.length; c++) {
-    const items = cell(row[c].replace(/(^|[^\\])%.*$/gm, '$1'), () => {});
+  // Work backwards so a second meter never moves the first meter’s output again.
+  for (const row of rows) for (let c = row.length - 1; c >= 0; c--) {
+    const items = cell(stripTexComments(row[c]), () => {});
     const measurement = items.findIndex((it: any) => ['meter', 'metercw', 'meterD', 'measure', 'measuretab'].includes(it.name));
     if (measurement < 0 || !items.some((it: any, i: number) => i > measurement && it.name === 'setwiretype' && it.a[0]?.trim() === 'c')) continue;
     row[c] = row[c].replace(/\\setwiretype\s*\{\s*c\s*\}/g, '');
-    if (c + 1 < row.length) {
-      const next = row[c + 1], sep = /^\s*\[[^\]]*\]/.exec(next);
-      row[c + 1] = sep ? sep[0] + ' \\setwiretype{c} ' + next.slice(sep[0].length) : '\\setwiretype{c} ' + next;
-    }
+    if (c + 1 < row.length) row[c + 1] = withWireTypes(row[c + 1], ['\\setwiretype{c}']);
     changed = true;
   }
   return changed;
 }
+// A \setwiretype goes last in its cell: before a gate in the cell, quantikz misreads the gate
+// (\ctrl[vertical wire=c]{2} comes out as the text "[phase=vertical wire=c]", \gate[2]{U} spans the
+// rest of the circuit), while after everything it applies to the cell's wire all the same.
+function wireTypesLast(rows: any) {
+  let changed = false;
+  for (const row of rows) for (let c = 0; c < row.length; c++) {
+    const items = cell(stripTexComments(row[c]), () => {});
+    let last = items.length - 1;
+    while (last >= 0 && items[last].name === 'setwiretype') last--;
+    if (!items.some((it: any, i: number) => it.name === 'setwiretype' && i < last)) continue;
+    // taken out of the code, never out of a comment
+    const types: string[] = [];
+    row[c] = row[c].split('\n').map((line: string) => {
+      const m = /((?:^|[^\\])(?:\\\\)*)%/.exec(line), at = m ? m.index + m[1].length : line.length;
+      return line.slice(0, at).replace(/\\setwiretype\s*\{([^{}]*)\}/g, (_: string, t: string) => { types.push(`\\setwiretype{${t.trim()}}`); return ''; }) + line.slice(at);
+    }).join('\n');
+    row[c] = withWireTypes(row[c], types);
+    changed = true;
+  }
+  return changed;
+}
+const normalize = (rows: any) => [measurementOutputs(rows), wireTypesLast(rows)].some(Boolean);
 // whether a text's braces pair up: 1 a { is never closed (it swallows the rest of the circuit), -1 a } has no {
 // before it, 0 they pair (\{ \} and comments skipped)
 function braceFault(s: any) {
@@ -215,7 +246,7 @@ function parse(src: any) {
   else if (fault < 0) warnings.push('A } in the circuit has no { before it: LaTeX stops with "Too many }\'s"');
   const { env, inner } = unwrap(src);
   const raw: any = grid(inner, env);
-  measurementOutputs(raw);
+  normalize(raw);
   const rows = raw.map((r: any, ri: any) => r.map((t: any, ci: any) => cell(t, (w: any) => { if (!warnings.includes(w)) warnings.push(w); void ri; void ci; })));
   return { env: opts(env), rows, seps: raw.seps, warnings };
 }
@@ -865,9 +896,12 @@ function fullCode(src: any) {
   if (begin && t[start] === '[') { const end = close(t, start); if (end >= 0) start = end + 1; }
   const stop = begin ? t.indexOf('\\end{quantikz}', start) : -1;
   const end = stop < 0 ? t.length : stop, rows = grid(t.slice(start, end), begin ? t.slice(begin.index, start) : '');
-  if (measurementOutputs(rows)) {
-    const body = rows.map((row: any, i: number) => row.map((value: string) => value.trim()).join(rows.amp ? ' \\& ' : ' & ') + (i < rows.length - 1 ? ' \\\\' + (rows.seps[i] || '') + '\n' : '')).join('');
-    t = t.slice(0, start) + '\n' + body + '\n' + t.slice(end);
+  if (normalize(rows)) {
+    const body = rows.map((row: any, i: number) => row.map((value: string) => {
+      const text = value.trim();
+      return endsInComment(text) ? text + '\n' : text;
+    }).join(rows.amp ? ' \\& ' : ' & ') + (i < rows.length - 1 ? ' \\\\' + (rows.seps[i] || '') + '\n' : '')).join('');
+    t = begin ? t.slice(0, start).trimEnd() + '\n' + body.trimEnd() + '\n' + t.slice(end) : body.trimEnd();
   }
   return begin ? t : `\\begin{quantikz}\n${t}\n\\end{quantikz}`;
 }

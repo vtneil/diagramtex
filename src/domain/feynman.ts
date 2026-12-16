@@ -2,7 +2,7 @@ import { runtime as TD } from '../runtime';
 import { unbrace } from './tex-groups';
 import { layoutCache } from './layout-cache';
 import { num3 } from '../core/format';
-import { groupEnd as close, skipSpace as skip } from '../core/tex-scan';
+import { stripTexComments, groupEnd as close, skipSpace as skip } from '../core/tex-scan';
 // Feynman diagrams written with the tikz-feynman package. The source is the object: \vertex lines that
 // place the vertices and a \diagram* that joins them with propagators, or one \feynmandiagram. It is drawn here as
 // vectors at the package's own sizes (wave, coil, arrow and momentum measured from its output), and exported
@@ -76,7 +76,7 @@ const opts = (s: any) => split(s || '').map((x) => x.trim()).filter(Boolean);
 // (TeX reads a line break in a key as a space: edge\nlabel is edge label)
 const kv = (it: any) => { const m = /^([^=]+?)\s*(?:=\s*([\s\S]*))?$/.exec(it.trim()); return m ? { k: m[1].trim().replace(/\s+/g, ' '), v: m[2] == null ? null : m[2].trim() } : { k: it.trim(), v: null }; };
 // (blanked, so places in the code stay where they are)
-const stripComments = (s: any) => s.replace(/(^|[^\\])(%.*)$/gm, (_m: string, a: string, c: string) => a + ' '.repeat(c.length));
+const stripComments = (s: string) => stripTexComments(s, true);
 // \(…\) and \[…\] as $…$ for drawing
 // ($ inside \(…\) closes and opens the maths again: \($$x$$\) is x)
 const shown = (t: any) => String(t || '').replace(/\\\(([\s\S]*?)\\\)/g, (_m: string, x: string) => '$' + x.replace(/(^|[^\\])\$/g, '$1') + '$').replace(/\\\[([\s\S]*?)\\\]/g, '$$$1$$');

@@ -76,7 +76,7 @@
     <div class={['cp-preview', m.none && 'none']}><div style:background={m.none ? 'transparent' : `rgba(${rgb},${m.a})`}></div></div>
   </div>
   <div class="cp-inputs">
-    <label><TextField data-f="hex" maxlength={8} value={hex} onchange={change('hex')} /><span>Hex</span></label>
+    <label><TextField data-f="hex" maxlength={9} value={hex} onchange={change('hex')} /><span>Hex</span></label>
     {#each ['r', 'g', 'b'] as const as f, i (f)}<label><NumberField data-f={f} min="0" max="255" value={rgb[i]} onchange={change(f)} /><span>{f.toUpperCase()}</span></label>{/each}
     <label><NumberField data-f="a" min="0" max="100" value={Math.round(m.a * 100)} onchange={change('a')} /><span>A</span></label>
   </div>

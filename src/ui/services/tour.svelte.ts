@@ -71,6 +71,7 @@ import { escapeHtml } from '../../core/html';
       if (b.dataset.t === 'skip') close(); else go(b.dataset.t === 'next' ? 1 : -1);
     });
     for (const t of ['pointerdown', 'mousedown']) root.addEventListener(t, (e) => { e.stopPropagation(); if (e.target === root) e.preventDefault(); });
+    root.tabIndex = -1;
     root.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (open !== close) { e.preventDefault(); return; }
@@ -80,7 +81,7 @@ import { escapeHtml } from '../../core/html';
       if (e.key === 'Tab') { // keep the focus inside, on the buttons shown
         const f = shown(), k = f.indexOf(document.activeElement as HTMLElement), n = f.length;
         e.preventDefault();
-        f[(k + (e.shiftKey ? n - 1 : 1) + n) % n].focus();
+        if (n) f[e.shiftKey ? (k <= 0 ? n - 1 : k - 1) : (k + 1) % n].focus();
       }
     });
     document.body.appendChild(root);

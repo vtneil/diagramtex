@@ -330,7 +330,8 @@ import { createDocHistory } from './doc-history';
       if (b.type === 'table') { for (const r of b.rows || []) for (const c of r) textPkgs(c || '', pk); body.push(tableToLatex(b), ''); return; }
       if (b.type === 'image') { if (b.src) { needGraphicx = true; body.push(imageToLatex(b, i, X), ''); } return; }
       if (b.type !== 'diagram') { body.push(`% A block this version of DiagramTeX can't export (${String(b.type).replace(/\s+/g, ' ')}) is left out here.`, ''); return; }
-      if (!b.shapes || !b.shapes.length) return;
+      b = { ...b, shapes: (b.shapes || []).filter((s: any) => !s.hidden) };
+      if (!b.shapes.length) return;
       // a Whiteboard drawn far from the origin: moved back within TeX's reach (or a note why it can't be)
       const reach = TD.texReach(b.shapes);
       if (reach.note) body.push('% Note: ' + reach.note);
@@ -338,7 +339,7 @@ import { createDocHistory } from './doc-history';
       X.scene = b.shapes;
       // a picture imported and not changed is written as it was. No data comment: one line of base64 can pass
       // TeX's line limit and stop pdflatex, so the app can't restore its own export exactly (the dialog says so)
-      const W = TD.tikzWhole(b.shapes.filter((s: any) => !s.hidden), X);
+      const W = TD.tikzWhole(b.shapes, X);
       const pic = W ? [W.open + W.pre.map((c: any) => '\n  ' + c.replace(/\n/g, '\n  ')).join('') + W.body + W.close]
         : [TD.tikzOpen(b.shapes), ...TD.tikzLines(b.shapes, X).map((l: any) => '  ' + l.replace(/\n/g, '\n  ')), '\\end{tikzpicture}'];
       // bigger than the text block, with the page boundary on: scaled down to \linewidth or \textheight, whichever
@@ -955,6 +956,7 @@ import { createDocHistory } from './doc-history';
     const d = doc(), act = d.blocks[d.active], was = act && H.keyOf(act), drawn = act && canvasOf(act);
     const s = back ? H.undo() : H.redo();
     if (!s) return false;
+    if (s.p0 !== undefined) app.namedSync();
     // another diagram is the open one now, or its objects changed under it: the canvas's undo steps and selection
     // were the old one's (as when a diagram is deleted, keepActive)
     const now = d.blocks[d.active];

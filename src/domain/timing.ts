@@ -2,7 +2,7 @@ import { runtime as TD } from '../runtime';
 import { parseMacros } from '../core/doc-macros';
 import { layoutCache, srcKey } from './layout-cache';
 import { num3 } from '../core/format';
-import { groupEnd as close, skipSpace as skip, tightLead } from '../core/tex-scan';
+import { stripTexComments as stripComments, groupEnd as close, skipSpace as skip, tightLead } from '../core/tex-scan';
 // Timing diagrams written with the tikz-timing package. The source is the object: a tikztimingtable whose
 // rows are "name & characters \\" and whose \extracode holds annotations (arrows between edges, marker
 // lines, grids). It is drawn here at the package's own sizes, measured against pdflatex: one period is
@@ -107,7 +107,6 @@ function split(s: any, sep = ',', braces = false) {
 }
 const opts = (s: any) => split(s || '').map((x) => x.trim()).filter(Boolean);
 const kv = (it: any) => { const m = /^([^=]+?)\s*(?:=\s*([\s\S]*))?$/.exec(it.trim()); return m ? { k: m[1].trim(), v: m[2] == null ? null : m[2].trim() } : { k: it.trim(), v: null }; };
-const stripComments = (s: any) => s.replace(/(^|[^\\])%.*$/gm, '$1');
 const num = num3;
 // \(…\) as $…$ for drawing
 const shown = (t: any) => String(t || '').replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');

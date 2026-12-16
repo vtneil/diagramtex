@@ -38,6 +38,11 @@ export function editorKeys(e: KeyboardEvent, ed: EditorKeys): { mod: boolean } |
   if (TD.colorPickerOpen?.()) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); TD.closeColorPicker(); } return null; }
   const mod = e.metaKey || e.ctrlKey, inField = !!t?.closest?.('input, textarea, select, [contenteditable], math-field');
   if (ed.pass?.(e, mod)) return null;
+  // Capture must leave control keys available to their target and the select menu.
+  if (e.key === 'Escape' && t?.closest?.('select, .selmenu') && document.querySelector('.selmenu:not([hidden])')) return null;
+  if (inField && e.key !== 'Escape' && !(mod && e.key === 'Enter')) { ed.field?.(e); return null; }
+  if (!mod && (e.key === ' ' || e.key === 'Enter') && t?.closest?.('button, [role="button"]')) return null;
+  if (t?.closest?.('[data-grid-style]') && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End)$/.test(e.key)) return null;
   e.stopPropagation();
   if (mod && e.key === 'Enter') { e.preventDefault(); ed.finish(true); return null; }
   if (e.key === 'Escape') {
@@ -47,7 +52,6 @@ export function editorKeys(e: KeyboardEvent, ed: EditorKeys): { mod: boolean } |
     if (!ed.escape?.()) ed.finish(false);
     return null;
   }
-  if (inField) { ed.field?.(e); return null; }
   if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) ed.redo(); else ed.undo(); return null; }
   if (mod && e.key === 'y') { e.preventDefault(); ed.redo(); return null; }
   return { mod };

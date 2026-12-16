@@ -994,7 +994,7 @@ const PICTURE_MS = 10;
     const t = e.target as HTMLElement;
     if (t.matches('.tb-fxin')) {
       if (e.key === 'Enter') { e.preventDefault(); t.blur(); select(step(act, 1, 0)); focusGrid(); }
-      else if (e.key === 'Escape') { e.preventDefault(); if (fxWas) { M = T.normalize(JSON.parse(fxWas)); paint(); preview(); } fxWas = null; t.blur(); focusGrid(); }
+      else if (e.key === 'Escape') { e.preventDefault(); if (fxWas) { M = T.normalize(JSON.parse(fxWas)); paint(); preview(); save(); } fxWas = null; t.blur(); focusGrid(); }
       return;
     }
     if (t.matches('.tb-paste') && (e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); ($('[data-t="import-text"]') as HTMLElement).click(); }
@@ -1179,9 +1179,9 @@ const PICTURE_MS = 10;
   });
   // paste: into the grid, or anywhere in the workspace that isn't a text field (the start screen included)
   document.addEventListener('paste', (e) => {
-    if (!shown) return;
+    if (!shown || editing) return;
     const t = e.target as HTMLElement;
-    if (t && t.closest && (t.closest('.tb-edit, .tb-fxin, .tb-paste, #props, .td-dialog, .modal') || (t.matches('input, textarea, [contenteditable]') && !t.closest('.tb-gridwrap')))) return;
+    if (t && t.closest && (t.closest('.tb-edit, .tb-fxin, .tb-paste, .td-pop-ml, math-field, #props, .td-dialog, .modal') || (t.matches('input, textarea, [contenteditable]') && !t.closest('.tb-gridwrap')))) return;
     const d = e.clipboardData;
     if (!d) return;
     const files = [...d.files].filter((f) => /\.(xlsx|csv|tsv|md|html?|tex)$/i.test(f.name));

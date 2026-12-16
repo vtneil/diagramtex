@@ -1,7 +1,7 @@
 import { runtime as TD } from '../runtime';
 import { unbraceOnce as unbrace } from './tex-groups';
 import { layoutCache, srcKey } from './layout-cache';
-import { skipSpace as skipWs } from '../core/tex-scan';
+import { stripTexComments, skipSpace as skipWs } from '../core/tex-scan';
 // XyMatrix block: a commutative diagram written for the xy package (\xymatrix{…}). The code is the object, as
 // with tikz-cd. To draw and edit it, the code is read into tikz-cd's form (an \arrow[dirs, options] per \ar),
 // laid out by cd.ts with xy's own geometry (3pt object margins, 2pc between entries, xy's arrow tips and curves),
@@ -25,7 +25,7 @@ const XY: Record<string, any> = { sep: 2 * PC, margin: 3 * PT, label: 2.5 * PT, 
 // ---------------------------------------------------------------- code ↔ parts
 // \xymatrix@R=1pc@C=2pc{ … } → { env: '@R=1pc@C=2pc', inner, wrapped }
 function unwrap(src: any) {
-  src = String(src || '').replace(/(^|[^\\])%.*$/gm, '$1');
+  src = stripTexComments(String(src || ''));
   const m = /\\xymatrix(?![A-Za-z])/.exec(src);
   if (!m) return { env: '', inner: src, wrapped: false };
   let i = m.index + m[0].length, k = i;

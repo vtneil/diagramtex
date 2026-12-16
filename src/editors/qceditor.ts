@@ -176,9 +176,9 @@ import { onLabelFontsChange } from '../domain/label-image';
   function load(src: any) {
     const t = String(src || '');
     const { env, inner } = Q.unwrap(t);
-    const g = Q.grid(inner), C = Math.max(0, ...g.map((r: any) => r.length));
+    const g = Q.grid(inner, env), C = Math.max(0, ...g.map((r: any) => r.length));
     const rows = g.map((r: any) => { const cells = r.map(parseCell); while (cells.length < C) cells.push(emptyCell()); return cells; });
-    const M = { wrapped: /\\begin\{quantikz\}/.test(t), env, seps: (g.seps || []).slice(), rows };
+    const M = { wrapped: /\\begin\{quantikz\}/.test(t), env, amp: g.amp, seps: (g.seps || []).slice(), rows };
     tagLines(M, Q.layout({ src: t }).geo?.types);
     return M;
   }
@@ -212,7 +212,7 @@ import { onLabelFontsChange } from '../domain/label-image';
   function codeOf(M: any) {
     const C = nC(M), texts = M.rows.map((r: any) => r.map(cellText)), w: any[] = [];
     for (let c = 0; c < C; c++) w[c] = Math.max(0, ...texts.map((r: any) => r[c].length));
-    const lines = texts.map((r: any, i: any) => r.map((t: any, c: any) => (c < C - 1 ? t.padEnd(w[c]) : t)).join(' & ').replace(/\s+$/, '') + (i < texts.length - 1 ? ` \\\\${M.seps[i] || ''}` : ''));
+    const lines = texts.map((r: any, i: any) => r.map((t: any, c: any) => (c < C - 1 ? t.padEnd(w[c]) : t)).join(M.amp ? ' \\& ' : ' & ').replace(/\s+$/, '') + (i < texts.length - 1 ? ` \\\\${M.seps[i] || ''}` : ''));
     const body = lines.join('\n');
     return M.wrapped || !body ? `\\begin{quantikz}${M.env ? `[${M.env}]` : ''}\n${body}\n\\end{quantikz}` : body;
   }

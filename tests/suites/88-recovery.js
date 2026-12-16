@@ -12,6 +12,23 @@
     for (const id of list) { TD.docStore.del?.('diagramtex.doc.' + id); TD.app.recovery.forget(id); }
   };
 
+  T.test('recovery: importing the same bundle twice after a name collision', async () => {
+    const name = 'Bundle collision', before = ids(), active = TD.state.docId;
+    TD.app.newDoc(name, [rect('original', 0)], null, null);
+    const file = { kind: 'classic', name, blocks: [{ type: 'diagram', shapes: [rect('backup', 42)] }] };
+    const text = JSON.stringify({ app: 'diagramtex', version: 3, kind: 'bundle', files: [file] });
+    const load = () => document.querySelector('#fileInput').onchange({ target: { files: [new File([text], 'backup.diagramtex')] } });
+    try {
+      await load();
+      T.eq(ids().length, before.length + 2);
+      await load();
+      T.eq(ids().length, before.length + 2, 'the existing copy matches');
+    } finally {
+      if (active) C.openDoc(active);
+      cleanup(...ids().filter(id => !before.includes(id)));
+    }
+  });
+
   T.test('recovery: undo brings a deleted file back to its place and reopens it; redo deletes it again', () => {
     const a = TD.app.newDoc('undo A', [rect('a', 0)], null, null), b = TD.app.newDoc('undo B', [rect('b', 0)], null, null);
     TD.app.newDoc('undo C', [rect('c', 0)], null, null);
@@ -434,12 +451,14 @@
     start();
     const before = get('diagramtex.index').filter(e => e.kind === 'board').map(e => e.id);
     put('diagramtex.index', get('diagramtex.index').filter(e => e.kind !== 'board'));
-    const w = TD.app.newDoc('only board', [rect('w', 0)], null, null, null, 'board'); edit(4);
+    const w = TD.app.newDoc(null, [rect('w', 0)], null, null, null, 'board'); edit(4);
+    const originalName = TD.state.doc.name;
     C.docAction('del', w);
     const blank = TD.state.docId;
     T.ok(blank !== w && TD.state.doc.kind === 'board', 'a blank whiteboard stands in');
     C.undo();
     T.eq(TD.state.docId, w); T.eq(x(), 4); T.ok(!listed(blank) && !get('diagramtex.doc.' + blank), 'the blank is gone');
+    T.eq(TD.state.doc.name, originalName, 'the temporary board must not take the name');
     C.undo(); T.eq(x(), 0, "the board's own step");
     C.redo(); C.redo(); T.ok(inBin(w), 'redo deletes it again');
     T.ok(TD.state.doc.kind === 'board');

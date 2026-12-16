@@ -2,6 +2,7 @@
 // "3" (on step 3 only), "1-2,4"; none: always. Shown one at a time on the canvas (app.ts, state.step), written round
 // the shape as \visible<2->{…} (src/domain/shapes.ts), and read from a pasted picture (src/domain/tikzimport.ts).
 // \visible keeps the room of what it hides, so a picture stays where it is from step to step. No DOM.
+import { groupEnd, skipSpace } from '../core/tex-scan';
 type Range = [number, number];
 const MAX = 999;
 
@@ -83,9 +84,25 @@ export const hasOverlays = (tex: string) => USED.test(tex);
 /** Code without Beamer's overlays, everything showing at once: what a document that isn't a slide can hold. */
 export function plainSteps(tex: string): string {
   if (!hasOverlays(tex)) return tex;
-  let t = tex
-    .replace(/\\(?:visible|uncover|only|onslide|alt)\s*[*+]?\s*<[^<>]*>[ \t]*/g, '').replace(/\\onslide(?![A-Za-z@])\s*[*+]?[ \t]*/g, '').replace(/\\pause(?![A-Za-z@])[ \t]*/g, '')
-    .replace(/\\begin\s*\{(visible|uncover|only)env\}\s*(?:<[^<>]*>)?/g, '\\begingroup').replace(/\\end\s*\{(visible|uncover|only)env\}/g, '\\endgroup')
+  // Keep the active branch, consuming the other balanced arguments as a unit.
+  const branch = /\\(alt|temporal)\s*<[^<>]*>\s*/g;
+  let t = tex;
+  for (let m; (m = branch.exec(t)); ) {
+    let end = branch.lastIndex;
+    const args: string[] = [];
+    const count = m[1] === 'alt' ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      const start = skipSpace(t, end), close = t[start] === '{' ? groupEnd(t, start) : -1;
+      if (close < 0) break;
+      args.push(t.slice(start, close + 1)); end = close + 1;
+    }
+    if (args.length !== count) continue;
+    t = t.slice(0, m.index) + args[count - 2] + t.slice(end);
+    branch.lastIndex = m.index;
+  }
+  t = t
+    .replace(/\\(?:visible|uncover|only|onslide|invisible)\s*[*+]?\s*<[^<>]*>[ \t]*/g, '').replace(/\\onslide(?![A-Za-z@])\s*[*+]?[ \t]*/g, '').replace(/\\pause(?![A-Za-z@])[ \t]*/g, '')
+    .replace(/\\begin\s*\{(visible|uncover|only|invisible)env\}\s*(?:<[^<>]*>)?/g, '\\begingroup').replace(/\\end\s*\{(visible|uncover|only|invisible)env\}/g, '\\endgroup')
     .replace(new RegExp(`(\\\\(?:${PATHS})(?![A-Za-z@]))\\s*<[^<>]*>`, 'g'), '$1');
   for (let k; (k = stepKey(t)) && hasOverlays(t); ) t = t.slice(0, k.at) + k.keep + t.slice(k.at + k.length);
   return t;
